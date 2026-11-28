@@ -634,5 +634,83 @@
     "entry.943386498=8"
    ]
   }
+ ],
+ "supuesto_tema5.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 5. La gestión recaudatoria",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: No, porque la exención por ingreso de 1/3 solo cabe si la deuda aplazable es inferior a 250.000 €.",
+    "entry.709874002=Correcta: Las sanciones pecuniarias y los recargos sobre prestaciones por falta de medidas de seguridad.",
+    "entry.661924675=Correcta: Recargo del 20%; los intereses del recargo devengan tras transcurrir 15 días naturales desde la notificación de la providencia de apremio.",
+    "entry.1030651222=Correcta: El interés de demora vigente incrementado en 2 puntos porcentuales.",
+    "entry.200283712=Correcta: 40.000 € (Únicamente el principal de la deuda).",
+    "entry.134789499=Correcta: 2.040 € (20 % sobre los 10.200 € impagados en plazo).",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 5. La gestión recaudatoria",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema5I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 5 Inicial. La gestión recaudatoria",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 10%",
+    "entry.709874002=Correcta: No, por ser el total de la deuda aplazable igual o inferior a 150.000 €.",
+    "entry.661924675=Correcta: 5 años.",
+    "entry.1030651222=Correcta: 25 años.",
+    "entry.200283712=Correcta: A los 4 años.",
+    "entry.134789499=Correcta: Recargo del 20% (600 €); Total = 3.600 €.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 5 Inicial. La gestión recaudatoria",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
  ]
 }
