@@ -712,5 +712,83 @@
     "entry.943386498=8"
    ]
   }
+ ],
+ "supuesto_tema6.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 6. La recaudación en vía ejecutiva",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 702,15 €",
+    "entry.709874002=Correcta: 4.800 € en total, de los que como máximo 1.440 € pueden ser costas.",
+    "entry.661924675=Correcta: Sí, pero solo mediante resolución motivada del Director Provincial, porque supera el 25 % del tipo (15.000 €) aunque no llega al 50 % (30.000 €) ni cubre la deuda.",
+    "entry.1030651222=Correcta: Suspende el procedimiento de apremio de forma automática sin necesidad de constituir garantías.",
+    "entry.200283712=Correcta: No produce efecto liberatorio frente a la TGSS, pudiendo la Tesorería exigir a Comercial Bética el importe embargado de 15.000 €.",
+    "entry.134789499=Correcta: Resuelve el Director Provincial de la TGSS en 3 meses y suspende la ejecución sobre el camión.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 6. La recaudación en vía ejecutiva",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema6I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 6 Inicial. La recaudación en vía ejecutiva",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 210,00 €",
+    "entry.709874002=Correcta: 110.000 €",
+    "entry.661924675=Correcta: 55.000 €",
+    "entry.1030651222=Correcta: 4.500 €",
+    "entry.200283712=Correcta: 235.000 €",
+    "entry.134789499=Correcta: 63.600 €",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 6 Inicial. La recaudación en vía ejecutiva",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
  ]
 }
