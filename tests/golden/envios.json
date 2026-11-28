@@ -790,5 +790,83 @@
     "entry.943386498=8"
    ]
   }
+ ],
+ "supuesto_tema7.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 7. La acción protectora",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 147,60 € (máximo de 4 hijos × 36,90 €)",
+    "entry.709874002=Correcta: Desde el 1 de septiembre de 2026, primer día del séptimo mes.",
+    "entry.661924675=Correcta: 3.359,60 €, límite máximo de las pensiones públicas en 2026.",
+    "entry.1030651222=Correcta: 3.840,00 €",
+    "entry.200283712=Correcta: 27 plazos.",
+    "entry.134789499=Correcta: Se inicia automáticamente la vía ejecutiva por toda la deuda pendiente, con intereses desde el día siguiente al vencimiento del plazo de mayo.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 7. La acción protectora",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema7I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 7 Inicial. La acción protectora",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: Desde el 20 de julio de 2025, tres meses antes de la solicitud.",
+    "entry.709874002=Correcta: Sí, porque el derecho a la pensión de jubilación es imprescriptible.",
+    "entry.661924675=Correcta: Durante 1 año desde el día siguiente a la notificación del reconocimiento.",
+    "entry.1030651222=Correcta: No varía: mantiene el mismo importe.",
+    "entry.200283712=Correcta: No, la jubilación parcial no da derecho al complemento; lo tendrá cuando acceda a la jubilación plena.",
+    "entry.134789499=Correcta: Formular reclamación previa en 30 días; la entidad resuelve en 45 días y el silencio es desestimatorio.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 7 Inicial. La acción protectora",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
  ]
 }
