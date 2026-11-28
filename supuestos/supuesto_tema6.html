@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3d2a20">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Supuestos C1">
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icons/icon-192.png">
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+    <script src="../js/prefs.js"></script>
+    <script src="../js/pwa.js" defer></script>
+    <!--
+        Versión del MOTOR de la plantilla (el código que hace funcionar la
+        página, no los datos del supuesto). El editor de Python la compara
+        con la suya y, si el archivo se quedó atrás, ofrece ponerlo al día
+        al guardar. Subir este número al cambiar el motor.
+    -->
+    <meta name="motor-plantilla" content="10">
+    <title>Tema 6. La recaudación en vía ejecutiva</title>
+    <link rel="stylesheet" href="../fuentes/fuentes.css">
+
+    <link rel="stylesheet" href="../css/base-supuesto.css">
+    <style>
+        /* Solo lo propio de esta versión del motor: lo común a todos los supuestos
+           está en ../css/base-supuesto.css y el diseño en ../css/tema-supuesto.css. */
+
+        /* Cabecera plegada: la fila del bloque actual ocupa UNA sola línea, por
+           largo que sea el bloque; las casillas que no caben se alcanzan deslizando
+           la fila. Al cambiar de pregunta, la activa se centra sola
+           (ver centrarCasillaActiva). */
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes {
+            flex-wrap: nowrap;
+            overflow-x: auto; overflow-y: hidden;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(var(--gold-rgb),0.45) transparent;
+            padding-bottom: 4px;
+        }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar { height: 5px; }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar-track { background: transparent; }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar-thumb {
+            background: rgba(var(--gold-rgb),0.45); border-radius: 3px;
+        }
+        /* Sin esto las casillas se encogerían hasta deformarse al no caber */
+        body.nav-plegada .nav-row.fila-actual .nav-box { flex: 0 0 auto; }
+
+        /* ── FORMATO DEL TEXTO ────────────────────────────────────────
+           Negrita, cursiva, subrayado, tachado, resaltado y tamaños de
+           letra que se pueden usar dentro de cualquier texto del supuesto
+           (narración de los hechos, hitos, preguntas, respuestas,
+           motivación legal y consejo). Las escribe el editor de Python
+           con sus botones, pero también valen escritas a mano:
+
+               <b>negrita</b>   <i>cursiva</i>   <u>subrayado</u>
+               <s>tachado</s>   <mark>resaltado</mark>
+               <mark class="mk-verde">resaltado en verde</mark>
+               <span class="fs-l">letra más grande</span>
+        ─────────────────────────────────────────────────────────────── */
+        b, strong { font-weight: 700; }
+        i, em     { font-style: italic; }
+        u         { text-decoration: underline; text-underline-offset: 2px; }
+        s, del, strike { text-decoration: line-through; }
+
+        /* Rotulador. El color de la letra se fija a oscuro porque hay
+           sitios (la cronología, las opciones marcadas) donde el texto es
+           claro y sobre el resaltado no se leería. */
+        mark { background: #ffe9a8; color: #1f2937; padding: 0 3px; border-radius: 3px;
+               box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+        mark.mk-verde { background: #c9f0d2; }
+        mark.mk-azul  { background: #cfe4fb; }
+        mark.mk-rosa  { background: #fbd0e2; }
+
+        /* Tamaños de letra, relativos al texto que los rodea: así una
+           pregunta y un párrafo del enunciado guardan su proporción. */
+        .fs-xs  { font-size: 0.75em; }
+        .fs-s   { font-size: 0.875em; }
+        .fs-m   { font-size: 1em; }
+        .fs-l   { font-size: 1.15em; }
+        .fs-xl  { font-size: 1.35em; }
+        .fs-xxl { font-size: 1.6em; }
+
+        /* ── PÁRRAFOS Y JUSTIFICADO ───────────────────────────────────
+           Los saltos de línea (Enter) que se escriben en el editor se
+           respetan en la página: sin esto el navegador los trata como un
+           espacio y junta todo el texto en un solo párrafo.
+           pre-line conserva los saltos pero sigue colapsando los espacios
+           repetidos, así que el resto del texto se ve igual que antes. */
+        .q-text, .statement p, .feedback-body p, .feedback-body .tip,
+        .tl-item, .ci-q, .ci-law, .ci-tip, .option > span:last-child { white-space: pre-line; }
+
+        /* Justificado: ajusta el párrafo al ancho de la línea. Lo escribe
+           el editor con el botón «Just.»:  <span class="al-j">…</span>
+           (la última línea de cada párrafo queda alineada a la izquierda,
+           como en cualquier procesador de textos). Es un span en bloque y
+           no un div para que sea válido también dentro de un <p>. */
+        .al-j { display: block; text-align: justify; text-justify: inter-word; }
+        /* En la lista de respuestas de la corrección va en línea, para que
+           «A)» no quede solo en una línea y el texto debajo. */
+        .ci-answers .al-j { display: inline; text-align: inherit; }
+
+        /* ── SANGRÍA ──────────────────────────────────────────────────
+           Mete un párrafo más hacia dentro que el anterior, hasta tres
+           niveles. La escribe el editor con los botones «Sang+» y
+           «Sang-» (o con Tab y Mayús+Tab):
+               <span class="sg-1">…</span>   (sg-2, sg-3: más adentro)
+           Puede ir junto al justificado:  class="al-j sg-1" */
+        .sg-1 { display: block; margin-left: 1.5em; }
+        .sg-2 { display: block; margin-left: 3em; }
+        .sg-3 { display: block; margin-left: 4.5em; }
+        .ci-answers .sg-1, .ci-answers .sg-2, .ci-answers .sg-3 { display: inline; margin-left: 0; }
+
+        /* ── TIPOGRAFÍAS ──────────────────────────────────────────────
+           Se eligen en el editor con el menú «Fuente». Las tres últimas
+           ya se cargan arriba desde Google Fonts; cada una lleva una
+           fuente de reserva por si no hubiera conexión. */
+        .ff-sans   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; }
+        .ff-titulo { font-family: 'Playfair Display', Georgia, serif; }
+        .ff-mono   { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.9em; }
+        .ff-mano   { font-family: 'Caveat', 'Segoe Script', cursive; font-size: 1.2em; }
+
+        @media print {
+            body { background: white !important; color: black !important; }
+            #nav-header, #timer, #overlay, #random-modal, .btn-zone, body::before { display:none !important; }
+            .container { max-width:100%; padding:20px; }
+            .statement { box-shadow:none; border:1px solid #ccc; }
+            .question-card { display:block !important; box-shadow:none; border:1px solid #ccc; page-break-inside:avoid; margin-bottom:16px; }
+            .block-header { display:flex !important; box-shadow:none; border:1px solid #ccc; page-break-after:avoid; }
+            .stmt-panel { display:block !important; page-break-after:avoid; }
+            .stmt-foco { display:none !important; }
+            .block-header h3 { color:#000 !important; }
+            .score-bloques .sb-fila { background:#f3f4f6 !important; }
+            .score-bloques .sb-nombre, .score-bloques .sb-detalle, .score-bloques .sb-puntos { color:#111827 !important; }
+            .question-card::before { display:none; }
+            .feedback { display:block !important; }
+            .inst-header { background:#f0f0f0 !important; color:black !important; }
+            .inst-header h1, .inst-header .organismo { color:black !important; }
+            .inst-header::before { display:none; }
+            .progress-bar-wrap { display:none; }
+            .fact-block { border-left-color:#999; }
+            /* El resaltado tiene que salir también en el PDF: por
+               defecto el navegador quita los fondos al imprimir. */
+            mark { -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                   background:#ffe9a8 !important; color:#1f2937 !important; }
+            mark.mk-verde { background:#c9f0d2 !important; }
+            mark.mk-azul  { background:#cfe4fb !important; }
+            mark.mk-rosa  { background:#fbd0e2 !important; }
+            .timeline { display:none; }
+            .option { border-color:#ccc; color:black !important; background:white !important; }
+            .option.correct { background:#e6f4ea !important; border-color:#2d8c5a !important; color:#1a4731 !important; }
+            .option.wrong   { background:#fde8e8 !important; border-color:#8b1a1a !important; color:#8b1a1a !important; }
+            .option.selected:not(.correct):not(.wrong) { background:#f0f4ff !important; border-color:#3b5bdb !important; }
+            .feedback-body { background:#fafafa !important; }
+            .feedback-body .tip { background:#e9f5ee !important; color:#1a4731 !important; }
+            .q-num { color:#ddd !important; }
+            #print-title { display:block !important; }
+        }
+
+        
+    </style>
+    <link rel="stylesheet" href="../css/tema-supuesto.css">
+    <link rel="stylesheet" href="../css/subrayado.css">
+</head>
+<body>
+
+<!-- NAVEGACIÓN -->
+<nav id="nav-header">
+    <div id="nav-boxes"></div>
+
+    <!-- Contador «pregunta actual / total» y respondidas (se rellena solo) -->
+    <div id="nav-contador" aria-live="off"><span id="nav-actual">1/1</span><small id="nav-respondidas"></small></div>
+
+    <button id="fold-btn" class="home-btn" onclick="togglePlegado()"
+            title="Plegar: ver solo el bloque actual" aria-label="Plegar bloques"
+            style="display:none;">⌃</button>
+
+    <button id="home-btn-top" class="home-btn" onclick="goHome()"
+            title="Volver al menú principal" aria-label="Volver al menú principal">🏠</button>
+
+    <div class="settings-wrap">
+        <button id="settings-toggle" onclick="toggleSettings()" title="Configuración del temporizador" aria-label="Configuración" aria-expanded="false" aria-controls="settings-panel">⚙</button>
+        <div id="settings-panel">
+            <div class="settings-title" id="settings-title">Configuración</div>
+            <div class="settings-row" id="row-tiempo">
+                <label for="time-input"><span id="lbl-tiempo">Duración del examen (mm:ss)</span></label>
+                <div class="time-edit-line">
+                    <input type="text" id="time-input" placeholder="30:00">
+                    <button class="btn-mini" onclick="applyTimer()">Aplicar</button>
+                </div>
+            </div>
+            <div class="settings-row settings-check" id="row-corregir">
+                <label>
+                    <input type="checkbox" id="instant-feedback-toggle" onchange="toggleInstantFeedback(this.checked)">
+                    <span id="lbl-corregir">Corregir pregunta a pregunta</span>
+                </label>
+            </div>
+            <!--
+                UNA CASILLA POR BLOQUE. El examen puede tener un bloque o
+                cinco, así que estas casillas las crea sola la página al
+                arrancar (ver montarOpcionesUnaEnUna): una por cada bloque
+                que salga en el intento y que no esté marcado como oculto
+                en el editor. Sin marcar = ese bloque se ve EN CADENA.
+            -->
+            <div class="settings-row" id="row-una">
+                <label><span id="lbl-una">Ver las preguntas de una en una</span></label>
+                <div id="una-por-bloque"></div>
+            </div>
+            <div class="settings-row settings-check settings-sub" id="row-foco">
+                <label>
+                    <input type="checkbox" id="foco-toggle" onchange="toggleModoFoco(this.checked)">
+                    <span id="lbl-foco">Modo foco: solo los hechos de cada pregunta</span>
+                </label>
+            </div>
+            <div class="settings-row settings-check" id="row-qtags">
+                <label>
+                    <input type="checkbox" id="hide-qtags-toggle" onchange="toggleHideQTags(this.checked)">
+                    <span id="lbl-qtags">Ocultar etiquetas de pregunta (q-tag)</span>
+                </label>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- TEMPORIZADOR -->
+<div id="timer" onclick="toggleTimerPause()" title="Clic para pausar / reanudar" role="button" tabindex="0" aria-label="Tiempo restante. Pulsa para pausar o reanudar">
+    <span class="timer-label">TIEMPO RESTANTE</span>
+    <span id="timer-display">30:00</span>
+</div>
+
+<!-- ══════════════════════════════════════════
+     CONTENIDO PRINCIPAL
+══════════════════════════════════════════ -->
+<div class="container">
+
+    <!--
+        Título, referencia, ámbito y minutos NO se editan aquí: se rellenan
+        automáticamente en el arranque a partir de EXAM_CONFIG (al principio
+        de la ZONA EDITABLE del bloque de JavaScript, al final de la
+        página). El nº de preguntas se calcula solo, contando
+        QUESTIONS_BANK. Así solo hay un sitio donde tocar
+        estos datos y nunca queda desactualizado un lugar y otro no.
+    -->
+
+    <!-- Título para impresión -->
+    <div id="print-title" style="text-align:center; margin-bottom:24px; font-family:'Playfair Display',serif;">
+        <h1 id="print-title-h1" style="font-size:1.4rem; color:#3d2a20;"></h1>
+        <p id="print-title-sub" style="font-size:0.85rem; color:#555; margin-top:4px;"></p>
+        <p id="print-fecha" style="font-size:0.8rem; color:#777; margin-top:4px;"></p>
+    </div>
+
+    <!-- CABECERA INSTITUCIONAL -->
+    <header class="inst-header">
+        <img id="inst-logo" class="logo-img" src="" alt="">
+        <div class="organismo" id="inst-organismo"></div>
+        <h1 id="inst-title"></h1>
+        <div class="meta-strip">
+            <span class="meta-pill" id="meta-preguntas"></span>
+            <span class="meta-pill" id="meta-minutos"></span>
+            <span class="meta-pill" id="meta-legislacion"></span>
+            <span class="meta-pill" id="meta-referencia"></span>
+        </div>
+    </header>
+
+    <!--
+        ENUNCIADOS
+        ──────────
+        Ya no hay un panel fijo de enunciado encima de la página: cada
+        enunciado se pinta DENTRO del hilo de preguntas (#quiz-container),
+        justo delante del grupo de preguntas al que pertenece y debajo de
+        la cabecera de su bloque. Así el documento se lee en su orden
+        natural: cabecera del bloque → enunciado 1 → sus preguntas →
+        enunciado 2 → sus preguntas…
+
+        Cada pregunta de QUESTIONS_BANK indica a qué enunciado pertenece
+        mediante "statementId"; una pregunta con statementId null/ausente es
+        una "pregunta suelta" y no muestra ningún bloque de hechos.
+
+        Estructura disponible dentro de cada enunciado (ver STATEMENTS_BANK):
+        - factBlocks[]  → bloques de hechos (borde dorado; "red:true" = borde rojo/crítico)
+                          cada uno con su "id" (H1, H2…) para poder vincularle preguntas
+        - timeline[]    → hitos de la línea de tiempo ("red:true" = hito crítico)
+        - "hidden:true" en cualquier factBlock/hito lo omite del renderizado
+          (útil para preparar variantes de un mismo supuesto sin borrar datos).
+
+        Cada pregunta puede además vincularse a uno o varios bloques de
+        hechos concretos con "factIds": en el MODO FOCO (⚙, dentro de «ver
+        las preguntas de una en una») el enunciado se recorta a esos hechos.
+    -->
+
+    <!-- BARRA DE PROGRESO -->
+    <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+
+    <!-- PREGUNTAS -->
+    <div id="quiz-container"></div>
+
+    <!-- BOTONERA -->
+    <div class="btn-zone" id="btn-zone">
+        <button id="prev-btn" class="btn btn-primary" onclick="move(-1)">← Anterior</button>
+        <button id="next-btn" class="btn btn-primary" onclick="move(1)">Siguiente →</button>
+        <button id="check-btn"   class="btn btn-danger"   onclick="evaluateExam()">✓ Corregir Expediente</button>
+        <button id="print-btn"   class="btn btn-success"  onclick="printResults()">🖨 Imprimir / PDF</button>
+        <button id="restart-btn" class="btn btn-info"     onclick="openRandomModal()">🔀 Nuevo Intento (Aleatorio)</button>
+        <button id="send-btn"    class="btn btn-send"     onclick="enviarResultados()">📤 Enviar Resultados</button>
+        <button id="home-btn-bottom" class="btn btn-info" style="display:none;" onclick="goHome()">🏠 Volver al Menú Principal</button>
+        <!-- Solo en el móvil y tras corregir: abre las demás acciones en una hoja desde abajo -->
+        <button id="more-btn" class="btn btn-info" type="button" onclick="toggleMasAcciones()" aria-expanded="false" aria-controls="btn-zone">⋯ Más</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     OVERLAY — TIEMPO AGOTADO + CORRECCIÓN
+══════════════════════════════════════════ -->
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <button id="overlay-close" onclick="closeOverlay()" title="Cerrar" aria-label="Cerrar">✕</button>
+    <div class="overlay-content">
+
+        <!-- GREMLIN SVG -->
+        <div id="gremlin-wrap">
+          <svg id="gremlin-svg" viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
+            <!-- Monitor -->
+            <rect x="50" y="100" width="110" height="70" rx="6" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+            <rect x="58" y="108" width="94" height="52" rx="3" id="screen-glow" fill="#0ea5e9" opacity="0.85"/>
+            <!-- Pantalla rota -->
+            <path d="M85 120 L105 108 L115 125 L130 112 L120 135 L100 128 Z" fill="#fff" opacity="0.15"/>
+            <text x="80" y="140" font-size="10" fill="white" font-family="monospace" font-weight="bold">ERROR!</text>
+            <!-- Base monitor -->
+            <rect x="96" y="170" width="28" height="8" rx="2" fill="#334155"/>
+            <rect x="88" y="177" width="44" height="5" rx="2" fill="#475569"/>
+            <!-- Cable -->
+            <g id="cable">
+                <path d="M200 155 Q175 160 155 155 Q135 150 110 158" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <!-- Enchufe -->
+                <rect x="196" y="149" width="14" height="12" rx="2" fill="#64748b" stroke="#94a3b8" stroke-width="1"/>
+                <rect x="200" y="145" width="3" height="6" rx="1" fill="#94a3b8"/>
+                <rect x="205" y="145" width="3" height="6" rx="1" fill="#94a3b8"/>
+            </g>
+
+            <!-- GREMLIN cuerpo -->
+            <g id="gremlin-body">
+                <!-- Cuerpo -->
+                <ellipse cx="112" cy="80" rx="28" ry="32" fill="#4ade80"/>
+                <!-- Panza -->
+                <ellipse cx="112" cy="85" rx="18" ry="20" fill="#86efac"/>
+                <!-- Cabeza -->
+                <ellipse cx="112" cy="48" rx="26" ry="24" fill="#4ade80"/>
+                <!-- Orejas -->
+                <ellipse cx="88" cy="45" rx="10" ry="16" fill="#4ade80" transform="rotate(-20, 88, 45)"/>
+                <ellipse cx="136" cy="45" rx="10" ry="16" fill="#4ade80" transform="rotate(20, 136, 45)"/>
+                <ellipse cx="88" cy="45" rx="5" ry="10" fill="#f9a8d4" transform="rotate(-20, 88, 45)"/>
+                <ellipse cx="136" cy="45" rx="5" ry="10" fill="#f9a8d4" transform="rotate(20, 136, 45)"/>
+                <!-- Ojos -->
+                <g id="eye-l">
+                    <ellipse cx="103" cy="46" rx="7" ry="8" fill="white"/>
+                    <ellipse cx="103" cy="48" rx="4" ry="4" fill="#dc2626"/>
+                    <ellipse cx="104" cy="47" rx="1.5" ry="1.5" fill="white"/>
+                </g>
+                <g id="eye-r">
+                    <ellipse cx="121" cy="46" rx="7" ry="8" fill="white"/>
+                    <ellipse cx="121" cy="48" rx="4" ry="4" fill="#dc2626"/>
+                    <ellipse cx="122" cy="47" rx="1.5" ry="1.5" fill="white"/>
+                </g>
+                <!-- Cejas maléficas -->
+                <path d="M96 38 Q100 34 108 36" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <path d="M128 36 Q120 34 116 38" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Nariz -->
+                <ellipse cx="112" cy="54" rx="4" ry="3" fill="#16a34a"/>
+                <circle cx="110" cy="54" r="1" fill="#15803d"/>
+                <circle cx="114" cy="54" r="1" fill="#15803d"/>
+                <!-- Boca maliciosa -->
+                <path d="M100 61 Q112 70 124 61" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Dientes -->
+                <rect x="106" y="61" width="4" height="5" rx="1" fill="white"/>
+                <rect x="112" y="61" width="4" height="5" rx="1" fill="white"/>
+                <!-- Brazos -->
+                <path d="M84 75 Q70 60 60 70" stroke="#4ade80" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <path d="M140 75 Q160 60 170 80" stroke="#4ade80" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <!-- Mano izquierda (agarrando cable) -->
+                <circle cx="60" cy="70" r="8" fill="#4ade80"/>
+                <!-- Garras -->
+                <path d="M54 65 L50 58" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <path d="M56 63 L53 55" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <path d="M60 62 L58 54" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <!-- Piernas -->
+                <path d="M100 110 Q95 130 92 140" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
+                <path d="M124 110 Q129 130 132 140" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
+                <!-- Pies -->
+                <ellipse cx="92" cy="143" rx="10" ry="6" fill="#16a34a"/>
+                <ellipse cx="132" cy="143" rx="10" ry="6" fill="#16a34a"/>
+                <!-- Cola -->
+                <path d="M138 100 Q155 90 158 105 Q161 115 148 112" stroke="#4ade80" stroke-width="6" stroke-linecap="round" fill="none"/>
+            </g>
+          </svg>
+        </div>
+
+        <h1 id="overlay-title">¡TIEMPO AGOTADO!</h1>
+        <p class="sub" id="overlay-msg">El tiempo del examen ha concluido. El gremlin ha tirado del cable.<br>A continuación se muestra la corrección completa con motivación legal.</p>
+
+        <!-- Resultado: lo primero que se lee tras el aviso -->
+        <div class="score-banner" id="score-banner" style="display:none;"></div>
+
+        <!-- Botones en overlay: primero «Ver corrección», el resto debajo -->
+        <div class="ov-botones">
+            <button class="btn btn-danger" id="ov-corr-btn" style="display:inline-flex;" onclick="showCorrectionPanel()">✓ Ver Corrección Completa</button>
+            <button class="btn btn-success" id="ov-print-btn" style="display:inline-flex;" onclick="printResults()">🖨 Imprimir / PDF</button>
+            <button class="btn btn-info" id="ov-restart-btn" style="display:inline-flex;" onclick="openRandomModal()">🔀 Repetir (Aleatorio)</button>
+            <button class="btn btn-send" id="ov-send-btn" style="display:inline-flex;" onclick="enviarResultados()">📤 Enviar Resultados</button>
+            <button class="btn btn-info" id="ov-home-btn" style="display:inline-flex;" onclick="goHome()">🏠 Menú Principal</button>
+        </div>
+
+        <!-- Panel corrección completa -->
+        <div id="correction-panel"></div>
+
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL — ELECCIÓN DE ALEATORIEDAD AL REPETIR
+══════════════════════════════════════════ -->
+<div id="random-modal" onclick="if (event.target === this) closeRandomModal();">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="rnd-titulo">
+        <h3 id="rnd-titulo">🔀 Nuevo intento aleatorio</h3>
+        <p id="rnd-sub">¿Cómo quieres repetir el expediente?</p>
+        <button class="btn btn-modal-a" id="rnd-answers" onclick="confirmRestart('answers')">🔁 Mismas preguntas y mismo orden<br><small style="font-weight:400;opacity:0.8;">solo cambia el orden de las respuestas</small></button>
+        <button class="btn btn-modal-b" id="rnd-order" onclick="confirmRestart('order')">🎲 Mismas preguntas en otro orden<br><small style="font-weight:400;opacity:0.8;">salen todas, barajadas dentro de su bloque y su enunciado</small></button>
+        <button class="btn" onclick="closeRandomModal()">Cancelar</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ --><!-- ══════════════════════════════════════════
+     DATOS DEL SUPUESTO  (ZONA EDITABLE)
+     ──────────────────────────────────────────
+     Este bloque JSON es lo ÚNICO que hay que cambiar para crear un
+     supuesto nuevo, y lo edita automáticamente el programa Python
+     "editor_supuestos.py" (interfaz gráfica). No hace falta tocarlo
+     a mano; si se toca, respetar el formato JSON:
+       · los textos van entre comillas dobles "así"
+       · las comillas dobles DENTRO de un texto se escriben \"
+       · true / false / null se escriben en minúscula y sin comillas
+     Estructura:
+       config     → título, referencia, ámbito, minutos, % para APTO y el
+                    encabezado (logo y organismo)
+       tema       → colores de toda la página (fondos, textos, acentos)
+       interfaz   → qué botones se ven y cómo se llaman
+       envio      → dirección del formulario y casilla de cada dato;
+                    "total" = casillas del recuento ABSOLUTO (suma de todos
+                    los bloques) y "enviarTotal" = si se manda o no
+       envioDetalle → (opcional) segundo formulario, el del detalle
+                    pregunta a pregunta que sale solo al corregir. Si no
+                    aparece, se usa el del proyecto, que ya viene puesto
+       bloques    → secciones del examen, en el orden en que salen:
+                    tipo "supuesto" (con enunciados) o tipo "test" (teoría),
+                    con su color, su forma de verse y su baremo
+                    ("cabeceraSobreEnunciado": la barra del bloque va
+                     encima del enunciado; con false baja hasta justo
+                     delante de la primera pregunta)
+       enunciados → bloques de hechos comunes a un grupo de preguntas;
+                    cada bloque de hechos lleva su "id" (H1, H2…)
+       preguntas  → cada pregunta, con el bloque al que pertenece y, si
+                    procede, los "factIds" de los hechos concretos de los
+                    que depende (modo foco del panel ⚙)
+══════════════════════════════════════════ -->
+<script type="application/json" id="datos-supuesto">
+{
+  "config": {
+    "titulo": "Tema 6. La recaudación en vía ejecutiva",
+    "referencia": "Tema 6 avanzado",
+    "ambito": "TRLGSS · RD 1415/2004 (RGRSS) · LEC · Legislación a 28 de noviembre de 2026.",
+    "minutos": 30,
+    "aptoPorcentaje": 50.0,
+    "respuestas": 0,
+    "corazon": true,
+    "subrayar": true,
+    "justificar": {
+      "enunciado": true,
+      "pregunta": true,
+      "motivacion": true
+    },
+    "panel": {
+      "fuente": {
+        "visible": true
+      },
+      "tema": {
+        "visible": true,
+        "activa": false
+      },
+      "deslizar": {
+        "visible": true,
+        "activa": true
+      },
+      "atajos": {
+        "visible": true
+      }
+    },
+    "logo": "https://academia.ecap.es/pluginfile.php?file=%2F1%2Fcore_admin%2Flogo%2F0x200%2F1782109950%2FACADEMIA%20VIRTUAL%20%281%29.png",
+    "logoAlt": "ECAP - Escuela Ciudadana de Administración Pública",
+    "organismo": "Comunidad ECAP ASS C1"
+  },
+  "tema": {
+    "fondo": "#3d2a20",
+    "barra": "#5c4033",
+    "acento": "#8fc4d9",
+    "acentoClaro": "#b8dceb",
+    "azulProfundo": "#2f6f93",
+    "textoClaro": "#fdf8f0",
+    "tarjeta": "#fffef9",
+    "fondoHechos": "#f7ece7",
+    "texto": "#1a1a2e",
+    "gris": "#4a5568",
+    "rojo": "#8b1a1a",
+    "verde": "#1a4731"
+  },
+  "interfaz": {
+    "botonCasa": {
+      "visible": true,
+      "texto": "🏠",
+      "titulo": "Volver al menú principal",
+      "url": "../index.html"
+    },
+    "botonConfig": {
+      "visible": true,
+      "titulo": "Configuración"
+    },
+    "botonPlegar": {
+      "visible": true,
+      "titulo": "Plegar: ver solo el bloque actual",
+      "plegado": false
+    },
+    "opcionTiempo": {
+      "visible": true,
+      "texto": "Duración del examen (mm:ss)"
+    },
+    "opcionCorregir": {
+      "visible": true,
+      "texto": "Corregir pregunta a pregunta",
+      "activa": false
+    },
+    "opcionUnaEnUna": {
+      "visible": true,
+      "texto": "Ver las preguntas de una en una"
+    },
+    "opcionRepetirRespuestas": {
+      "visible": true,
+      "texto": "🔁 Mismas preguntas y mismo orden"
+    },
+    "opcionRepetirOrden": {
+      "visible": true,
+      "texto": "🎲 Mismas preguntas en otro orden"
+    },
+    "opcionFoco": {
+      "visible": true,
+      "texto": "Modo foco: solo los hechos de cada pregunta",
+      "activa": false
+    },
+    "opcionQtags": {
+      "visible": true,
+      "texto": "Ocultar las etiquetas de pregunta",
+      "activa": false
+    },
+    "btnAnterior": {
+      "visible": true,
+      "texto": "← Anterior"
+    },
+    "btnSiguiente": {
+      "visible": true,
+      "texto": "Siguiente →"
+    },
+    "btnCorregir": {
+      "visible": true,
+      "texto": "✓ Corregir Expediente"
+    },
+    "btnVerCorreccion": {
+      "visible": true,
+      "texto": "✓ Ver Corrección Completa"
+    },
+    "btnImprimir": {
+      "visible": true,
+      "texto": "🖨 Imprimir / PDF"
+    },
+    "btnReintentar": {
+      "visible": true,
+      "texto": "🔀 Nuevo Intento (Aleatorio)"
+    },
+    "btnEnviar": {
+      "visible": true,
+      "texto": "📤 Enviar Resultados"
+    },
+    "btnMenu": {
+      "visible": true,
+      "texto": "🏠 Volver al Menú Principal"
+    }
+  },
+  "envio": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+    "examen": "entry.241409513",
+    "usuario": "entry.1810433543",
+    "tiempoAsignado": "entry.1069013600",
+    "tiempoEmpleado": "entry.815398067",
+    "enviarTotal": true,
+    "total": {
+      "preguntas": "entry.771114786",
+      "aciertos": "entry.1903892811",
+      "fallos": "entry.1155230396",
+      "blancos": "entry.943386498",
+      "puntos": ""
+    }
+  },
+  "envioDetalle": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+    "nombre": "entry.315726614",
+    "tiempo": "entry.1329722701",
+    "aciertos": "entry.979170555",
+    "fallos": "entry.1962238201",
+    "preguntas": [
+      "entry.712361381",
+      "entry.709874002",
+      "entry.661924675",
+      "entry.1030651222",
+      "entry.200283712",
+      "entry.134789499",
+      "entry.966701265",
+      "entry.2110630525",
+      "entry.1056110206",
+      "entry.960222499",
+      "entry.1846963224",
+      "entry.900211285",
+      "entry.1003793269",
+      "entry.263573841",
+      "entry.784118366",
+      "entry.1588074600",
+      "entry.1770731044",
+      "entry.211278072",
+      "entry.1659967631",
+      "entry.1690155252",
+      "entry.2143039054",
+      "entry.1904113686",
+      "entry.1470800200",
+      "entry.1255018865",
+      "entry.1513500",
+      "entry.1854371083",
+      "entry.1620187954",
+      "entry.729113678",
+      "entry.293340307",
+      "entry.1724050220",
+      "entry.1062380832",
+      "entry.2085402594",
+      "entry.950414350",
+      "entry.602730095",
+      "entry.614220064",
+      "entry.1856632108",
+      "entry.909455125",
+      "entry.693661547",
+      "entry.632847159",
+      "entry.335441030",
+      "entry.1456618893",
+      "entry.852090648",
+      "entry.589626122",
+      "entry.183473563",
+      "entry.1217213161",
+      "entry.1968115194",
+      "entry.531136136",
+      "entry.1209534835",
+      "entry.1577734057",
+      "entry.312691398",
+      "entry.1116760340",
+      "entry.768501311",
+      "entry.694863628",
+      "entry.673940089",
+      "entry.1533606077",
+      "entry.253021395",
+      "entry.1326657452",
+      "entry.2041886464",
+      "entry.1051043932",
+      "entry.1809273037",
+      "entry.1108878147",
+      "entry.1471749573",
+      "entry.1082014329",
+      "entry.2112539399",
+      "entry.15417682",
+      "entry.2104298979",
+      "entry.949437792",
+      "entry.2071397813",
+      "entry.2001115340",
+      "entry.1445602013",
+      "entry.911131704",
+      "entry.1517320485",
+      "entry.548517073",
+      "entry.932772700",
+      "entry.1987322673",
+      "entry.529360562",
+      "entry.2050801750",
+      "entry.82935037",
+      "entry.48912348",
+      "entry.1553896761",
+      "entry.1016698177",
+      "entry.1584638604",
+      "entry.1327257853",
+      "entry.1726180779",
+      "entry.574614711",
+      "entry.2070952397",
+      "entry.1752221665",
+      "entry.203467465",
+      "entry.470537063",
+      "entry.1753285763",
+      "entry.1200176677",
+      "entry.1600805991",
+      "entry.1986998899",
+      "entry.1552574829",
+      "entry.290117084",
+      "entry.1429046308",
+      "entry.1510972535",
+      "entry.281414865",
+      "entry.673373891",
+      "entry.2071377334"
+    ]
+  },
+  "bloques": [
+    {
+      "id": "B1",
+      "tipo": "supuesto",
+      "titulo": "Casos prácticos · La recaudación en vía ejecutiva",
+      "color": "#8fc4d9",
+      "modo": "individual",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "",
+        "aciertos": "",
+        "fallos": "",
+        "blancos": "",
+        "puntos": ""
+      }
+    }
+  ],
+  "enunciados": [],
+  "preguntas": [
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 1",
+      "q": "\u003cspan class=\"al-j\">Doña Begoña percibe una pensión neta mensual de 3.400 € con pagas extraordinarias prorrateadas y tiene una deuda en vía ejecutiva con la Seguridad Social. Se toma como referencia un SMI mensual de 1.425,50 €.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Qué importe mensual se le embargará?\u003c/b>\u003c/span>",
+      "a": [
+        "427,65 €",
+        "987,25 €",
+        "702,15 €",
+        "1.020,00 €"
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 607, LEC · Art 101, RGRSS:\u003c/b>Primer SMI inembargable: 3.400 − 1.425,50 = 1.974,50 €. La primera cuantía adicional, hasta el doble del SMI, se embarga al 30 %: 1.425,50 × 30 % = 427,65 €. El exceso hasta el triple, al 50 %: (1.974,50 − 1.425,50) × 50 % = 549 × 50 % = 274,50 €. Total: 427,65 + 274,50 = 702,15 €.",
+      "tip": "Cada tramo tiene la amplitud de un SMI y su propio porcentaje: 30 %, 50 %, 60 %…"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 2",
+      "q": "\u003cspan class=\"al-j\">La URE tramita un expediente de apremio por un principal de 48.000 € y quiere prever en el embargo tanto las costas como los intereses que puedan devengarse.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Cuál es el incremento máximo y cuánto de él puede corresponder a costas?\u003c/b>\u003c/span>",
+      "a": [
+        "4.800 € en total, de los que como máximo 1.440 € pueden ser costas.",
+        "1.440 € en total, todo para costas.",
+        "9.600 € en total, sin límite específico para costas.",
+        "4.800 € en total, sin límite específico para costas."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 87, RGRSS:\u003c/b>Puede establecerse un incremento de hasta el 10 % para prever costas e intereses (48.000 × 10 % = 4.800 €), sin que la previsión de costas exceda del 3 % (48.000 × 3 % = 1.440 €).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 3",
+      "q": "\u003cspan class=\"al-j\">En la segunda subasta de un local con tipo de 60.000 €, la mejor postura es de 28.000 €. La deuda pendiente, con recargos, intereses y costas, es de 35.000 €.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Puede aprobarse el remate?\u003c/b>\u003c/span>",
+      "a": [
+        "No, porque en la segunda subasta la postura debe superar el 60 % del tipo.",
+        "Sí, de forma automática, por superar el 25 % del tipo.",
+        "Sí, pero solo mediante resolución motivada del Director Provincial, porque supera el 25 % del tipo (15.000 €) aunque no llega al 50 % (30.000 €) ni cubre la deuda.",
+        "No, porque toda postura que no cubra la deuda debe rechazarse."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 120, RGRSS:\u003c/b>En la segunda subasta se aprueba el remate si la postura supera el 50 % del tipo (30.000 €) o cubre la deuda. Si es inferior y no cubre la deuda, puede aprobarse por resolución motivada del Director Provincial siempre que supere el 25 % del tipo: 60.000 × 25 % = 15.000 € \u003c 28.000 €.",
+      "tip": "Primera subasta: 60 %. Segunda subasta: 50 %, y la vía excepcional del 25 % con resolución motivada solo existe en la segunda."
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 4",
+      "q": "\u003cspan class=\"al-j\">La empresa «Distribuciones Alborán S.L.» interpone recurso de alzada contra una providencia de apremio alegando la prescripción formal del derecho de cobro de la deuda.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Qué efecto produce la interposición del recurso sobre el procedimiento ejecutivo?\u003c/b>\u003c/span>",
+      "a": [
+        "No suspende el apremio bajo ninguna circunstancia sin aval bancario.",
+        "Suspende el procedimiento de apremio de forma automática sin necesidad de constituir garantías.",
+        "Suspende la ejecución solo si se constituye depósito por el 50% de la deuda.",
+        "Paraliza únicamente la fase de subasta, continuando el embargo de bienes."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 38, LGSS · Art 86, RGRSS:\u003c/b>Si el recurso de alzada contra la providencia de apremio se fundamenta en motivos tasados regulados (como el pago o la prescripción fehacientemente acreditada), se suspenderá el procedimiento de apremio sin necesidad de prestar garantía.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 5",
+      "q": "\u003cspan class=\"al-j\">«Construcciones Segura S.L.» arrastra una deuda ejecutiva de 15.000 € con la TGSS. La URE notifica a «Comercial Bética S.L.» una diligencia de embargo sobre un crédito de 20.000 € que esta le adeudaba a Construcciones Segura. Pese a recibir la notificación, Comercial Bética paga los 20.000 € directamente a Construcciones Segura.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Qué trascendencia legal tiene dicho pago?\u003c/b>\u003c/span>",
+      "a": [
+        "Libera plenamente a Comercial Bética frente a la TGSS.",
+        "No produce efecto liberatorio frente a la TGSS, pudiendo la Tesorería exigir a Comercial Bética el importe embargado de 15.000 €.",
+        "Transfiere la deuda ejecutiva a los administradores de Comercial Bética como responsables solidarios.",
+        "Extingue la diligencia de embargo por haberse realizado el cobro entre particulares."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 97.1, RGRSS:\u003c/b>Desde la notificación de la diligencia de embargo de créditos al pagador/deudor del apremiado, los pagos realizados directamente al acreedor carecen de efecto liberatorio frente a la Seguridad Social, que exigirá el pago a dicho pagador.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 6",
+      "q": "\u003cspan class=\"al-j\">La sociedad «Arrendamientos Maquinaria S.A.» interpone una tercería de dominio reclamando un camión embargado al deudor «Excavaciones Tajo S.L.».\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Quién resuelve la tercería, en qué plazo y qué efectos produce sobre el camión?\u003c/b>\u003c/span>",
+      "a": [
+        "Resuelve el Recaudador Ejecutivo en 15 días y no suspende el expediente de apremio.",
+        "Resuelve el Director Provincial de la TGSS en 3 meses y suspende la ejecución sobre el camión.",
+        "Resuelve la Jurisdicción Social en 6 meses y exige el depósito de fianza.",
+        "Resuelve la URE en 1 mes paralizando todo el expediente global de la empresa deudora."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Arts 132, 134 y 135, RGRSS:\u003c/b>La competencia para resolver la reclamación en tercería corresponde al Director Provincial de la TGSS en el plazo máximo de 3 meses (silencio desestimatorio), suspendiendo la admisión a trámite el procedimiento de apremio únicamente respecto al bien controvertido.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 7",
+      "q": "\u003cspan class=\"al-j\">Para asegurar el cobro de un débito devengado no liquidado, la TGSS acuerda un embargo preventivo sobre un inmueble. Transcurren 6 meses sin que se dicte providencia de apremio que la convierta en definitiva, ni el deudor ha aportado garantía.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Qué actuación procede dictar reglamentariamente?\u003c/b>\u003c/span>",
+      "a": [
+        "Convalidación automática del embargo como definitivo por caducidad de oposición.",
+        "Levantamiento de oficio de la medida cautelar por el mismo órgano que la hubiera adoptado.",
+        "Prórroga automática por 6 meses adicionales autorizada por la URE.",
+        "Cancelación sujeta a la previa solicitud formal del deudor apremiado."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 54, RGRSS:\u003c/b>Las medidas cautelares tienen carácter provisional y deben levantarse de oficio al cabo de 6 meses desde su adopción si no se han convertido en definitivas dentro del procedimiento administrativo de apremio.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 8",
+      "q": "\u003cspan class=\"al-j\">En el embargo de un inmueble sometido a expropiación forzosa en el que no existe justiprecio firme ni acuerdo de las partes,\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿por qué cuantía se considerará realizado el embargo para valorar si procede embargar otros bienes del deudor?\u003c/b>\u003c/span>",
+      "a": [
+        "Por la valoración oficial que sirvió de tipo en la diligencia de embargo.",
+        "Por el importe global acumulado de la deuda ejecutiva.",
+        "Por el precio ofrecido por la Administración expropiante.",
+        "Por el justiprecio solicitado en la hoja de aprecio del expropiado."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 50, RGRSS:\u003c/b>Al paralizarse las actuaciones sobre bienes embargados en proceso de expropiación, para determinar si se ejecutan otros bienes se valorará el embargo por el precio firme del bien; a falta de este, por la parte convenida y, en su defecto, por el precio ofrecido por la Administración expropiante.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 9",
+      "q": "\u003cspan class=\"al-j\">Si el deudor apercibido por la URE para manifestar sus bienes desatiende el requerimiento y la URE embarga un inmueble prescindiendo de dinero o créditos líquidamente realizables,\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿qué resolverá la Administración si el deudor recurre alegando alteración del orden de embargo?\u003c/b>\u003c/span>",
+      "a": [
+        "Estimará el recurso por ser el orden legal de prelación un precepto imperativo.",
+        "Desestimará la impugnación, al no poder invocar la alteración del orden el deudor que no manifestó sus bienes.",
+        "Anulará el embargo concediendo 10 días para aportar inventario de bienes.",
+        "Derogará la providencia de apremio por defecto de trámite formal."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 89.2, RGRSS:\u003c/b>El deudor que no haya realizado manifestación de sus bienes a requerimiento del órgano de recaudación no podrá alegar como causa de impugnación la preterición u alteración del orden legal de prelación.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 10",
+      "q": "\u003cspan class=\"al-j\">Tras quedar desiertas las subastas, la TGSS acuerda adjudicarse una nave cuyo tipo de enajenación fue de 140.000 €. El débito perseguido asciende a 125.000 €.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿En qué medida se extingue la deuda?\u003c/b>\u003c/span>",
+      "a": [
+        "Se extingue la totalidad de la deuda (125.000 €), al adquirir la TGSS el bien.",
+        "Se extingue solo hasta 112.000 €, el 80 % del tipo, y subsisten 13.000 €.",
+        "No se extingue deuda alguna hasta que la TGSS venda el bien a un tercero.",
+        "Se extingue hasta 140.000 € y la TGSS debe abonar 15.000 € al deudor."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Arts 124 y 125, RGRSS:\u003c/b>La adjudicación a la TGSS se hace por el valor del débito, pero sin exceder del 80 % del tipo de enajenación: 140.000 × 80 % = 112.000 €. La deuda se extingue solo hasta ese importe y subsiste el resto (125.000 − 112.000 = 13.000 €).",
+      "tip": "El límite es el 80 % del tipo que sirvió para la enajenación, no el de la valoración inicial."
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 11",
+      "q": "\u003cspan class=\"al-j\">\u003cb>¿En qué modalidad o supuesto de enajenación forzosa se prohíbe expresamente y de forma absoluta la cesión del derecho de adjudicación a un tercero?\u003c/b>\u003c/span>",
+      "a": [
+        "En la subasta pública de bienes muebles.",
+        "En la enajenación por concurso y en la adjudicación directa de bienes inmuebles.",
+        "En la subasta de bienes inmuebles únicamente.",
+        "En la subasta por sobre cerrado de derechos de crédito."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Arts 113 bis, 120 y 123 bis, RGRSS:\u003c/b>Mientras que en la subasta pública se faculta la cesión del remate a un tercero, en el procedimiento de concurso el adjudicatario no puede reservarse dicho derecho y en la adjudicación directa de inmuebles la cesión a terceros está expresamente prohibida.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 12",
+      "q": "\u003cspan class=\"al-j\">Presentada una reclamación en tercería de dominio, transcurre el plazo de 3 meses sin resolución expresa del Director Provincial.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Cuál es el sentido del silencio administrativo y cuándo prosigue el apremio?\u003c/b>\u003c/span>",
+      "a": [
+        "El silencio es estimatorio; se alza el embargo inmediatamente.",
+        "El silencio es desestimatorio; el apremio se reanuda transcurridos 20 días desde el vencimiento del plazo, salvo interposición de demanda en la vía civil.",
+        "El silencio es estimatorio enviando autos a la jurisdicción social.",
+        "El silencio paraliza definitivamente el expediente por caducidad del trámite."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 135, RGRSS:\u003c/b>El transcurso de 3 meses sin notificación de resolución expresa produce efectos desestimatorios, reanudándose los trámites del procedimiento de apremio transcurridos 20 días desde la desestimación presunta, salvo justificación de demanda ante la jurisdicción civil.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 13",
+      "q": "\u003cspan class=\"al-j\">Como regla general (art. 88 RGRSS), existiendo garantía prestada (aval), el recaudador debe instar su ejecución con carácter previo al embargo de otros bienes.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Cuándo se exime al recaudador de esta obligación previa?\u003c/b>\u003c/span>",
+      "a": [
+        "Solo por concurso de acreedores del avalista.",
+        "Cuando el deudor solicite fraccionamiento voluntario.",
+        "Cuando el recaudador ejecutivo estimase insuficiente o desproporcionada la garantía constituida.",
+        "Cuando las cuotas procedan de recargos del sistema simplificado."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 88.1, RGRSS:\u003c/b>Si el recaudador ejecutivo estima la garantía constituida como insuficiente o desproporcionada, podrá instar el embargo directo de otros bienes del deudor sin necesidad de esperar a ejecutar la garantía previa.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 14",
+      "q": "\u003cspan class=\"al-j\">La segunda subasta de una maquinaria queda desierta y la TGSS no se la adjudica. El Director Provincial estudia la enajenación por adjudicación directa.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Qué plazos rigen?\u003c/b>\u003c/span>",
+      "a": [
+        "1 mes para autorizarla y 3 meses para realizarla.",
+        "3 meses desde la segunda subasta para autorizarla y 6 meses desde la autorización para realizarla.",
+        "6 meses para autorizarla y 1 año para realizarla.",
+        "3 meses para autorizarla y 3 meses más para realizarla."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>Art 123 bis, RGRSS:\u003c/b>La autorización debe adoptarse en el plazo máximo de 3 meses desde la segunda subasta, salvo que el Director General autorice un plazo superior. Autorizada, la adjudicación directa debe realizarse en los 6 meses siguientes; si transcurren sin acuerdo, concluye el procedimiento.",
+      "tip": "Solo el primer plazo (3 meses) puede ampliarlo el Director General."
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Caso Práctico 15",
+      "q": "\u003cspan class=\"al-j\">«Aceros Bidasoa, S.L.» recurre en alzada una diligencia de embargo (acto distinto de la providencia de apremio) y quiere suspender el procedimiento consignando el importe. La deuda es de 20.000 € de principal, 4.000 € de recargo y 600 € de intereses devengados.\u003c/span>\n\u003cspan class=\"al-j\">\u003cb>¿Qué cantidad debe consignar?\u003c/b>\u003c/span>",
+      "a": [
+        "20.000 €",
+        "24.600 €",
+        "25.200 €",
+        "26.600 €"
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cb>RGRSS, suspensión del procedimiento de apremio:\u003c/b>Para suspender el apremio por recurso contra actos distintos de la providencia de apremio hay que avalar o consignar el principal, el recargo, los intereses devengados y un 3 % del principal a cuenta de las costas: 20.000 + 4.000 + 600 + (20.000 × 3 % = 600) = 25.200 €.",
+      "tip": "El recurso contra la providencia de apremio por motivos tasados suspende sin garantía; contra los demás actos, hace falta aval o consignación."
+    }
+  ]
+}
+</script>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT (MOTOR) — no hace falta tocar nada de aquí abajo
+══════════════════════════════════════════ -->
+<script src="../js/motor-supuesto.js"></script>
+
+<script src="../datos/normas-datos.js"></script>
+<script src="../config/telemetria-config.js"></script>
+<script src="../config/impugnaciones-config.js"></script>
+<script src="../config/sync-config.js"></script>
+<script src="../js/app-supuesto.js" defer></script>
+<script src="../js/app-sync.js" defer></script>
+<script src="../js/app-uso.js" defer></script>
+<script src="../js/app-subrayado.js" defer></script>
+<script src="../js/app-telemetria.js" defer></script>
+<script src="../js/app-impugnar.js" defer></script>
+</body>
+</html>
