@@ -258,6 +258,8 @@ class Imagenes(unittest.TestCase):
         texto = datos_html.datos_a_json(datos_html.normalizar(self.datos()))
         self.assertNotIn("imgs", texto)                       # sin imágenes no aparece ni la clave
         for p in sorted((RAIZ / "supuestos").glob("*.html")):  # y los supuestos de siempre no cambian
+            if (p.parent / "img" / p.stem).is_dir():           # (salvo los que ya llevan imágenes)
+                continue
             datos, _modo, html = datos_html.leer_html(p)
             self.assertNotIn('"imgs', datos_html.datos_a_json(datos), p.name)
 
