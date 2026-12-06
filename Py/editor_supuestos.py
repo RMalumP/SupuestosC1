@@ -443,7 +443,26 @@ class EditorApp(PestanaGeneral,
     def _ruta_recuperacion(self):
         return herr.ruta_recuperacion(self.ruta, PREFS.parent)
 
+    def destroy(self):
+        """Antes de cerrar, cancela todas las tareas pendientes de Tk (autoguardado,
+        repintados, avisos...). Si no, se disparan con la ventana ya destruida y Tk
+        saca errores «bgerror ... application has been destroyed»."""
+        try:
+            for ident in self.tk.splitlist(self.tk.call("after", "info")):
+                try:
+                    self.after_cancel(ident)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        super().destroy()
+
     def _autoguardar(self):
+        try:
+            if not self.winfo_exists():
+                return
+        except Exception:
+            return
         if self.hay_cambios:
             self._instantanea()
             herr.guardar_recuperacion(self._ruta_recuperacion(), self.datos)
