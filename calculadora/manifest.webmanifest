@@ -1,0 +1,23 @@
+{
+  "name": "Calculadoras: plazos y notas de examen",
+  "short_name": "Calculadoras",
+  "description": "Plazos administrativos, judiciales y de Seguridad Social, y calculadoras de notas de examen. Funciona sin conexión y guarda tus ajustes y festivos en el dispositivo.",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#15171c",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Calculadora de plazos", "url": "plazos/"},
+    {"name": "Calculadora básica", "url": "basica/"},
+    {"name": "Calculadora examen", "url": "examen/"},
+    {"name": "Nota del tribunal", "url": "tribunal/"}
+  ]
+}

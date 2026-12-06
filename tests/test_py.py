@@ -883,18 +883,8 @@ class FuncionesNuevas(unittest.TestCase):
             self.assertEqual(imp.resumen([fila], otra)["aceptada"], 1)
 
     def test_f6_plazos(self):
-        import plazos
-        from datetime import date
-        cal = plazos.Calendario()
-        # 10 hábiles desde el lunes 30/3/2026: se saltan Viernes Santo y dos fines de semana
-        self.assertEqual(plazos.calcular(date(2026, 3, 30), 10, "días hábiles", cal)[0], date(2026, 4, 14))
-        # 1 mes desde el 31/1: no hay 31 de febrero → 28/2 (sábado) → lunes 2/3
-        self.assertEqual(plazos.calcular(date(2026, 1, 31), 1, "meses", cal)[0], date(2026, 3, 2))
-        # naturales que acaban en festivo nacional (8/12) → día siguiente hábil
-        self.assertEqual(plazos.calcular(date(2026, 11, 28), 10, "días naturales", cal)[0], date(2026, 12, 9))
-        local = plazos.Calendario(plazos.leer_festivos("09/12/2026 fiesta local"))
-        self.assertEqual(plazos.calcular(date(2026, 11, 28), 10, "días naturales", local)[0], date(2026, 12, 10))
-        self.assertEqual(plazos.pascua(2027), date(2027, 3, 28))
+        import ventana_extra
+        self.assertTrue(ventana_extra.CALCULADORA_PLAZOS.is_file())
 
     def test_f7_sugerir_hechos(self):
         e = datos_html.enunciado_vacio("E1")

@@ -205,10 +205,10 @@
         aceptada, rechazada o pendiente y añade una nota; se guarda en
         «.impugnaciones_estado.json» (solo en tu ordenador, no se sube).
     CALCULADORA DE PLAZOS (Herramientas → Calculadora de plazos…)
-        Días hábiles, naturales, meses o años con las reglas del art. 30 LPAC (desde el día
-        siguiente, de fecha a fecha, último día inhábil → siguiente hábil). Trae los
-        festivos nacionales y el Viernes Santo; añade los de tu comunidad (se recuerdan).
-        «Copiar la explicación» la deja lista para pegar en la motivación.
+        Abre en su propia ventana la calculadora de plazos de Calculadora-EXamen (copia
+        guardada en calculadora/plazos/): plazos administrativos, judiciales y de Seguridad
+        Social, periodos de cotización y beneficios por hijos. Para ponerla al día, vuelve a
+        copiar la carpeta plazos/ de ese repositorio en calculadora/plazos/.
     VOLVER A UNA VERSIÓN ANTERIOR (Archivo)
         Al elegir una versión se ve QUÉ cambiaría (preguntas nuevas, quitadas, movidas,
         con otra correcta o motivación…) antes de cargarla.

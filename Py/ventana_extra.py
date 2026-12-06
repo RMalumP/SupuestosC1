@@ -13,7 +13,7 @@ Parte del editor de supuestos. La lógica está en herramientas_datos.py y publi
   ayuda             la parte de INSTRUCCIONES.txt de la pestaña actual (F1)
   impugnaciones     las impugnaciones de la hoja de Google, con salto al supuesto
   publicar_todo     comprobar, poner al día, subir la versión y sincronizar
-  calculadora_plazos  en qué fecha vence un plazo (hábiles, naturales, meses)
+  calculadora_plazos  abre la calculadora de plazos (copia de Calculadora-EXamen)
   exportar_preguntas  a CSV o a texto (lo contrario de importar)
 """
 import json
@@ -29,7 +29,6 @@ import sincronizar_local as sl
 import datos_html
 import git_sync as gs
 import impugnaciones_datos as imp
-import plazos
 import segundo_plano as sp
 import simulacro as sim
 import ventana_subir
@@ -299,69 +298,39 @@ def restaurar_version(app):
 
 
 # ── F6 · calculadora de plazos ───────────────────────────────────────
+# Copia de la calculadora de plazos del repositorio Calculadora-EXamen, guardada
+# en calculadora/plazos/ de este repositorio. Se abre en una ventana propia
+# (Edge o Chrome en modo aplicación); si no hay ninguno, en una ventana nueva
+# del navegador por defecto.
+CALCULADORA_PLAZOS = Path(__file__).resolve().parent.parent / "calculadora" / "plazos" / "index.html"
+
+
+def _navegador_app():
+    import os
+    import shutil
+    candidatos = [shutil.which(n) for n in ("msedge", "chrome", "google-chrome", "chromium", "chromium-browser")]
+    for base in (os.environ.get("PROGRAMFILES(X86)"), os.environ.get("PROGRAMFILES"), os.environ.get("LOCALAPPDATA")):
+        if base:
+            candidatos += [os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+                           os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")]
+    return next((c for c in candidatos if c and os.path.isfile(c)), None)
+
+
 def calculadora_plazos(app):
-    v = _ventana(app, "Calculadora de plazos (art. 30 LPAC)", 720, 600)
-    m = ttk.Frame(v, padding=12)
-    m.pack(fill="both", expand=True)
-    fecha = tk.StringVar(value=date.today().strftime("%d/%m/%Y"))
-    cantidad = tk.StringVar(value="10")
-    unidad = tk.StringVar(value=plazos.UNIDADES[0])
-    sabados = tk.BooleanVar(value=False)
-    ttk.Label(m, text="Notificación o publicación (dd/mm/aaaa)").grid(row=0, column=0, sticky="w")
-    ttk.Entry(m, textvariable=fecha, width=14).grid(row=0, column=1, sticky="w", padx=6)
-    ttk.Label(m, text="Plazo").grid(row=1, column=0, sticky="w", pady=4)
-    fila = ttk.Frame(m)
-    fila.grid(row=1, column=1, sticky="w", padx=6)
-    ttk.Spinbox(fila, from_=1, to=999, textvariable=cantidad, width=5).pack(side="left")
-    ttk.Combobox(fila, textvariable=unidad, values=plazos.UNIDADES, state="readonly", width=16).pack(side="left", padx=4)
-    ttk.Checkbutton(m, text="Los sábados cuentan como hábiles (no en la LPAC)", variable=sabados
-                    ).grid(row=2, column=1, sticky="w", padx=6)
-    ttk.Label(m, text="Festivos de tu comunidad o localidad (uno por línea: 19/03/2026 San José).\n"
-                      "Los nacionales y el Viernes Santo ya están.", style="Ayuda.TLabel"
-              ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 2))
-    festivos = tk.Text(m, height=5, width=60, font=("Consolas", 9))
-    festivos.grid(row=4, column=0, columnspan=2, sticky="nsew")
-    festivos.insert("1.0", app._prefs.get("festivos", ""))
-    resultado = ttk.Label(m, text="", font=("Georgia", 12, "bold"), foreground="#7a1f1f")
-    resultado.grid(row=6, column=0, columnspan=2, sticky="w", pady=(10, 2))
-    contenedor = ttk.Frame(m)
-    contenedor.grid(row=7, column=0, columnspan=2, sticky="nsew")
-    pasos = _texto(contenedor, "", fuente=("Segoe UI", 10))
-    m.columnconfigure(1, weight=1)
-    m.rowconfigure(7, weight=1)
-    ultimo = {"texto": ""}
-
-    def calcular(*_):
-        app._prefs["festivos"] = festivos.get("1.0", "end-1c")
-        inicio = plazos.leer_fecha(fecha.get())
-        try:
-            n = int(cantidad.get())
-            if inicio is None:
-                raise ValueError("Escribe la fecha como dd/mm/aaaa.")
-            cal = plazos.Calendario(plazos.leer_festivos(festivos.get("1.0", "end")), sabados.get())
-            fin, explicacion = plazos.calcular(inicio, n, unidad.get(), cal)
-        except ValueError as err:
-            resultado.configure(text=str(err))
-            return
-        resultado.configure(text="Vence el %s" % plazos.fecha_larga(fin))
-        ultimo["texto"] = " ".join(explicacion)
-        pasos.configure(state="normal")
-        pasos.delete("1.0", "end")
-        pasos.insert("1.0", "\n".join("%d. %s" % (i, t) for i, t in enumerate(explicacion, 1)))
-        pasos.configure(state="disabled")
-
-    def copiar():
-        if ultimo["texto"]:
-            v.clipboard_clear()
-            v.clipboard_append(ultimo["texto"])
-            app.estado("Explicación del plazo copiada: pégala en la motivación.")
-
-    botones = ttk.Frame(m)
-    botones.grid(row=5, column=0, columnspan=2, sticky="w", pady=(8, 0))
-    ttk.Button(botones, text="Calcular", command=calcular, style="Accion.TButton").pack(side="left")
-    ttk.Button(botones, text="Copiar la explicación", command=copiar).pack(side="left", padx=6)
-    v.bind("<Return>", calcular)
-    calcular()
+    import subprocess
+    if not CALCULADORA_PLAZOS.is_file():
+        messagebox.showerror("Calculadora de plazos", "No encuentro %s" % CALCULADORA_PLAZOS)
+        return
+    url = CALCULADORA_PLAZOS.as_uri()
+    nav = _navegador_app()
+    try:
+        if nav:
+            subprocess.Popen([nav, "--app=" + url, "--window-size=1100,850"])
+        else:
+            webbrowser.open_new(url)
+    except OSError:
+        webbrowser.open_new(url)
+    app.estado("Calculadora de plazos abierta en su propia ventana.")
 
 
 # ── F9 · exportar preguntas ──────────────────────────────────────────

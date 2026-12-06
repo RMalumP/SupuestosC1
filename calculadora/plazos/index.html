@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="es" data-route="plazos" data-base="../">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadoras</title>
+<meta name="theme-color" content="#15171c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calculadoras">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA the paper agenda of a law office: days ticked off, the deadline circled in red
+   PICTURE the live calendar, month by month, every day coloured by whether it counts
+   COLOUR white ground, near-black ink, green for days that count, red for the deadline, quiet tints for what doesn't
+   TYPE Geist 800 + Geist
+   LAYOUT three inputs, then one editable rules card, black deadline bar, calendar with a slim side panel; phone stacks them */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111318);--ink:light-dark(#15171c,#eceef2);--mute:light-dark(#5b626e,#9aa1ad);--line:light-dark(#e2e4e8,#2b2f37);--panel:light-dark(#f5f6f8,#191c22);--acc:light-dark(#1f5eff,#6f95ff);--red:#d92d20;--cnt:light-dark(#d6f1e1,#173e2b);--cntI:light-dark(#0f6a3c,#8fe3b6);--wk:light-dark(#e3e6eb,#2a2e36);--wkI:light-dark(#6f7785,#8a919c);--fes:light-dark(#eadffb,#33254d);--fesI:light-dark(#5a2ea0,#cdb2f7);--sus:light-dark(#ffe9a8,#45380f);--susI:light-dark(#6e5000,#f3d47c);--jud:light-dark(#dce8f6,#1c2a3a);--judI:light-dark(#285780,#a2c6ec);--man:light-dark(#fddcd9,#4a1c1a);--manI:light-dark(#a1251b,#f7aaa3);--pro:light-dark(#ffdfb8,#4a3013);--proI:light-dark(#8a4800,#ffc888)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px}
+.top{padding-top:28px;padding-bottom:18px}
+.tabs button{font-size:16px;min-height:46px;padding:0 18px}
+.head{padding-top:0;padding-bottom:16px}
+.pmc{display:grid;gap:32px;padding-top:4px;padding-bottom:56px}
+@media(min-width:1000px){.pmc{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.pmc>aside{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.pin{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 18px;margin-bottom:20px}
+.pin [hidden]{display:none}
+.ph{font-size:24px;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px;font-weight:800}
+.plaw{font-size:14px;color:var(--mute);margin:0 0 14px}
+.pwhy{font-size:15px;margin:0 0 14px}
+.pchip{display:inline-block;font-size:14px;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:3px 12px;margin:0 0 12px}
+.verdict{border-radius:12px;padding:14px 18px;font-weight:700;font-size:clamp(18px,2.2vw,22px);line-height:1.25;letter-spacing:-.01em;margin:0 0 16px}
+.verdict small{display:block;font-size:14px;font-weight:500;margin-top:4px}
+.verdict.ok{background:var(--cnt);color:var(--cntI)}
+.verdict.ko{background:var(--man);color:var(--manI)}
+.verdict.na{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.preq{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.preq .or{font-size:13px;font-weight:700;color:var(--mute);margin:-4px 0 8px}
+.preq h3{font-size:15px;margin:0 0 4px;font-weight:600}
+.preq .need{font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.preq .need small{font-size:14px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:6px}
+.tl{position:relative;height:22px;background:var(--panel);border:1px solid var(--line);border-radius:6px;margin:10px 0 2px;overflow:hidden}
+.tl b{position:absolute;top:0;bottom:0;background:var(--acc);opacity:.85}
+.tl b.all{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--acc) 45%,transparent) 0 6px,color-mix(in srgb,var(--acc) 20%,transparent) 6px 12px);opacity:1}
+.tlx{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.tlw{font-size:14px;margin:2px 0 0}
+.pv-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+.pv-in input{width:130px}
+.prog{flex:1 1 160px;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--red)}
+.prog i.ok{background:var(--cntI)}
+.pst{font-size:14px;font-weight:600;min-width:9em}
+.pst.ok{color:var(--cntI)}.pst.ko{color:var(--manI)}
+.sch-t{font-size:20px;margin:0 0 2px;letter-spacing:-.01em}
+.sch section{margin-bottom:14px}
+.sch h3{font-size:13px;font-weight:700;color:var(--mute);margin:0 0 4px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 14px;width:100%;text-align:left;font:inherit;font-size:14px;background:var(--bg);color:var(--ink);border:0;border-top:1px solid var(--line);padding:9px 8px;cursor:pointer;border-radius:0}
+.srow:hover{background:var(--panel)}
+.srow[aria-current=true]{background:var(--panel);box-shadow:inset 3px 0 0 var(--ink)}
+.srow b{font-weight:600}
+.srow span{color:var(--mute)}
+@media(max-width:600px){.srow{grid-template-columns:1fr}}
+.inputs{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:6px}
+.f>span{font-size:13px;font-weight:600;color:var(--mute)}
+.f.grow{flex:1 1 280px}
+input[type=date],input[type=number],input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:8px;padding:8px 10px;min-height:44px}
+select{width:100%;cursor:pointer}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.num{display:flex;align-items:center;gap:8px}
+.num input{width:90px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--panel)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.seg button:disabled{opacity:.4;cursor:default;background:var(--bg);color:var(--ink);font-weight:400}
+.seg.sm button{min-height:36px;font-size:14px;padding:0 12px}
+.reg{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:14px 32px;background:var(--panel)}
+@media(min-width:960px){.reg{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr)}}
+.reg h2{font-size:18px;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.reg .law{font-size:14px;color:var(--mute);margin:0}
+.reg .save{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.reg .save input{flex:1 1 160px;min-height:38px;font-size:15px}
+.rules{display:flex;flex-direction:column;gap:10px}
+.rl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center}
+.rk{font-size:14px;font-weight:600}
+.tgs{display:flex;flex-wrap:wrap;gap:6px}
+.tg{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;min-height:36px;padding:0 12px;border-radius:99px;border:1px dashed color-mix(in srgb,var(--ink) 30%,transparent);background:var(--bg);color:var(--mute);cursor:pointer}
+.tg:hover{border-style:solid}
+.tg[aria-pressed=true]{border:1px solid var(--ink);color:var(--ink);font-weight:600}
+.tg .sw{width:12px;height:12px}
+.tg[aria-pressed=false] .sw{opacity:.3}
+.tip{font-size:13px;color:var(--mute);margin:0}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:12px;padding-bottom:12px;margin-top:16px}
+.bar .vdot{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 35%,transparent);flex:none}
+.bar .lab{font-size:15px;opacity:.75}
+.bar strong{font-size:clamp(21px,3vw,32px);letter-spacing:-.02em;line-height:1.15;font-weight:800}
+.bar .sub{flex-basis:100%;font-size:14px;opacity:.8}
+.bar .btn{margin-left:auto;background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
+.bar .btn:hover{background:color-mix(in srgb,var(--bg) 12%,transparent)}
+.bar.err strong{color:#ffb4ad}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:14px 28px;padding-top:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.facts b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.facts span{font-size:16px;font-weight:600}
+.facts small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.warn{padding-top:10px;padding-bottom:10px;font-size:14px;background:var(--sus);color:var(--susI)}
+.main{display:grid;gap:28px;padding-top:20px;padding-bottom:48px}
+@media(min-width:1000px){.main{grid-template-columns:minmax(0,1fr) 330px;align-items:start}.side{position:sticky;top:110px;max-height:calc(100vh - 120px);overflow:auto}}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.hint{font-size:14px;color:var(--mute);margin:0;flex:1 1 400px}
+.hint b{color:var(--ink);font-weight:600}
+.hint.flash{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-bottom:18px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;flex:none}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px 22px}
+.m h3{font-size:16px;margin:0 0 6px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.m h3 small{font-weight:500;color:var(--mute);font-size:13px}
+.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.g .h{font-size:13px;color:var(--mute);text-align:center}
+.e{height:46px}
+.d{height:46px;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.d b{font-size:15px;font-weight:600}
+.d i{font-style:normal;font-size:12px;font-variant-numeric:tabular-nums;opacity:.9}
+.d:hover{outline:2px solid color-mix(in srgb,var(--ink) 45%,transparent);outline-offset:-1px}
+.d.out{opacity:.5}
+.d.cnt{background:var(--cnt);color:var(--cntI);border-color:transparent}
+.d.r-sab,.d.r-dom{background:var(--wk);color:var(--wkI);border-color:transparent}
+.d.r-fes{background:var(--fes);color:var(--fesI);border-color:transparent}
+.d.r-sus{background:repeating-linear-gradient(135deg,var(--sus) 0 6px,color-mix(in srgb,var(--sus) 55%,var(--bg)) 6px 12px);color:var(--susI);border-color:transparent}
+.d.r-ago,.d.r-nav{background:var(--jud);color:var(--judI);border-color:transparent}
+.d.r-man{background:var(--man);color:var(--manI);border-color:transparent}
+.d.r-man b{text-decoration:line-through}
+.d.pro{background:var(--pro);color:var(--proI);border-color:transparent}
+.d.ov-on{border:2px dashed var(--cntI)}
+.d.orig{box-shadow:inset 0 0 0 2px var(--red)}
+.d.ven{background:var(--red);color:#fff;border-color:var(--red);opacity:1}
+.d.gra{background:var(--bg);color:var(--red);border:2px dashed var(--red);opacity:1}
+.d.pue{border:2px dashed var(--acc);opacity:1}
+.d.pend{outline:3px dashed var(--susI);outline-offset:-2px}
+.d.ini{box-shadow:inset 0 0 0 2px var(--acc);opacity:1}
+.d.ini::after{content:"";position:absolute;top:4px;left:4px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.d.hoy b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.d.pv{outline:3px solid var(--acc);outline-offset:-2px}
+.menu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0/.2);padding:6px;width:min(300px,calc(100vw - 16px))}
+.menu h4{font-size:13px;color:var(--mute);margin:4px 10px 6px;font-weight:600}
+.menu button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;background:none;border:0;color:var(--ink);padding:9px 10px;border-radius:7px;cursor:pointer}
+.menu button:hover,.menu button:focus-visible{background:var(--panel)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.side{display:flex;flex-direction:column;gap:14px}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.pn h2{font-size:17px;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.ck{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px;cursor:pointer}
+.ck input{width:18px;height:18px;accent-color:var(--ink);flex:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.row input[type=date]{flex:1 1 130px}
+.row input[type=text]{flex:1 1 160px}
+.btn{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--panel)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.list{list-style:none;margin:10px 0 0;padding:0;max-height:220px;overflow:auto;font-size:14px}
+.list li{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+.list li span{flex:1}
+.list li em{font-style:normal;color:var(--mute);text-align:right}
+.x{border:0;background:none;color:var(--mute);font-size:20px;line-height:1;cursor:pointer;width:32px;height:32px;border-radius:6px;flex:none}
+.x:hover{background:var(--line);color:var(--ink)}
+.small{font-size:14px;color:var(--mute);margin:4px 0 0}
+.small a{color:var(--acc)}
+details summary{cursor:pointer;font-size:14px;font-weight:600;margin-top:10px}
+@media(max-width:600px){.rl{grid-template-columns:1fr;gap:4px}.e,.d{height:40px}.d b{font-size:14px}.seg button{padding:0 10px;font-size:14px}.bar strong{font-size:20px}.bar .btn{min-height:36px;font-size:14px}}
+/* ===== cinta de pestañas e inicio ===== */
+.ribbon{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:0 max(4vw,16px);background:var(--bg);overflow-x:auto;scrollbar-width:thin}
+.ribbon[hidden]{display:none}
+.ribbon button{font:inherit;font-size:15px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:14px 12px 11px;cursor:pointer;white-space:nowrap}
+.ribbon button:hover{color:var(--ink)}
+.ribbon button[aria-current=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.ribbon .rhome{font-weight:800;color:var(--ink);padding-left:0;margin-right:10px;letter-spacing:-.01em}
+.rtabs{display:flex}
+.subribbon{display:flex;align-items:center;gap:2px;padding:6px max(4vw,16px);background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.subribbon[hidden]{display:none}
+.sublbl{font-size:13px;color:var(--mute);margin-right:8px;white-space:nowrap}
+.subribbon button{font:inherit;font-size:14px;background:none;border:0;border-radius:7px;color:var(--mute);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.subribbon button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.subribbon button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+@media(max-width:600px){.sublbl{display:none}}
+.home{padding-top:44px;padding-bottom:64px}
+.home h1{font-size:clamp(36px,5vw,52px);margin-bottom:10px}
+.lead{color:var(--mute);margin:0 0 28px;max-width:62ch;font-size:17px}
+.hdata{margin-top:32px;border-top:1px solid var(--line);padding-top:20px;max-width:72ch;color:var(--mute);font-size:15px}.hdata b{color:var(--ink)}.hdata .row{display:flex;flex-wrap:wrap;gap:8px}
+.hcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.hc{font:inherit;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;cursor:pointer;display:flex;flex-direction:column;gap:8px;color:var(--ink)}
+.hc:hover{border-color:var(--ink)}
+.hc h2{font-size:20px;margin:4px 0 0;letter-spacing:-.01em;line-height:1.2}
+.hc p{margin:0;color:var(--mute);font-size:15px;flex:1}
+.hgo{font-weight:700;font-size:15px}
+.hn{font-size:13px;font-weight:700;color:var(--mute)}
+.hpic{height:104px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.hp1{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.hp1 i{border-radius:3px;background:var(--cnt)}
+.hp1 i.w{background:var(--wk)}.hp1 i.f{background:var(--fes)}.hp1 i.v{background:var(--red)}.hp1 i.o{background:var(--panel)}
+.hp2{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.hp2 b{display:block;height:14px;border-radius:4px}
+.hp2 strong{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.hp3{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.hp3 div{position:relative;height:80px;background:var(--panel);border-radius:6px;overflow:hidden}
+.hp3 b{position:absolute;left:0;right:0;bottom:0;background:var(--fes);border-top:3px solid var(--fesI)}
+.hp3 i{position:absolute;left:0;right:0;border-top:2px dashed var(--red)}
+.hp3 span{position:absolute;z-index:1;top:4px;left:8px;font-size:13px;font-weight:700;color:var(--ink)}
+.hp4{display:flex;flex-direction:column;justify-content:center;gap:8px}
+.hp4 strong{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.hp4 div{position:relative;height:12px;background:var(--panel);border-radius:99px}
+.hp4 b{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--cntI)}
+.hp4 i{position:absolute;top:-4px;bottom:-4px;border-left:2px solid var(--red)}
+/* ===== mapa de vida laboral (PMC) ===== */
+.map{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:4px 0 14px}
+.mh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mh h3{font-size:17px;margin:0}
+.mh .seg button .sw{width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.mgrid{max-height:440px;overflow:auto;user-select:none;-webkit-user-select:none}
+.my{display:grid;grid-template-columns:40px minmax(0,1fr) 46px;gap:8px;align-items:center;margin-bottom:3px}
+.mhd{position:sticky;top:0;background:var(--bg);z-index:1}
+.mhd b{font-size:13px;color:var(--mute);text-align:center;font-weight:600}
+.yl,.yt{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.yt{text-align:right}
+.mm{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.mc{display:block;height:22px;border-radius:4px;background:var(--panel);border:1px solid var(--line);cursor:pointer}
+.mc.on{background:linear-gradient(90deg,var(--c) var(--f),var(--panel) var(--f));border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
+.mc.w{box-shadow:inset 0 -3px 0 var(--acc)}
+.mc.hc{outline:2px solid var(--red);outline-offset:-1px}
+.mc.off{visibility:hidden}
+.mc:hover{outline:2px solid color-mix(in srgb,var(--ink) 45%,transparent)}
+.mc.pv{outline:2px solid var(--acc)}
+input.auto{background:var(--panel)}
+.sch-cur{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);margin:8px 0}
+.sch-cur h3{font-size:17px;margin:0 0 4px;line-height:1.3}
+.need2{font-size:16px;font-weight:600;margin:0}
+.schd summary{margin:8px 0}
+/* ===== beneficios por hijos ===== */
+.krow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.kn{width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.krow select{width:auto;flex:0 1 230px}
+.bcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.bcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column}
+.bcard h3{font-size:16px;margin:2px 0 4px}
+.bcard .need{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.bcard .pchip{margin-top:auto!important}
+.bcard .pchip{align-self:flex-start}
+.bcard.off{opacity:.55}
+.btl{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.bl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;align-items:center;min-height:32px}
+.bl>span{font-size:13px;color:var(--mute)}
+.bt{position:relative;height:26px;background:var(--panel);border-radius:5px}
+.bt b{position:absolute;top:3px;bottom:3px;border-radius:4px;overflow:hidden}
+.bt b em{font-style:normal;font-size:13px;padding:0 5px;white-space:nowrap;line-height:20px;font-weight:600}
+.bt b.win{background:color-mix(in srgb,var(--acc) 15%,transparent);border:1px dashed var(--acc)}
+.bt b.cr{background:var(--cntI);color:var(--bg)}
+.bt b.int{background:var(--wkI)}
+.bt b.exo{background:repeating-linear-gradient(135deg,var(--jud) 0 5px,transparent 5px 10px)}
+.bt b.ex{background:var(--judI);color:var(--bg)}
+.bt i.kid{position:absolute;top:2px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-style:normal}
+.bt i.kid em{font-style:normal;font-size:13px;font-weight:700}
+.bax{position:relative;height:20px}
+.bax span{position:absolute;font-size:13px;color:var(--mute);transform:translateX(-50%)}
+.ppl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.pp{font:inherit;font-size:14px;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.pp:hover{background:var(--panel)}
+.pp[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.pp.add{border-style:dashed;color:var(--mute)}
+.step{border-top:1px solid var(--line);padding:16px 0 4px;margin-top:8px}
+.step .sch-t{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sn{width:26px;height:26px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.erow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;padding:10px 0;border-bottom:1px dashed var(--line);margin-bottom:6px}
+.erow .f input[type=date]{min-width:150px}
+.erow .ck{min-height:44px}
+.erow .x{align-self:center}
+.erow .kn{align-self:center}
+.kn.dk{background:var(--ink);color:var(--bg)}.kn.ex{background:var(--judI)}
+.eres{flex-basis:100%;margin:0}
+.bt b.paro{background:var(--jud)}
+.bt i.kid.fin{background:var(--ink)}.bt i.kid.vu{background:var(--cntI)}
+.kn.wk{background:var(--cntI)}
+.tot{border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin:0 0 14px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.1fr);gap:4px 14px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.trow:first-child{border-top:0}
+.trow b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.trow em{font-style:normal;color:var(--mute);font-size:14px}
+.trow.big{font-size:18px;font-weight:700;border-top:2px solid var(--ink)}
+.trow.big b{font-size:20px}
+.trow.mid span{color:var(--mute)}
+.jtot .trow.big{border-top:0}
+.jbox{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 8px;background:var(--panel)}
+.jbox[hidden]{display:none}
+.jbox h3{font-size:16px;margin:0 0 4px}
+.jbox .num{flex-wrap:wrap;font-size:15px}
+.jtot .trow.big b{font-size:18px}
+@media(max-width:600px){.trow{grid-template-columns:minmax(0,1fr) auto}.trow em{grid-column:1/-1}}
+.steps{border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:0 0 14px;background:var(--panel)}
+.steps summary{font-weight:700;font-size:15px;margin:2px 0}
+.steps ol{margin:8px 0 0;padding:0;list-style:none;counter-reset:st}
+.steps li{counter-increment:st;display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1.6fr);gap:4px 12px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.steps li::before{content:counter(st);width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700}
+.steps li span{color:var(--mute)}
+.steps li b{font-weight:600;font-variant-numeric:tabular-nums}
+.steps li:last-child b{font-size:17px}
+@media(max-width:600px){.steps li{grid-template-columns:28px minmax(0,1fr)}.steps li b{grid-column:2}}
+.bleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:8px}
+.bleg span{display:inline-flex;align-items:center;gap:6px}
+.sw.int{background:var(--wkI)}.sw.exh,.sw.exf{background:var(--judI)}
+@media(max-width:600px){.bl{grid-template-columns:86px minmax(0,1fr)}}
+/* ===== calculadoras de examen ===== */
+.exam{--surface:var(--bg);--surface2:var(--panel);--border:var(--line);--border2:color-mix(in srgb,var(--ink) 25%,transparent);--text:var(--ink);--text2:var(--ink);--text3:var(--mute);--ok:var(--cntI);--ok-bg:var(--cnt);--ok-border:color-mix(in srgb,var(--cntI) 35%,transparent);--warn:var(--proI);--warn-bg:var(--pro);--warn-border:color-mix(in srgb,var(--proI) 35%,transparent);--danger:var(--manI);--danger-bg:var(--man);--danger-border:color-mix(in srgb,var(--manI) 35%,transparent);--info:var(--judI);--info-bg:var(--jud);--info-border:color-mix(in srgb,var(--judI) 35%,transparent);--cut:var(--fesI);--cut-bg:var(--fes);--cut-border:color-mix(in srgb,var(--fesI) 35%,transparent);--blank:light-dark(#2f6676,#8fd0e2);--blank-bg:light-dark(#d8edf2,#173540);--unset:var(--susI);--unset-bg:var(--sus);--unset-border:color-mix(in srgb,var(--susI) 35%,transparent);--radius:8px;--radius-lg:12px;max-width:820px;margin:0 auto;padding:32px max(4vw,16px) 64px}
+.exam[hidden]{display:none}
+.exam .page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:22px}
+.exam .page-header h1{margin:0}
+.exam .page-header p{margin:6px 0 0;font-size:14px;color:var(--mute)}
+.exam .top-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.exam .penalty-bar{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border2);border-radius:9px;overflow:hidden}
+.exam .pen-btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.exam .pen-btn:last-child{border-right:0}
+.exam .pen-btn:hover{background:var(--panel)}
+.exam .pen-btn.active{background:var(--ink);color:var(--bg);font-weight:600}
+.exam .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.exam .ctrl-item{display:flex;flex-direction:column;gap:6px}
+.exam .ctrl-item label{font-size:13px;font-weight:600;color:var(--mute)}
+.exam .counter{display:flex;border:1px solid var(--border2);border-radius:8px;overflow:hidden;background:var(--bg)}
+.exam .counter button{width:44px;height:44px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:20px;cursor:pointer;flex:none}
+.exam .counter button:hover{background:var(--panel)}
+.exam .counter input{flex:1;min-width:0;height:44px;text-align:center;font:inherit;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);outline:none;-moz-appearance:textfield;appearance:textfield}
+.exam input[type=number]::-webkit-outer-spin-button,.exam input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.exam .counter-blank{background:var(--unset-bg);border-color:var(--unset-border)}
+.exam .counter-blank input,.exam .counter-blank button{color:var(--unset)}
+.exam .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:4px}
+@media(max-width:560px){.exam .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.exam .grid{grid-template-columns:1fr}.exam .card[style*="span 2"]{grid-column:auto!important}}
+.exam .card{background:var(--bg);padding:16px;display:flex;flex-direction:column;border-top:4px solid transparent}
+.exam .card.c-green{border-top-color:var(--ok)}.exam .card.c-red{border-top-color:var(--danger)}.exam .card.c-blue{border-top-color:var(--info)}.exam .card.c-gold{border-top-color:var(--warn)}.exam .card.c-purple{border-top-color:var(--cut)}.exam .card.c-teal{border-top-color:var(--blank)}.exam .card.c-amber{border-top-color:var(--unset)}
+.exam .card-label{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.exam .card-value{font-size:clamp(26px,4vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;flex:1}
+.exam .card.c-green .card-value{color:var(--ok)}.exam .card.c-red .card-value{color:var(--danger)}.exam .card.c-blue .card-value{color:var(--info)}.exam .card.c-gold .card-value{color:var(--warn)}.exam .card.c-purple .card-value{color:var(--cut)}.exam .card.c-teal .card-value{color:var(--blank)}
+.exam .card-sub{font-size:13px;color:var(--mute);margin-top:6px}
+.exam .nota-badge{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:6px;font-size:13px;font-weight:600;width:fit-content}
+.exam .cut-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.exam .cut-row label{font-size:13px;color:var(--mute);white-space:nowrap}
+.exam .cut-input{width:84px;height:34px;padding:0 8px;border:1px solid var(--border2);border-radius:6px;background:var(--panel);font:inherit;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.exam #t1-escala,.exam #t2A-escala,.exam #t2B-escala{width:62px!important;height:30px!important;font-size:15px!important}
+.exam .cut-status{font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px}
+.exam .conv-note{font-size:13px;color:var(--mute);margin-top:4px}
+.exam .disclaimer-note{margin-top:24px;padding:14px 16px;background:var(--warn-bg);border-radius:10px;color:var(--warn);font-size:14px;line-height:1.55}
+.exam .disclaimer-note strong{font-weight:700}
+.exam .section-label{font-size:15px;font-weight:700;margin:2px 0 10px}
+.exam .section-divider{border:0;border-top:1px solid var(--line);margin:28px 0 24px}
+.exam .combined-box{display:flex;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px 20px;row-gap:14px}
+.exam .cb-cell{flex:1 1 160px;padding:0 18px;border-right:1px solid var(--line)}
+.exam .cb-cell:first-child{padding-left:0}
+.exam .cb-cell:last-child{border-right:0}
+.exam .cb-label{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.exam .cb-value{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.exam .cb-sub{font-size:13px;color:var(--mute);margin-top:3px}
+.exam .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.exam .reset-btn{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--ink);cursor:pointer}
+.exam .reset-btn:hover{border-color:var(--red);color:var(--red)}
+</style>
+</head>
+<body>
+<nav class="ribbon" id="ribbon" hidden><button class="rhome" data-go="inicio">Inicio</button><div class="rtabs"><button data-go="plazos">Calculadora de plazos</button><button data-go="basica">Calculadora básica</button><button data-go="examen">Calculadora examen</button><button data-go="tribunal">Nota del tribunal</button></div></nav>
+<nav class="subribbon" id="subRibbon" hidden aria-label="Secciones de la calculadora de plazos"><span class="sublbl">Calculadora de plazos ›</span><button data-go="plazos">Plazos</button><button data-go="plazos-cotizacion">Periodos mínimos de cotización</button><button data-go="plazos-beneficios">Beneficios por hijos</button></nav>
+
+<div id="vHome" class="band home" hidden>
+  <h1>Calculadoras</h1>
+  <p class="lead">Elige una herramienta. Una vez dentro, cambia de una a otra con la cinta de pestañas de arriba.</p>
+  <div class="hcards">
+    <button class="hc" data-go="plazos"><span class="hn">1</span><div class="hpic hp1" id="hp1"></div><h2>Calculadora de plazos</h2><p>Plazos administrativos, judiciales y de Seguridad Social en un calendario, periodos mínimos de cotización y beneficios por hijos.</p><span class="hgo">Abrir →</span></button>
+    <button class="hc" data-go="basica"><span class="hn">2</span><div class="hpic hp2"><strong>62,50</strong><b style="width:72%;background:var(--cntI)"></b><b style="width:20%;background:var(--manI)"></b><b style="width:8%;background:var(--wkI)"></b></div><h2>Calculadora básica</h2><p>Nota de un test con aciertos, fallos y en blanco, penalización de −¼ o −⅓ y nota transformada.</p><span class="hgo">Abrir →</span></button>
+    <button class="hc" data-go="examen"><span class="hn">3</span><div class="hpic hp3"><div><span>A</span><b style="height:68%"></b><i style="bottom:58%"></i></div><div><span>B</span><b style="height:84%"></b><i style="bottom:83%"></i></div></div><h2>Calculadora examen</h2><p>Dos partes, A y B, cada una con su nota de corte, y la nota transformada sobre 100.</p><span class="hgo">Abrir →</span></button>
+    <button class="hc" data-go="tribunal"><span class="hn">4</span><div class="hpic hp4"><strong>41 · 12,5</strong><div><b style="width:64%"></b><i style="left:58%"></i></div></div><h2>Nota del tribunal</h2><p>Escribe las notas que publique el tribunal y compara varias secciones con su corte.</p><span class="hgo">Abrir →</span></button>
+  </div>
+  <div class="hdata">
+    <p><b>Tus datos se quedan en este dispositivo.</b> Festivos, tipos guardados y ajustes se guardan solos y funcionan sin conexión. Puedes instalar la aplicación desde el menú del navegador («Instalar» o «Añadir a pantalla de inicio»).</p>
+    <div class="row"><button class="btn" data-backup="export">Exportar copia</button><button class="btn" data-backup="import">Importar copia</button><button class="btn pri" id="pwaInstall" hidden>Instalar aplicación</button><button class="btn" data-backup="reset">Reiniciar todo</button></div>
+  </div>
+</div>
+
+<div id="pgPlazos" hidden>
+<div class="band top">
+  <h1>Calculadora de plazos</h1>
+</div>
+<div id="vPlazos">
+<header class="band head">
+  <div class="inputs">
+    <div class="f"><span>Fecha de notificación o inicio</span><input type="date" id="start" aria-label="Fecha de notificación o inicio"></div>
+    <div class="f"><span>Plazo</span><span class="num"><input type="number" id="n" min="1" max="2000" inputmode="numeric" aria-label="Duración del plazo"><span class="seg" id="segUnit"><button data-v="d">días</button><button data-v="m">meses</button></span></span></div>
+    <label class="f grow"><span>Tipo de plazo</span><select id="reg"></select></label>
+    <label class="f grow" style="flex-basis:220px"><span>Atajos</span><select id="qp"></select></label>
+  </div>
+
+  <div class="reg">
+    <div>
+      <h2 id="regName"></h2>
+      <p class="law" id="regLaw"></p>
+      <div class="save"><input type="text" id="mineName" placeholder="Nombre para guardar estas reglas"><button class="btn" id="saveMine">Guardar tipo</button></div>
+    </div>
+    <div class="rules">
+      <div class="rl"><span class="rk">Empieza a contar</span><div class="seg sm" id="segFrom"><button data-v="sig">Día siguiente</button><button data-v="mismo">El mismo día</button></div></div>
+      <div class="rl"><span class="rk">No cuentan</span><div class="tgs" id="tgEx">
+        <button class="tg" data-r="sat"><i class="sw" style="background:var(--wk)"></i>Sábados</button>
+        <button class="tg" data-r="sun"><i class="sw" style="background:var(--wk)"></i>Domingos</button>
+        <button class="tg" data-r="fes"><i class="sw" style="background:var(--fes)"></i>Festivos</button>
+        <button class="tg" data-r="aug"><i class="sw" style="background:var(--jud)"></i>Agosto</button>
+        <button class="tg" data-r="xmas"><i class="sw" style="background:var(--jud)"></i>24 dic – 6 ene</button>
+      </div></div>
+      <div class="rl"><span class="rk">Si vence en inhábil</span><div class="seg sm" id="segPro"><button data-v="sig">Siguiente hábil</button><button data-v="ant">Hábil anterior</button><button data-v="no">No se mueve</button></div></div>
+      <div class="rl"><span class="rk">Día de gracia</span><div class="seg sm" id="segGra"><button data-v="1">Sí, hasta las 15:00</button><button data-v="0">No</button></div></div>
+      <div class="rl"><span class="rk">Notificación</span><div class="seg sm" id="segEnot"><button data-v="0">Normal</button><button data-v="1">Electrónica sin abrir (+10 días)</button></div></div>
+      <p class="tip">Pulsa cualquier opción para cambiarla. Si tocas algo, el tipo pasa a «Personalizado».</p>
+    </div>
+  </div>
+</header>
+
+<div class="band bar" id="bar"></div>
+<div class="band warn" id="warn" hidden></div>
+<div class="band facts" id="facts"></div>
+
+<main class="band main">
+  <section>
+    <div class="tools">
+      <p class="hint" id="hint"></p>
+      <div class="row" style="margin:0"><button class="btn" id="prevM">‹ Mes anterior</button><button class="btn" id="nextM">Mes siguiente ›</button><button class="btn" id="fitM" hidden>Solo el plazo</button><button class="btn" id="undo">Deshacer</button></div>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--cnt)"></i>Cuenta</span>
+      <span><i class="sw" style="background:var(--red)"></i>Vencimiento</span>
+      <span><i class="sw" style="border:2px dashed var(--red)"></i>Día de gracia</span>
+      <span><i class="sw" style="box-shadow:inset 0 0 0 2px var(--acc)"></i>Notificación</span>
+      <span><i class="sw" style="background:var(--wk)"></i>Sábado / domingo</span>
+      <span><i class="sw" style="background:var(--fes)"></i>Festivo</span>
+      <span><i class="sw" style="background:var(--jud)"></i>Agosto / Navidad</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--sus) 0 4px,color-mix(in srgb,var(--sus) 55%,var(--bg)) 4px 8px)"></i>Suspensión</span>
+      <span><i class="sw" style="background:var(--man)"></i>Quitado a mano</span>
+      <span><i class="sw" style="border:2px dashed var(--cntI)"></i>Añadido a mano</span>
+      <span><i class="sw" style="background:var(--pro)"></i>Prórroga</span>
+    </div>
+    <div class="months" id="months"></div>
+  </section>
+
+  <aside class="side">
+    <div class="pn">
+      <h2>Suspensiones</h2>
+      <p class="small">Periodos que no cuentan. También con clic derecho en el calendario.</p>
+      <div class="row"><input type="date" id="pf" aria-label="Desde"><input type="date" id="pt" aria-label="Hasta"></div>
+      <div class="row"><input type="text" id="pl" placeholder="Motivo (opcional)"><button class="btn pri" id="addPer">Añadir</button></div>
+      <ul class="list" id="perList"></ul>
+    </div>
+
+    <div class="pn">
+      <h2>Festivos</h2>
+      <p class="small">Vienen los nacionales. Añade los autonómicos y locales (<a href="https://administracion.gob.es/pag_Home/es/atencionCiudadana/calendarios/diasInhabiles.html" target="_blank" rel="noopener">calendario oficial</a>).</p>
+      <div class="row"><input type="date" id="fd" aria-label="Fecha del festivo"><input type="text" id="fn" placeholder="Nombre (opcional)"></div>
+      <div class="row"><label class="ck" style="flex:1"><input type="checkbox" id="fy">Cada año</label><button class="btn pri" id="addFes">Añadir</button></div>
+      <details><summary id="fesSum">Ver lista</summary>
+        <div class="row"><button class="btn" id="natBtn">Añadir nacionales</button><button class="btn" id="clrFes">Quitar todos</button></div>
+        <ul class="list" id="fesList"></ul>
+      </details>
+      <p class="small">Los festivos y ajustes se guardan en este dispositivo. Haz una copia para pasarlos a otro o por si borras los datos del navegador.</p>
+      <div class="row"><button class="btn" data-backup="export">Exportar copia</button><button class="btn" data-backup="import">Importar copia</button></div>
+      <div class="row"><button class="btn" id="rstFes">Reiniciar festivos</button></div>
+    </div>
+
+    <div class="pn" id="minePn" hidden>
+      <h2>Mis tipos guardados</h2>
+      <ul class="list" id="mineList"></ul>
+    </div>
+
+    <div class="pn">
+      <h2>Volver a empezar</h2>
+      <p class="small" id="ovTxt"></p>
+      <div class="row"><button class="btn" id="clrOv">Quitar marcas a mano</button><button class="btn" id="reset">Empezar de cero</button></div>
+      <p class="small">Herramienta de ayuda: comprueba siempre el cómputo con la norma aplicable.</p>
+    </div>
+  </aside>
+</main>
+</div>
+
+<div id="vPmc" hidden>
+  <div class="band pmc">
+    <section>
+      <div class="pin">
+        <label class="f" style="grid-column:1/-1"><span>Prestación</span><select id="pSel"></select></label>
+        <label class="f" id="pBirthF"><span>Fecha de nacimiento</span><input type="date" id="pBirth"></label>
+        <label class="f" id="pIniF"><span id="pIniL">Inicio de la IT</span><input type="date" id="pIni"></label>
+        <label class="f" id="pNbF"><span>Nueva baja médica</span><input type="date" id="pNb"></label>
+        <label class="f"><span id="pHcL">Fecha del hecho causante</span><input type="date" id="pHc"></label>
+      </div>
+      <div id="pRes"></div>
+    </section>
+    <aside>
+      <h2 class="sch-t">Esquema de periodos mínimos</h2>
+      <div class="sch-cur" id="pCur"></div>
+      <details class="schd"><summary>Ver el esquema completo</summary><p class="small">Pulsa una fila para calcularla.</p><div class="sch" id="pSch"></div></details>
+    </aside>
+  </div>
+</div>
+
+<div id="vBen" hidden>
+  <div class="band pmc">
+    <section>
+      <div class="ppl" id="bPpl"></div>
+      <div class="pin">
+        <label class="f"><span>Nombre de la persona</span><input type="text" id="bName" placeholder="Por ejemplo, Ana García"></label>
+        <label class="f"><span>Pensión que solicita</span><select id="bPens"><option value="ben">Solo calcular los periodos de beneficio</option><option value="jub">Jubilación</option><option value="ip">Incapacidad permanente</option><option value="ms">Muerte y supervivencia</option><option value="nac">Nacimiento y cuidado de menor</option></select></label>
+        <label class="ck" style="align-self:end"><input type="checkbox" id="bMadre">Es la madre que dio a luz</label>
+      </div>
+      <div class="jbox" id="bJub">
+        <h3>Jubilación</h3>
+        <div class="row"><label class="f"><span>Fecha de nacimiento</span><input type="date" id="bBirth"></label><label class="f"><span>Rellenar con los valores de</span><select id="bJy"><option value="">Elegir año…</option></select></label></div>
+        <div class="row"><label class="f"><span>Edad ordinaria</span><span class="num"><input type="number" min="60" max="75" data-j="ea" style="width:76px"> años <input type="number" min="0" max="11" data-j="em" style="width:66px"> meses</span></label></div>
+        <div class="row"><label class="f"><span>Jubilación antes con carrera larga</span><span class="num">a los <input type="number" min="60" max="75" data-j="ra" style="width:76px"> años con <input type="number" min="0" max="60" data-j="ca" style="width:66px"> años y <input type="number" min="0" max="11" data-j="cm" style="width:66px"> meses cotizados</span></label></div>
+        <p class="small" style="margin:6px 0 0">Por defecto, 67 años, o 65 con 38 años y 6 meses cotizados (art. 205.1.a LGSS). Se cuentan años y meses completos.</p>
+      </div>
+      <div class="step"><h2 class="sch-t"><span class="sn">1</span>Hijos</h2><div id="bKids"></div><button class="btn" id="bAddKid">+ Añadir hijo</button></div>
+      <div class="step"><h2 class="sch-t"><span class="sn">2</span>Fin del contrato, paro y vuelta al trabajo</h2><p class="small" style="margin:0 0 4px">Una fila por cada contrato que terminó. Si no cobró paro, marca «Sin paro».</p><div id="bInts"></div><button class="btn" id="bAddInt">+ Añadir fin de contrato</button></div>
+      <div class="step"><h2 class="sch-t"><span class="sn">3</span>Excedencias</h2><div id="bExc"></div><button class="btn" id="bAddExc">+ Añadir excedencia</button></div>
+      <div class="step"><h2 class="sch-t"><span class="sn">4</span>Tiempo cotizado</h2><p class="small" style="margin:0 0 8px">Para ver el total. Escribe una cantidad, añade periodos con fechas o las dos cosas: se suman.</p>
+        <div class="row" id="bCq" style="margin:0 0 6px"><label class="f"><span>Años</span><input type="number" min="0" data-cq="y" style="width:90px"></label><label class="f"><span>Meses</span><input type="number" min="0" data-cq="m" style="width:90px"></label><label class="f"><span>Días</span><input type="number" min="0" data-cq="d" style="width:90px"></label><span class="small" id="bCqTxt" style="align-self:center;margin:18px 0 0"></span></div>
+        <div id="bWork"></div>
+        <div class="row"><button class="btn" id="bAddWork">+ Añadir periodo trabajado</button><button class="btn" id="bWorkMap">Traer los periodos del mapa</button></div>
+      </div>
+      <button class="btn" id="bDelP" style="margin-top:18px">Borrar esta persona</button>
+    </section>
+    <aside id="bRes"></aside>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════
+     PESTAÑA 1
+     ══════════════════════════════ -->
+<div id="tab1" class="exam" hidden>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>Calculadora básica</h1>
+      <p>Aciertos +1 · Fallos −<span id="t1-pen-label">1/4</span> · Nota sobre 70</p>
+    </div>
+  </div>
+
+  <div class="top-row">
+    <div class="penalty-bar">
+      <button class="pen-btn active" id="t1-btn-ss" onclick="t1setPenalty(1/4)">Seguridad Social −¼</button>
+      <button class="pen-btn" id="t1-btn-age" onclick="t1setPenalty(1/3)">Descuento AGE −⅓</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-item">
+      <label>Acertadas</label>
+      <div class="counter">
+        <button onclick="t1change(&#39;aciertos&#39;,-1)">−</button>
+        <input id="t1-aciertos" type="number" min="0" value="0" oninput="t1type(&#39;aciertos&#39;,this.value)">
+        <button onclick="t1change(&#39;aciertos&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>Falladas</label>
+      <div class="counter">
+        <button onclick="t1change(&#39;fallos&#39;,-1)">−</button>
+        <input id="t1-fallos" type="number" min="0" value="0" oninput="t1type(&#39;fallos&#39;,this.value)">
+        <button onclick="t1change(&#39;fallos&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>En blanco</label>
+      <div class="counter counter-blank">
+        <button onclick="t1change(&#39;blanco&#39;,-1)">−</button>
+        <input id="t1-blanco" type="number" min="0" value="0" oninput="t1type(&#39;blanco&#39;,this.value)">
+        <button onclick="t1change(&#39;blanco&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>Total preguntas</label>
+      <div class="counter">
+        <button onclick="t1change(&#39;total&#39;,-1)">−</button>
+        <input id="t1-total" type="number" min="1" value="100" oninput="t1type(&#39;total&#39;,this.value)">
+        <button onclick="t1change(&#39;total&#39;, 1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card c-green">
+      <div class="card-label">Acertadas</div>
+      <div class="card-value" id="t1-val-aciertos">0</div>
+      <div class="card-sub" id="t1-sub-aciertos">+0,00 pts</div>
+    </div>
+    <div class="card c-red">
+      <div class="card-label">Falladas</div>
+      <div class="card-value" id="t1-val-fallos">0</div>
+      <div class="card-sub" id="t1-sub-fallos">−0,00 pts</div>
+    </div>
+    <div class="card c-teal">
+      <div class="card-label">Sin asignar</div>
+      <div class="card-value" id="t1-val-blanco">100</div>
+      <div class="card-sub" id="t1-sub-blanco">preguntas libres · sin penalización</div>
+    </div>
+    <div class="card c-blue">
+      <div class="card-label">Resultado bruto</div>
+      <div class="card-value" id="t1-val-resultado">0,00</div>
+      <div class="card-sub">de <span id="t1-sub-total">100</span> preguntas</div>
+      <div class="cut-row">
+        <label>Corte bruto</label>
+        <input class="cut-input" id="t1-cut-bruto" type="number" min="0" step="0.01" placeholder="—" oninput="t1syncCut(&#39;bruto&#39;,this.value)">
+        <span class="cut-status" id="t1-cut-bruto-st"></span>
+      </div>
+    </div>
+    <div class="card c-gold" style="grid-column: span 2;">
+      <div class="card-label">Nota transformada</div>
+      <div class="card-value" id="t1-val-trans" style="font-size:2rem;">—</div>
+      <div id="t1-badge" class="nota-badge" style="background: transparent; color: var(--text3); border: 1px solid transparent;">—</div>
+      <div class="card-sub" style="margin-top:7px;">Nota sobre <input id="t1-escala" type="number" min="1" value="70" step="1" style="width:42px;height:20px;padding:0 4px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface2);font-family:inherit;font-size:0.75rem;color:var(--text);outline:none;-moz-appearance:textfield;vertical-align:middle;" oninput="t1changeEscala(this.value)" title="Nota máxima editable">: <span id="t1-val-nota">0,00</span> / <span id="t1-sub-escala">70</span></div>
+      <div class="conv-note">ref. escala normal: <span id="t1-val-10">0,00</span>/10 · <span id="t1-val-5">0,00</span>/5</div>
+      <div class="cut-row">
+        <label>Corte /<span id="t1-cut-escala-label">70</span></label>
+        <input class="cut-input" id="t1-cut-nota" type="number" min="0" step="0.01" placeholder="—" oninput="t1syncCut(&#39;nota&#39;,this.value)">
+        <span class="cut-status" id="t1-cut-nota-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="reset-btn" onclick="t1reset()">Reiniciar</button>
+  </div>
+
+  <div class="disclaimer-note">
+    <strong>⚠ Advertencia importante:</strong><br>
+    Superar la nota de corte transformada no garantiza obtener plaza: depende del número de plazas convocadas y de cuántos aspirantes superen dicho corte con notas transformadas más altas.<br>
+    <br>
+    <strong>Convocatoria 2026 — Información importante:</strong><br>
+    <br>
+    <strong>Participantes:</strong><br>
+    • Primera parte: 2.952 personas (sistema general) + 298 (turno de reserva)<br>
+    • Segunda parte: 971 personas (sistema general) + 85 (turno de reserva)<br>
+    <br>
+    <strong>Condiciones de aprobación:</strong><br>
+    • En caso de empate en la nota de corte, todas las personas con esa nota se consideran aprobadas en esa parte.<br>
+    • Los opositores que superen ambas partes y obtengan puntuación superior accederán a plaza hasta cubrir el número de plazas disponibles.<br>
+    • Superar la nota de corte transformada no garantiza plaza: depende del número de plazas y de cuántos aspirantes con notas más altas superen el corte.
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════
+     PESTAÑA 2
+     ══════════════════════════════ -->
+<div id="tab2" class="exam" hidden>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>Calculadora examen</h1>
+      <p>Dos partes · Cada parte sobre 50 · Aciertos +1 · Fallos −<span id="t2-pen-label">1/4</span></p>
+    </div>
+  </div>
+
+  <div class="top-row">
+    <div class="penalty-bar">
+      <button class="pen-btn active" id="t2-btn-ss" onclick="t2setPenalty(1/4)">Seguridad Social −¼</button>
+      <button class="pen-btn" id="t2-btn-age" onclick="t2setPenalty(1/3)">Descuento AGE −⅓</button>
+    </div>
+  </div>
+
+  <!-- PARTE A -->
+  <div class="section-label">Parte A</div>
+  <div class="controls">
+    <div class="ctrl-item">
+      <label>Acertadas</label>
+      <div class="counter">
+        <button onclick="t2change(&#39;A&#39;,&#39;aciertos&#39;,-1)">−</button>
+        <input id="t2A-aciertos" type="number" min="0" value="0" oninput="t2type(&#39;A&#39;,&#39;aciertos&#39;,this.value)">
+        <button onclick="t2change(&#39;A&#39;,&#39;aciertos&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>Falladas</label>
+      <div class="counter">
+        <button onclick="t2change(&#39;A&#39;,&#39;fallos&#39;,-1)">−</button>
+        <input id="t2A-fallos" type="number" min="0" value="0" oninput="t2type(&#39;A&#39;,&#39;fallos&#39;,this.value)">
+        <button onclick="t2change(&#39;A&#39;,&#39;fallos&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>En blanco</label>
+      <div class="counter counter-blank">
+        <button onclick="t2change(&#39;A&#39;,&#39;blanco&#39;,-1)">−</button>
+        <input id="t2A-blanco" type="number" min="0" value="0" oninput="t2type(&#39;A&#39;,&#39;blanco&#39;,this.value)">
+        <button onclick="t2change(&#39;A&#39;,&#39;blanco&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>Total preguntas</label>
+      <div class="counter">
+        <button onclick="t2change(&#39;A&#39;,&#39;total&#39;,-1)">−</button>
+        <input id="t2A-total" type="number" min="1" value="70" oninput="t2type(&#39;A&#39;,&#39;total&#39;,this.value)">
+        <button onclick="t2change(&#39;A&#39;,&#39;total&#39;, 1)">+</button>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card c-green">
+      <div class="card-label">Acertadas (A)</div>
+      <div class="card-value" id="t2A-val-aciertos">0</div>
+      <div class="card-sub" id="t2A-sub-aciertos">+0,00 pts</div>
+    </div>
+    <div class="card c-red">
+      <div class="card-label">Falladas (A)</div>
+      <div class="card-value" id="t2A-val-fallos">0</div>
+      <div class="card-sub" id="t2A-sub-fallos">−0,00 pts</div>
+    </div>
+    <div class="card c-teal">
+      <div class="card-label">Sin asignar (A)</div>
+      <div class="card-value" id="t2A-val-blanco">70</div>
+      <div class="card-sub" id="t2A-sub-blanco">preguntas libres · sin penalización</div>
+    </div>
+    <div class="card c-blue">
+      <div class="card-label">Resultado bruto (A)</div>
+      <div class="card-value" id="t2A-val-resultado">0,00</div>
+      <div class="card-sub">de <span id="t2A-sub-total">70</span> preguntas</div>
+      <div class="cut-row">
+        <label>Corte bruto</label>
+        <input class="cut-input" id="t2A-cut-bruto" type="number" min="0" step="0.01" placeholder="—" value="41" oninput="t2syncCut(&#39;A&#39;,&#39;bruto&#39;,this.value)">
+        <span class="cut-status" id="t2A-cut-bruto-st"></span>
+      </div>
+    </div>
+    <div class="card c-purple" style="grid-column: span 2;">
+      <div class="card-label">Nota sobre <input id="t2A-escala" type="number" min="1" value="50" step="1" style="width:42px;height:20px;padding:0 4px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface2);font-family:inherit;font-size:0.75rem;color:var(--text);outline:none;-moz-appearance:textfield;vertical-align:middle;" oninput="t2changeEscala(&#39;A&#39;,this.value)" title="Nota máxima editable"> (A)</div>
+      <div class="card-value" id="t2A-val-nota">0,00</div>
+      <div class="card-sub">puntos sobre <span id="t2A-sub-escala">50</span></div>
+      <div id="t2A-badge" class="nota-badge" style="background: transparent; color: var(--text3); border: 1px solid transparent;">—</div>
+      <div class="conv-note">ref. escala normal: <span id="t2A-val-10">0,00</span>/10 · <span id="t2A-val-5">0,00</span>/5</div>
+      <div class="cut-row">
+        <label>Corte /<span id="t2A-cut-escala-label">50</span></label>
+        <input class="cut-input" id="t2A-cut-nota" type="number" min="0" step="0.01" placeholder="—" oninput="t2syncCut(&#39;A&#39;,&#39;nota&#39;,this.value)">
+        <span class="cut-status" id="t2A-cut-nota-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <hr class="section-divider">
+
+  <!-- PARTE B -->
+  <div class="section-label">Parte B</div>
+  <div class="controls">
+    <div class="ctrl-item">
+      <label>Acertadas</label>
+      <div class="counter">
+        <button onclick="t2change(&#39;B&#39;,&#39;aciertos&#39;,-1)">−</button>
+        <input id="t2B-aciertos" type="number" min="0" value="0" oninput="t2type(&#39;B&#39;,&#39;aciertos&#39;,this.value)">
+        <button onclick="t2change(&#39;B&#39;,&#39;aciertos&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>Falladas</label>
+      <div class="counter">
+        <button onclick="t2change(&#39;B&#39;,&#39;fallos&#39;,-1)">−</button>
+        <input id="t2B-fallos" type="number" min="0" value="0" oninput="t2type(&#39;B&#39;,&#39;fallos&#39;,this.value)">
+        <button onclick="t2change(&#39;B&#39;,&#39;fallos&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>En blanco</label>
+      <div class="counter counter-blank">
+        <button onclick="t2change(&#39;B&#39;,&#39;blanco&#39;,-1)">−</button>
+        <input id="t2B-blanco" type="number" min="0" value="0" oninput="t2type(&#39;B&#39;,&#39;blanco&#39;,this.value)">
+        <button onclick="t2change(&#39;B&#39;,&#39;blanco&#39;, 1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-item">
+      <label>Total preguntas</label>
+      <div class="counter">
+        <button onclick="t2change(&#39;B&#39;,&#39;total&#39;,-1)">−</button>
+        <input id="t2B-total" type="number" min="1" value="15" oninput="t2type(&#39;B&#39;,&#39;total&#39;,this.value)">
+        <button onclick="t2change(&#39;B&#39;,&#39;total&#39;, 1)">+</button>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card c-green">
+      <div class="card-label">Acertadas (B)</div>
+      <div class="card-value" id="t2B-val-aciertos">0</div>
+      <div class="card-sub" id="t2B-sub-aciertos">+0,00 pts</div>
+    </div>
+    <div class="card c-red">
+      <div class="card-label">Falladas (B)</div>
+      <div class="card-value" id="t2B-val-fallos">0</div>
+      <div class="card-sub" id="t2B-sub-fallos">−0,00 pts</div>
+    </div>
+    <div class="card c-teal">
+      <div class="card-label">Sin asignar (B)</div>
+      <div class="card-value" id="t2B-val-blanco">15</div>
+      <div class="card-sub" id="t2B-sub-blanco">preguntas libres · sin penalización</div>
+    </div>
+    <div class="card c-blue">
+      <div class="card-label">Resultado bruto (B)</div>
+      <div class="card-value" id="t2B-val-resultado">0,00</div>
+      <div class="card-sub">de <span id="t2B-sub-total">15</span> preguntas</div>
+      <div class="cut-row">
+        <label>Corte bruto</label>
+        <input class="cut-input" id="t2B-cut-bruto" type="number" min="0" step="0.01" placeholder="—" value="12.5" oninput="t2syncCut(&#39;B&#39;,&#39;bruto&#39;,this.value)">
+        <span class="cut-status" id="t2B-cut-bruto-st"></span>
+      </div>
+    </div>
+    <div class="card c-purple" style="grid-column: span 2;">
+      <div class="card-label">Nota sobre <input id="t2B-escala" type="number" min="1" value="50" step="1" style="width:42px;height:20px;padding:0 4px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface2);font-family:inherit;font-size:0.75rem;color:var(--text);outline:none;-moz-appearance:textfield;vertical-align:middle;" oninput="t2changeEscala(&#39;B&#39;,this.value)" title="Nota máxima editable"> (B)</div>
+      <div class="card-value" id="t2B-val-nota">0,00</div>
+      <div class="card-sub">puntos sobre <span id="t2B-sub-escala">50</span></div>
+      <div id="t2B-badge" class="nota-badge" style="background: transparent; color: var(--text3); border: 1px solid transparent;">—</div>
+      <div class="conv-note">ref. escala normal: <span id="t2B-val-10">0,00</span>/10 · <span id="t2B-val-5">0,00</span>/5</div>
+      <div class="cut-row">
+        <label>Corte /<span id="t2B-cut-escala-label">50</span></label>
+        <input class="cut-input" id="t2B-cut-nota" type="number" min="0" step="0.01" placeholder="—" oninput="t2syncCut(&#39;B&#39;,&#39;nota&#39;,this.value)">
+        <span class="cut-status" id="t2B-cut-nota-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <hr class="section-divider">
+
+  <div class="section-label">Total combinado</div>
+  <div class="combined-box">
+    <div class="cb-cell">
+      <div class="cb-label">Parte A / 50</div>
+      <div class="cb-value" id="comb-A">0,00</div>
+      <div class="cb-sub">puntos</div>
+      <div class="conv-note">ref.: <span id="comb-A-5">0,00</span> /5</div>
+      <div class="cut-row">
+        <label>Corte A</label>
+        <span class="cut-status" id="comb-cut-A-st"></span>
+      </div>
+    </div>
+    <div class="cb-cell">
+      <div class="cb-label">Parte B / 50</div>
+      <div class="cb-value" id="comb-B">0,00</div>
+      <div class="cb-sub">puntos</div>
+      <div class="conv-note">ref.: <span id="comb-B-5">0,00</span> /5</div>
+      <div class="cut-row">
+        <label>Corte B</label>
+        <span class="cut-status" id="comb-cut-B-st"></span>
+      </div>
+    </div>
+    <div class="cb-cell">
+      <div class="cb-label">Nota transformada / 100</div>
+      <div class="cb-value" id="comb-total-trans" style="font-size:2rem;">—</div>
+      <div id="comb-total-badge" class="nota-badge" style="background: transparent; color: var(--text3); border: 1px solid transparent;">—</div>
+      <div class="cb-sub" style="margin-top:7px;">Nota bruta: <span id="comb-total">0,00</span> / 100</div>
+      <div class="conv-note">ref.: <span id="comb-total-10">0,00</span> /10</div>
+      <div class="cut-row">
+        <label>Corte /100</label>
+        <input class="cut-input" id="comb-cut" type="number" min="0" step="0.01" placeholder="—" oninput="combSyncCut(this.value)">
+        <span class="cut-status" id="comb-cut-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="reset-btn" onclick="t2reset()">Reiniciar</button>
+  </div>
+
+  <div class="disclaimer-note">
+    <strong>⚠ Advertencia importante:</strong><br>
+    Superar la nota de corte transformada no garantiza obtener plaza: depende del número de plazas convocadas y de cuántos aspirantes superen dicho corte con notas transformadas más altas.<br>
+    <br>
+    <strong>Convocatoria 2026 — Información importante:</strong><br>
+    <br>
+    <strong>Participantes:</strong><br>
+    • Primera parte: 2.952 personas (sistema general) + 298 (turno de reserva)<br>
+    • Segunda parte: 971 personas (sistema general) + 85 (turno de reserva)<br>
+    <br>
+    <strong>Condiciones de aprobación:</strong><br>
+    • En caso de empate en la nota de corte, todas las personas con esa nota se consideran aprobadas en esa parte.<br>
+    • Los opositores que superen ambas partes y obtengan puntuación superior accederán a plaza hasta cubrir el número de plazas disponibles.<br>
+    • Superar la nota de corte transformada no garantiza plaza: depende del número de plazas y de cuántos aspirantes con notas más altas superen el corte.
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════
+     PESTAÑA 3
+     ══════════════════════════════ -->
+<div id="tab3" class="exam" hidden>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>Nota del tribunal</h1>
+      <p>Introduce directamente la nota de cada parte tal y como la publique el tribunal · Parte A sobre 70 · Parte B sobre 15. Añade secciones para comparar varias notas.</p>
+    </div>
+  </div>
+
+  <div class="section-label">Corte global</div>
+  <p class="conv-note" style="font-style:normal; opacity:1; margin-bottom:8px;">Se aplica a todas las secciones, salvo que una sección active su propio corte.</p>
+  <div class="grid">
+    <div class="card c-blue">
+      <div class="card-label">Corte global Parte A</div>
+      <input class="cut-input" id="t3-global-cutA" type="number" step="0.01" value="41" style="width:100%; height:34px; font-size:1.2rem; margin-top:6px;" oninput="t3globalCutChange()">
+      <div class="card-sub">sobre 70</div>
+    </div>
+    <div class="card c-purple">
+      <div class="card-label">Corte global Parte B</div>
+      <input class="cut-input" id="t3-global-cutB" type="number" step="0.01" value="12.5" style="width:100%; height:34px; font-size:1.2rem; margin-top:6px;" oninput="t3globalCutChange()">
+      <div class="card-sub">sobre 15</div>
+    </div>
+  </div>
+
+  <hr class="section-divider">
+
+  <div id="t3-sections"></div>
+
+  <div class="actions" style="gap:10px;">
+    <button class="reset-btn" onclick="t3addSection()">+ Añadir sección para comparar</button>
+    <button class="reset-btn" onclick="t3reset()">Reiniciar todo</button>
+  </div>
+
+  <div class="disclaimer-note">
+    <strong>⚠ Advertencia importante:</strong><br>
+    Superar la nota de corte transformada no garantiza obtener plaza: depende del número de plazas convocadas y de cuántos aspirantes superen dicho corte con notas transformadas más altas.<br>
+    <br>
+    <strong>Convocatoria 2026 — Información importante:</strong><br>
+    <br>
+    <strong>Participantes:</strong><br>
+    • Primera parte: 2.952 personas (sistema general) + 298 (turno de reserva)<br>
+    • Segunda parte: 971 personas (sistema general) + 85 (turno de reserva)<br>
+    <br>
+    <strong>Condiciones de aprobación:</strong><br>
+    • En caso de empate en la nota de corte, todas las personas con esa nota se consideran aprobadas en esa parte.<br>
+    • Los opositores que superen ambas partes y obtengan puntuación superior accederán a plaza hasta cubrir el número de plazas disponibles.<br>
+    • Superar la nota de corte transformada no garantiza plaza: depende del número de plazas y de cuántos aspirantes con notas más altas superen el corte.
+  </div>
+</div>
+
+<div class="menu" id="menu" hidden role="menu"></div>
+
+<script>
+{
+const KEY='calc-plazos-v4';
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const K=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const P=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+const addM=(d,n)=>{const y=d.getFullYear(),m=d.getMonth()+n,dim=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(d.getDate(),dim),12)};
+const diff=(a,b)=>Math.round((b-a)/864e5);
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate(),12)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const longD=d=>d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const shortD=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+const dm=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+const pl=(n,s,p)=>n+' '+(n===1?s:p);
+const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const R=(sat,sun,fes,aug,xmas,pro,gracia)=>({sat:!!sat,sun:!!sun,fes:!!fes,aug:!!aug,xmas:!!xmas,pro,gracia:!!gracia});
+const REGS=[
+ {id:'adm',g:'Derecho administrativo',name:'Procedimiento administrativo (Ley 39/2015)',r:R(1,1,1,0,0,'sig',0),law:'Plazos en días = hábiles salvo que la norma diga otra cosa: no cuentan sábados, domingos ni festivos; agosto y Navidad sí cuentan. Se empieza el día siguiente a la notificación o publicación. Los plazos por meses van de fecha a fecha y, si en el mes final no existe ese día, vencen el último día del mes. Si el último día es inhábil, se prorroga al primer hábil siguiente (art. 30 Ley 39/2015). Sin día de gracia.'},
+ {id:'ssadm',g:'Seguridad Social',name:'Seguridad Social: vía administrativa y reclamación previa',r:R(1,1,1,0,0,'sig',0),law:'Notificaciones, resoluciones y reclamación previa ante INSS, TGSS, SEPE o ISM (art. 71 LRJS, 30 días): días hábiles administrativos, sin sábados, domingos ni festivos nacionales, autonómicos o locales. Agosto y Navidad cuentan.'},
+ {id:'recd',g:'Seguridad Social',name:'Seguridad Social: recaudación, ingreso en días hábiles',r:R(1,1,1,0,0,'sig',0),law:'Plazos reglamentarios para pagar deudas con la Seguridad Social señalados por días, salvo que se diga otra cosa: son hábiles, sin sábados, domingos ni festivos (art. 8.a Reglamento General de Recaudación, RD 1415/2004).'},
+ {id:'recn',g:'Seguridad Social',name:'Seguridad Social: recaudación, ingreso en días naturales o meses',r:R(0,0,0,0,0,'ant',0),law:'Plazos de ingreso fijados en días naturales, meses o años: si el último día es inhábil, el plazo termina el día hábil anterior, no el siguiente (art. 8.b Reglamento General de Recaudación).'},
+ {id:'ssjud',g:'Seguridad Social',name:'Social y Seguridad Social: vía judicial (LRJS)',r:R(1,1,1,1,1,'sig',1),law:'Plazos procesales en lo social, como la demanda tras la reclamación previa (art. 71.6 LRJS, 30 días): no cuentan sábados, domingos, festivos, agosto ni del 24 de diciembre al 6 de enero (art. 43.4 LRJS). El escrito puede presentarse hasta las 15:00 del día hábil siguiente al vencimiento (art. 45 LRJS).'},
+ {id:'desp',g:'Seguridad Social',name:'Social urgente: despido y modalidades del art. 43.4 LRJS',r:R(1,1,1,0,0,'sig',1),law:'Despido, extinción (arts. 50, 51 y 52 ET), movilidad geográfica, modificación sustancial, vacaciones, conciliación, materia electoral, conflictos colectivos, impugnación de convenios y tutela de derechos fundamentales: agosto y del 24 de diciembre al 6 de enero sí cuentan (art. 43.4 LRJS). Siguen sin contar sábados, domingos y festivos. Caducidad del despido: 20 días hábiles (art. 59.3 ET y 103 LRJS).'},
+ {id:'jud',g:'Judicial',name:'Judicial civil (LOPJ y LEC)',r:R(1,1,1,1,1,'sig',1),law:'No cuentan sábados, domingos, festivos, agosto ni del 24 de diciembre al 6 de enero, salvo actuaciones urgentes (arts. 182, 183 y 185 LOPJ; art. 130 LEC). El escrito puede presentarse hasta las 15:00 del día hábil siguiente al vencimiento (art. 135 LEC).'},
+ {id:'cont',g:'Judicial',name:'Contencioso-administrativo (LJCA)',r:R(1,1,1,1,1,'sig',1),law:'Durante agosto no corre ningún plazo de la LJCA (art. 128.2), tampoco el de 2 meses para recurrir (art. 46): en meses, cada agosto que caiga dentro alarga el plazo un mes. Del 24 de diciembre al 6 de enero es inhábil (art. 183 LOPJ). No cuentan sábados, domingos ni festivos. Día de gracia del art. 135 LEC.'},
+ {id:'contdf',g:'Judicial',name:'Contencioso: protección de derechos fundamentales',r:R(1,1,1,0,1,'sig',1),law:'En este procedimiento agosto es hábil (art. 128.2 LJCA). Del 24 de diciembre al 6 de enero sigue siendo inhábil para los plazos por días (art. 185 LOPJ). No cuentan sábados, domingos ni festivos.'},
+ {id:'pen',g:'Judicial',name:'Penal: instrucción de la causa',r:R(0,0,0,0,0,'no',0),law:'En la instrucción de las causas criminales todos los días y horas son hábiles (art. 184 LOPJ). Para recursos y trámites fuera de la instrucción, usa «Judicial civil».'},
+ {id:'nat',g:'Días naturales',name:'Días naturales (con prórroga si vence en inhábil)',r:R(0,0,0,0,0,'sig',0),law:'Cuentan todos los días, también sábados, domingos, festivos y agosto. Si el último día es inhábil se pasa al primer día hábil siguiente, como en los plazos administrativos en días naturales (art. 30.5 Ley 39/2015).'},
+ {id:'civ',g:'Días naturales',name:'Civil sustantivo (art. 5 Código Civil)',r:R(0,0,0,0,0,'no',0),law:'En el cómputo civil no se excluyen los días inhábiles (art. 5.2 CC): cuentan todos y el plazo vence aunque el último día sea festivo.'}
+];
+const QP=[['Subsanar una solicitud · 10 días hábiles','adm',10,'d'],['Recurso de alzada o reposición · 1 mes','adm',1,'m'],['Reclamación previa INSS / TGSS · 30 días hábiles','ssadm',30,'d'],['Demanda tras reclamación previa · 30 días','ssjud',30,'d'],['Demanda por despido · 20 días hábiles','desp',20,'d'],['Anunciar recurso de suplicación · 5 días','ssjud',5,'d'],['Recurso contencioso-administrativo · 2 meses','cont',2,'m'],['Recurso de apelación civil · 20 días','jud',20,'d']];
+const REASON={sus:'suspensión',fes:'festivo',sab:'sábado',dom:'domingo',ago:'agosto inhábil',nav:'periodo 24 dic – 6 ene',man:'quitado a mano'};
+const PLUR={sus:['día de suspensión','días de suspensión'],fes:['festivo','festivos'],sab:['sábado','sábados'],dom:['domingo','domingos'],ago:['día de agosto','días de agosto'],nav:['día de Navidad','días de Navidad'],man:['día quitado a mano','días quitados a mano']};
+const HINT='<b>Clic</b>: el día cuenta o deja de contar. <b>Arrastrar</b>: elegir varios días. <b>Clic derecho</b> (o mantener pulsado en el móvil): fecha de inicio, fecha final, festivo o suspensión.';
+
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da,12)}
+function nacionales(y){const L=[['01-01','Año Nuevo'],['01-06','Epifanía del Señor'],['05-01','Fiesta del Trabajo'],['08-15','Asunción de la Virgen'],['10-12','Fiesta Nacional de España'],['11-01','Todos los Santos'],['12-06','Día de la Constitución'],['12-08','Inmaculada Concepción'],['12-25','Natividad del Señor']].map(([md,n])=>[y+'-'+md,n]);L.push([K(add(easter(y),-2)),'Viernes Santo']);return L}
+function defaults(){const t=today(),st={start:K(t),n:10,unit:'d',from:'sig',enot:false,reg:'adm',rules:{...REGS[0].r},fest:{},festY:{},per:[],ov:{},mine:[],pend:null,natY:[t.getFullYear(),t.getFullYear()+1]};[t.getFullYear(),t.getFullYear()+1].forEach(y=>nacionales(y).forEach(([k,n])=>st.fest[k]=n));return st}
+
+let state,hist=[],flashT=0,viewPre=0,viewPost=0;
+/* Añade los festivos nacionales del año en curso y del siguiente una sola vez por año:
+   si el usuario quita uno, no vuelve a aparecer. Devuelve true si cambió algo. */
+function seedNat(){
+  const y0=today().getFullYear();let ch=false;
+  if(!Array.isArray(state.natY)){state.natY=[];for(let y=y0-10;y<=y0+10;y++)if(nacionales(y).some(([k])=>k in state.fest))state.natY.push(y);ch=true}
+  [y0,y0+1].forEach(y=>{if(state.natY.includes(y))return;nacionales(y).forEach(([k,n])=>{if(!state.fest[k])state.fest[k]=n});state.natY.push(y);ch=true});
+  return ch;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function commit(fn){hist.push(JSON.stringify(state));if(hist.length>60)hist.shift();fn();save();render()}
+const custom=fn=>commit(()=>{fn();state.reg='custom'});
+const regById=id=>REGS.find(r=>r.id===id)||state.mine.find(r=>r.id===id);
+function flash(msg){const h=$('hint');h.textContent=msg;h.classList.add('flash');clearTimeout(flashT);flashT=setTimeout(()=>{h.classList.remove('flash');h.innerHTML=HINT},4500)}
+
+const festName=k=>state.fest[k]||state.festY[k.slice(5)];
+const inPer=k=>state.per.some(p=>k>=p.from&&k<=p.to);
+function auto(d){const k=K(d),w=d.getDay(),m=d.getMonth(),day=d.getDate(),e=state.rules;
+  if(inPer(k))return 'sus';
+  if(e.fes&&festName(k))return 'fes';
+  if(e.sat&&w===6)return 'sab';
+  if(e.sun&&w===0)return 'dom';
+  if(e.aug&&m===7)return 'ago';
+  if(e.xmas&&((m===11&&day>=24)||(m===0&&day<=6)))return 'nav';
+  return null}
+function eff(d){const o=state.ov[K(d)];if(o==='on')return null;if(o==='off')return 'man';return auto(d)}
+function effM(d){const k=K(d),o=state.ov[k];if(o==='on')return null;if(inPer(k))return 'sus';if(o==='off')return 'man';if(state.rules.aug&&d.getMonth()===7)return 'ago';return null}
+function inhab(d){const k=K(d);if(state.ov[k]==='on')return false;const w=d.getDay();return w===0||w===6||!!festName(k)||eff(d)!==null}
+function notif(){const S0=P(state.start);return state.enot?add(S0,10):S0}
+function firstDay(){const S=notif();return state.from==='mismo'?S:add(S,1)}
+function countTo(k){let c=0;for(let d=firstDay();K(d)<=k;d=add(d,1))if(eff(d)===null)c++;return c}
+
+function compute(){
+  const n=Math.floor(+state.n),unit=state.unit;
+  if(!state.start)return{err:'Introduce la fecha de notificación o inicio.'};
+  const S0=P(state.start),S=notif();
+  if(!(n>=1))return{err:'Introduce un plazo de al menos 1.',S0,S};
+  if(unit==='m'&&n>120)return{err:'Para plazos por meses, el máximo es 120 meses.',S0,S};
+  const nums={},skip={},why={};let first,end,note='';
+  if(unit==='m'){
+    let base=S;first=add(S,1);
+    if(state.rules.aug&&base.getMonth()===7){base=new Date(base.getFullYear(),7,31,12);first=new Date(base.getFullYear(),8,1,12);note='Notificado en agosto: como agosto no corre, el plazo empieza el 1 de septiembre. Comprueba este caso con la jurisprudencia aplicable.'}
+    let added=0;
+    for(let it=0;it<30;it++){end=addM(base,n+added);let a=0;if(state.rules.aug)for(let y=base.getFullYear();y<=end.getFullYear();y++){if(new Date(y,7,31,12)>base&&new Date(y,7,1,12)<=end)a++}if(a>added){added=a;continue}break}
+    const mEnd=end;let extra=0;
+    for(let it=0;it<20;it++){let c=0;const lim=add(mEnd,extra);for(let d=first;d<=lim;d=add(d,1)){const r=effM(d);if(r==='sus'||r==='man')c++}if(c>extra){extra=c;continue}break}
+    end=add(mEnd,extra);
+    for(let d=first;d<=end;d=add(d,1)){const k=K(d),r=effM(d);if(r){skip[r]=(skip[r]||0)+1;why[k]=r}else nums[k]=0}
+  }else{
+    first=state.from==='mismo'?S:add(S,1);
+    let d=first,c=0,g=0;
+    while(g<6000){const k=K(d),r=eff(d);if(r===null){c++;nums[k]=c;if(c===n)break}else{skip[r]=(skip[r]||0)+1;why[k]=r}d=add(d,1);g++}
+    if(c<n)return{err:'No quedan días que cuenten: revisa qué días no cuentan.',S0,S};
+    end=d;
+  }
+  let fin=end,h=0;
+  if(state.rules.pro==='sig')while(inhab(fin)&&h<500){fin=add(fin,1);h++}
+  else if(state.rules.pro==='ant')while(inhab(fin)&&fin>first&&h<500){fin=add(fin,-1);h++}
+  let gra=null;
+  if(state.rules.gracia){gra=add(fin,1);h=0;while(inhab(gra)&&h<500){gra=add(gra,1);h++}}
+  return{S0,S,first,end,fin,gra,nums,skip,why,n,unit,note}
+}
+
+function tipoTxt(r){const e=state.rules;if(r.unit==='m')return pl(r.n,'mes','meses')+' de fecha a fecha'+(e.aug?', sin contar agosto':'');const l=[];if(e.sat)l.push('sábados');if(e.sun)l.push('domingos');if(e.fes)l.push('festivos');if(e.aug)l.push('agosto');if(e.xmas)l.push('24 dic–6 ene');return pl(r.n,'día','días')+' '+(l.length?'hábiles (sin '+l.join(', ')+')':'naturales')}
+function skipTxt(s){const o=['sab','dom','fes','sus','ago','nav','man'].filter(k=>s[k]);return o.length?o.map(k=>pl(s[k],...PLUR[k])).join(', '):'ninguno'}
+function regName(){return state.reg==='custom'?'Personalizado':(regById(state.reg)||{}).name||'Personalizado'}
+const press=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',fn(b)));
+
+function render(){
+  if(document.activeElement!==$('start'))$('start').value=state.start||'';
+  if(document.activeElement!==$('n'))$('n').value=state.n;
+  press('#segUnit button',b=>b.dataset.v===state.unit);
+  document.querySelectorAll('#segFrom button').forEach(b=>{b.disabled=state.unit==='m';b.setAttribute('aria-pressed',state.unit!=='m'&&b.dataset.v===state.from)});
+  $('segFrom').title=state.unit==='m'?'Los plazos por meses se cuentan de fecha a fecha desde la notificación':'';
+  press('#tgEx .tg',b=>!!state.rules[b.dataset.r]);
+  press('#segPro button',b=>b.dataset.v===state.rules.pro);
+  press('#segGra button',b=>(b.dataset.v==='1')===!!state.rules.gracia);
+  press('#segEnot button',b=>(b.dataset.v==='1')===!!state.enot);
+  const groups=[...new Set(REGS.map(r=>r.g))];
+  let o=groups.map(g=>'<optgroup label="'+esc(g)+'">'+REGS.filter(r=>r.g===g).map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')+'</optgroup>').join('');
+  if(state.mine.length)o+='<optgroup label="Mis tipos guardados">'+state.mine.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('')+'</optgroup>';
+  $('reg').innerHTML=o+'<option value="custom">Personalizado</option>';$('reg').value=state.reg;
+  $('qp').innerHTML='<option value="">Plazos frecuentes…</option>'+QP.map((q,i)=>'<option value="'+i+'">'+esc(q[0])+'</option>').join('');
+  $('regName').textContent=regName();
+  $('regLaw').textContent=state.reg==='custom'?'Reglas ajustadas a mano. Puedes guardarlas con un nombre para reutilizarlas.':(regById(state.reg).law||'Tipo guardado por ti.');
+  if(!$('hint').classList.contains('flash'))$('hint').innerHTML=state.pend?'Suspensión empezada el <b>'+esc(dm(P(state.pend)))+'</b>: haz clic derecho en el último día y elige «Terminar suspensión aquí».':HINT;
+  $('undo').disabled=!hist.length;
+  const r=compute();
+  renderBar(r);renderCal(r);renderSide(r);
+}
+
+function renderBar(r){
+  const bar=$('bar'),warn=$('warn');
+  warn.hidden=!r.note;warn.textContent=r.note||'';
+  if(r.err){bar.className='band bar err';bar.innerHTML='<span class="vdot"></span><strong>Revisa los datos</strong><span class="sub">'+esc(r.err)+'</span>';$('facts').innerHTML='';return}
+  bar.className='band bar';
+  const mv=K(r.fin)!==K(r.end),ant=r.fin<r.end;
+  const desde=r.unit==='m'?'desde la notificación':state.from==='mismo'?'contando el mismo día de inicio':'contando desde el día siguiente';
+  bar.innerHTML='<span class="vdot"></span><span class="lab">Vence el</span><strong>'+longD(r.fin)+'</strong><button class="btn copy" id="copy">Copiar resumen</button><span class="sub">'+esc(tipoTxt(r))+', '+desde+(mv?(ant?' · adelantado desde el ':' · prorrogado desde el ')+shortD(r.end):'')+(r.gra?' · día de gracia hasta las 15:00 del '+shortD(r.gra):'')+'</span>';
+  const t=today(),tot=Object.values(r.skip).reduce((a,b)=>a+b,0);
+  let hoy;
+  if(t<r.first)hoy=['Aún no ha empezado','Empieza a contar dentro de '+pl(diff(t,r.first),'día','días')];
+  else if(t<=r.fin){if(r.unit==='d'){let c=0;for(const k in r.nums)if(k<=K(t))c++;hoy=['Llevas '+c+' de '+r.n,'Quedan '+pl(diff(t,r.fin),'día natural','días naturales')+' hasta el vencimiento']}else hoy=['En plazo','Quedan '+pl(diff(t,r.fin),'día natural','días naturales')+' hasta el vencimiento']}
+  else hoy=['Plazo vencido','Venció hace '+pl(diff(r.fin,t),'día','días')];
+  const f=[];
+  if(state.enot)f.push(['Puesta a disposición',longD(r.S0),'Notificación electrónica sin abrir']);
+  f.push([state.enot?'Se entiende notificada':'Fecha de inicio',longD(r.S),state.enot?'Rechazada a los 10 días naturales':r.unit==='m'?'Vence el mismo día del mes final':state.from==='mismo'?'Cuenta como día 1':'No cuenta: se empieza al día siguiente']);
+  f.push(['Primer día que cuenta',longD(r.first),r.unit==='m'?'Inicio del cómputo':'Día 1 del plazo']);
+  f.push(['Días que no cuentan',String(tot),skipTxt(r.skip)]);
+  if(mv)f.push([ant?'Se adelanta':'Prórroga',shortD(r.end)+' es inhábil',(ant?'Termina el ':'Pasa al ')+longD(r.fin)]);
+  if(r.gra)f.push(['Día de gracia',longD(r.gra),'Presentación hasta las 15:00']);
+  f.push(['Duración real',pl(diff(r.first,r.fin)+1,'día natural','días naturales'),'Del primer día al vencimiento']);
+  f.push(['Hoy',hoy[0],hoy[1]]);
+  $('facts').innerHTML=f.map(x=>'<div><b>'+x[0]+'</b><span>'+esc(x[1])+'</span><small>'+esc(x[2])+'</small></div>').join('');
+}
+
+function renderCal(r){
+  const S=r.S0||today(),last=r.gra||(r.end&&r.end>r.fin?r.end:r.fin)||add(S,60);
+  const pk=state.enot&&r.S0?K(r.S0):'',sk=r.S?K(r.S):'',fk=r.first?K(r.first):'',ek=r.end?K(r.end):'',zk=r.fin?K(r.fin):'',gk=r.gra?K(r.gra):'',tk=K(today());
+  let html='',m=new Date(S.getFullYear(),S.getMonth()-viewPre,1,12),guard=0;
+  const stop=new Date(last.getFullYear(),Math.max(last.getMonth()+(last.getFullYear()-S.getFullYear())*12,S.getMonth()+1)-(last.getFullYear()-S.getFullYear())*12+viewPost,1,12);
+  $('fitM').hidden=!(viewPre||viewPost);
+  while(m<=stop&&guard<160){
+    const y=m.getFullYear(),mo=m.getMonth(),dim=new Date(y,mo+1,0).getDate(),off=(m.getDay()+6)%7;
+    let cells='',cnt=0;
+    for(let i=0;i<off;i++)cells+='<div class="e"></div>';
+    for(let dd=1;dd<=dim;dd++){
+      const d=new Date(y,mo,dd,12),k=K(d),o=state.ov[k],cls=['d'],tip=[longD(d)];let lab='';
+      if(fk&&k>=fk&&k<=ek){if(k in r.nums){cls.push('cnt');cnt++;if(r.unit==='d'){lab=r.nums[k];tip.push('Día '+r.nums[k]+' de '+r.n)}else tip.push('Dentro del plazo')}else{cls.push('r-'+r.why[k]);tip.push('No cuenta: '+REASON[r.why[k]])}}
+      else if(zk&&k>ek&&k<zk){cls.push('pro');tip.push('Prórroga')}
+      else if(gk&&k===gk){cls.push('gra');lab='15 h';tip.push('Día de gracia: presentación hasta las 15:00')}
+      else if(k!==zk){if(k!==sk&&k!==pk)cls.push('out');const r0=eff(d);if(r0)cls.push('r-'+r0)}
+      if(k===zk){cls.push('ven');if(r.unit==='m')lab='vence';tip.push('Vencimiento')}
+      if(k===ek&&ek!==zk){cls.push('orig');tip.push(r.fin<r.end?'Aquí terminaría, pero es inhábil y se adelanta':'Aquí terminaría, pero es inhábil y se prorroga')}
+      if(k===pk){cls.push('pue');tip.push('Puesta a disposición en sede electrónica')}
+      if(k===sk){cls.push('ini');tip.push(state.enot?'Se entiende notificada (rechazada)':'Fecha de notificación o inicio')}
+      if(k===state.pend)cls.push('pend');
+      if(festName(k))tip.push('Festivo: '+festName(k));
+      if(o)cls.push('ov-'+o),tip.push(o==='on'?'Añadido a mano: cuenta':'Quitado a mano');
+      if(k===tk)cls.push('hoy'),tip.push('Hoy');
+      cells+='<div class="'+cls.join(' ')+'" data-k="'+k+'" title="'+esc(tip.join(' · '))+'"><b>'+dd+'</b><i>'+lab+'</i></div>';
+    }
+    const sub=cnt?(r.unit==='d'?pl(cnt,'día cuenta','días cuentan'):pl(cnt,'día en plazo','días en plazo')):'';
+    html+='<div class="m"><h3>'+MES[mo]+' '+y+'<small>'+sub+'</small></h3><div class="g">'+['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+cells+'</div></div>';
+    m=new Date(y,mo+1,1,12);guard++;
+  }
+  $('months').innerHTML=html;
+}
+
+function renderSide(r){
+  $('minePn').hidden=!state.mine.length;
+  $('mineList').innerHTML=state.mine.map((m,i)=>'<li><span>'+esc(m.name)+'</span><button class="x" data-i="'+i+'" aria-label="Borrar tipo guardado">×</button></li>').join('');
+  $('perList').innerHTML=state.per.map((p,i)=>'<li><span>'+dm(P(p.from))+' – '+shortD(P(p.to))+'</span><em>'+esc(p.label)+'</em><button class="x" data-i="'+i+'" aria-label="Quitar periodo">×</button></li>').join('');
+  const fy=Object.keys(state.festY).sort().map(md=>'<li><span>Cada año, '+dm(P('2000-'+md))+'</span><em>'+esc(state.festY[md])+'</em><button class="x" data-y="'+md+'" aria-label="Quitar festivo">×</button></li>');
+  const fk=Object.keys(state.fest).sort().map(k=>'<li><span>'+shortD(P(k))+'</span><em>'+esc(state.fest[k])+'</em><button class="x" data-k="'+k+'" aria-label="Quitar festivo">×</button></li>');
+  $('fesList').innerHTML=fy.concat(fk).join('')||'<li><span class="small">Sin festivos.</span></li>';
+  $('fesSum').textContent='Ver lista ('+(fy.length+fk.length)+')';
+  const [y1,y2]=years(r);
+  $('natBtn').textContent='Añadir nacionales '+(y1===y2?y1:y1+'–'+y2);
+  const no=Object.keys(state.ov).length;
+  $('ovTxt').textContent=no?pl(no,'día marcado','días marcados')+' a mano en el calendario.':'No hay días marcados a mano.';
+  $('clrOv').disabled=!no;
+}
+function years(r){const a=r.S0||today(),b=r.gra||r.end||add(a,365);return[a.getFullYear(),Math.max(b.getFullYear(),a.getFullYear())]}
+
+/* acciones sobre días */
+function daysOf(lo,hi){const a=[];for(let d=P(lo);K(d)<=hi;d=add(d,1))a.push(d);return a}
+function setCount(days,target){days.forEach(d=>{const k=K(d);if((auto(d)===null)===target)delete state.ov[k];else state.ov[k]=target?'on':'off'})}
+function toggle(k){commit(()=>setCount([P(k)],eff(P(k))!==null))}
+function setStart(k){commit(()=>{state.start=k;state.enot=false})}
+function setEnd(k){
+  if(k<K(firstDay())){flash('La fecha final tiene que ser posterior al primer día que cuenta.');return}
+  commit(()=>{state.unit='d';state.n=Math.max(1,countTo(k))});
+  if(eff(P(k))!==null)flash('Ese día no cuenta: el plazo se ha ajustado al último día que sí cuenta antes de él.');
+}
+function setRange(lo,hi){commit(()=>{state.start=lo;state.enot=false;state.unit='d';state.n=Math.max(1,countTo(hi))})}
+
+/* menú contextual */
+const menu=$('menu');let items=[],menuAt=0;
+function openMenu(x,y,lo,hi){
+  const one=lo===hi,d=P(lo),nd=daysOf(lo,hi).length;
+  items=[];
+  const title=one?longD(d):'Del '+dm(P(lo))+' al '+shortD(P(hi))+' ('+pl(nd,'día','días')+')';
+  if(one){
+    items.push(['Fecha de inicio (notificación)',()=>setStart(lo)]);
+    items.push(['Fecha final: calcular los días hasta aquí',()=>setEnd(lo)]);
+    items.push('hr');
+    const o=state.ov[lo];
+    if(o)items.push(['Volver a su estado normal',()=>commit(()=>delete state.ov[lo])]);
+    else items.push([eff(d)===null?'Este día no cuenta':'Este día sí cuenta',()=>toggle(lo)]);
+    items.push([festName(lo)?'Quitar festivo':'Marcar como festivo',()=>commit(()=>{if(festName(lo)){delete state.fest[lo];delete state.festY[lo.slice(5)]}else state.fest[lo]='Festivo'})]);
+    const hit=state.per.filter(p=>lo>=p.from&&lo<=p.to);
+    if(hit.length)items.push(['Quitar esta suspensión',()=>commit(()=>state.per=state.per.filter(p=>!hit.includes(p)))]);
+    if(state.pend&&state.pend!==lo){const a=state.pend<lo?state.pend:lo,b=state.pend<lo?lo:state.pend;items.push(['Terminar suspensión aquí (desde el '+dm(P(state.pend))+')',()=>commit(()=>{state.per.push({from:a,to:b,label:'Suspensión'});state.pend=null})])}
+    else if(!hit.length)items.push(['Empezar una suspensión aquí',()=>commit(()=>state.pend=lo)]);
+    if(state.pend)items.push(['Cancelar la suspensión empezada',()=>commit(()=>state.pend=null)]);
+  }else{
+    items.push(['Inicio el '+dm(P(lo))+' y final el '+dm(P(hi)),()=>setRange(lo,hi)]);
+    items.push('hr');
+    items.push(['Estos días no cuentan',()=>commit(()=>setCount(daysOf(lo,hi),false))]);
+    items.push(['Estos días sí cuentan',()=>commit(()=>setCount(daysOf(lo,hi),true))]);
+    items.push(['Suspensión del '+dm(P(lo))+' al '+dm(P(hi)),()=>commit(()=>state.per.push({from:lo,to:hi,label:'Suspensión'}))]);
+    items.push(['Marcar como festivos',()=>commit(()=>daysOf(lo,hi).forEach(x=>state.fest[K(x)]=state.fest[K(x)]||'Festivo'))]);
+    items.push(['Volver a su estado normal',()=>commit(()=>daysOf(lo,hi).forEach(x=>delete state.ov[K(x)]))]);
+  }
+  menu.innerHTML='<h4>'+esc(title)+'</h4>'+items.map((it,i)=>it==='hr'?'<hr>':'<button role="menuitem" data-i="'+i+'">'+esc(it[0])+'</button>').join('');
+  menu.hidden=false;menuAt=Date.now();
+  const w=menu.offsetWidth,h=menu.offsetHeight;
+  menu.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';
+  menu.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+  const fb=menu.querySelector('button');if(fb)fb.focus({preventScroll:true});
+}
+const closeMenu=()=>{menu.hidden=true;months.querySelectorAll('.pv').forEach(c=>c.classList.remove('pv'))};
+menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=items[+b.dataset.i];closeMenu();it[1]()});
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target))closeMenu()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+window.addEventListener('scroll',()=>{if(!menu.hidden&&Date.now()-menuAt>300)closeMenu()},{passive:true});
+
+/* ratón y táctil en el calendario */
+let drag=null,lastUp=0,lp=null;
+const months=$('months');
+const cellAt=e=>e.target.closest&&e.target.closest('.d');
+const prev=()=>{const lo=drag.a<drag.b?drag.a:drag.b,hi=drag.a<drag.b?drag.b:drag.a;months.querySelectorAll('.d').forEach(c=>c.classList.toggle('pv',c.dataset.k>=lo&&c.dataset.k<=hi))};
+months.addEventListener('pointerdown',e=>{
+  const c=cellAt(e);if(!c)return;
+  if(e.pointerType==='mouse'){if(e.button!==0)return;drag={a:c.dataset.k,b:c.dataset.k};prev();e.preventDefault();return}
+  const x=e.clientX,y=e.clientY,k=c.dataset.k;
+  lp={x,y,t:setTimeout(()=>{lp=null;lastUp=Date.now();c.classList.add('pv');openMenu(x,y,k,k)},550)};
+});
+months.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}});
+months.addEventListener('pointerover',e=>{if(!drag)return;const c=cellAt(e);if(c&&c.dataset.k!==drag.b){drag.b=c.dataset.k;prev()}});
+window.addEventListener('pointerup',e=>{
+  if(lp){clearTimeout(lp.t);lp=null}
+  if(!drag)return;const{a,b}=drag;drag=null;lastUp=Date.now();
+  if(a===b){months.querySelectorAll('.pv').forEach(c=>c.classList.remove('pv'));toggle(a)}
+  else openMenu(e.clientX,e.clientY,a<b?a:b,a<b?b:a);
+});
+months.addEventListener('click',e=>{if(Date.now()-lastUp<600)return;const c=cellAt(e);if(c)toggle(c.dataset.k)});
+months.addEventListener('contextmenu',e=>{const c=cellAt(e);if(!c)return;e.preventDefault();if(lp){clearTimeout(lp.t);lp=null}if(!menu.hidden&&Date.now()-menuAt<700)return;drag=null;lastUp=Date.now();months.querySelectorAll('.pv').forEach(x=>x.classList.remove('pv'));c.classList.add('pv');openMenu(e.clientX,e.clientY,c.dataset.k,c.dataset.k)});
+
+/* navegación entre meses */
+$('prevM').addEventListener('click',()=>{viewPre++;render();const f=months.querySelector('.m');if(f)f.scrollIntoView({block:'nearest',behavior:'smooth'})});
+$('nextM').addEventListener('click',()=>{viewPost++;render();const l=months.querySelectorAll('.m');if(l.length)l[l.length-1].scrollIntoView({block:'nearest',behavior:'smooth'})});
+$('fitM').addEventListener('click',()=>{viewPre=viewPost=0;render()});
+
+/* controles */
+$('start').addEventListener('change',e=>{if(e.target.value)commit(()=>state.start=e.target.value)});
+$('n').addEventListener('input',e=>{state.n=e.target.value;save();render()});
+$('segUnit').addEventListener('click',e=>{const b=e.target.closest('button');if(b)commit(()=>state.unit=b.dataset.v)});
+$('reg').addEventListener('change',e=>{const v=e.target.value;commit(()=>{state.reg=v;const g=regById(v);if(g)state.rules={...g.r}})});
+$('qp').addEventListener('change',e=>{const q=QP[+e.target.value];if(!q)return;commit(()=>{state.reg=q[1];state.rules={...regById(q[1]).r};state.n=q[2];state.unit=q[3];state.from='sig'})});
+$('segFrom').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)commit(()=>state.from=b.dataset.v)});
+$('tgEx').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)custom(()=>state.rules[b.dataset.r]=!state.rules[b.dataset.r])});
+$('segPro').addEventListener('click',e=>{const b=e.target.closest('button');if(b)custom(()=>state.rules.pro=b.dataset.v)});
+$('segGra').addEventListener('click',e=>{const b=e.target.closest('button');if(b)custom(()=>state.rules.gracia=b.dataset.v==='1')});
+$('segEnot').addEventListener('click',e=>{const b=e.target.closest('button');if(b)commit(()=>state.enot=b.dataset.v==='1')});
+$('saveMine').addEventListener('click',()=>{const name=$('mineName').value.trim()||'Mi tipo '+(state.mine.length+1);const id='m'+Date.now();commit(()=>{state.mine.push({id,name,r:{...state.rules},law:'Tipo guardado por ti.'});state.reg=id});$('mineName').value=''});
+$('mineList').addEventListener('click',e=>{const b=e.target.closest('.x');if(b)commit(()=>{const m=state.mine.splice(+b.dataset.i,1)[0];if(m&&state.reg===m.id)state.reg='custom'})});
+$('addPer').addEventListener('click',()=>{let f=$('pf').value,t=$('pt').value||f;if(!f)return;if(t<f)[f,t]=[t,f];const l=$('pl').value.trim()||'Suspensión';commit(()=>state.per.push({from:f,to:t,label:l}));$('pf').value=$('pt').value=$('pl').value=''});
+$('perList').addEventListener('click',e=>{const b=e.target.closest('.x');if(b)commit(()=>state.per.splice(+b.dataset.i,1))});
+$('addFes').addEventListener('click',()=>{const k=$('fd').value;if(!k)return;const n=$('fn').value.trim()||'Festivo',rep=$('fy').checked;commit(()=>{if(rep)state.festY[k.slice(5)]=n;else state.fest[k]=n});$('fd').value=$('fn').value='';$('fy').checked=false});
+$('fesList').addEventListener('click',e=>{const b=e.target.closest('.x');if(!b)return;commit(()=>{if(b.dataset.y)delete state.festY[b.dataset.y];else delete state.fest[b.dataset.k]})});
+$('natBtn').addEventListener('click',()=>{const[y1,y2]=years(compute());commit(()=>{if(!Array.isArray(state.natY))state.natY=[];for(let y=y1;y<=y2;y++){nacionales(y).forEach(([k,n])=>{if(!state.fest[k])state.fest[k]=n});if(!state.natY.includes(y))state.natY.push(y)}})});
+$('rstFes').addEventListener('click',()=>{if(!confirm('Se borrarán los festivos que hayas añadido y se volverán a poner solo los nacionales de este año y el siguiente. ¿Continuar?'))return;commit(()=>{const d=defaults();state.fest=d.fest;state.festY={};state.natY=d.natY})});
+$('clrFes').addEventListener('click',()=>commit(()=>{state.fest={};state.festY={}}));
+$('clrOv').addEventListener('click',()=>commit(()=>state.ov={}));
+$('reset').addEventListener('click',()=>commit(()=>{const mine=state.mine,d=defaults();Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,d,{mine})}));
+$('undo').addEventListener('click',()=>{if(!hist.length)return;state=JSON.parse(hist.pop());save();render()});
+$('bar').addEventListener('click',e=>{
+  const btn=e.target.closest('#copy');if(!btn)return;
+  const r=compute();if(r.err)return;
+  const L=['Tipo de plazo: '+regName()+'.','Plazo: '+tipoTxt(r)+'.'];
+  if(state.enot)L.push('Puesta a disposición electrónica: '+longD(r.S0)+'. Se entiende notificada el '+longD(r.S)+' (art. 43.2 Ley 39/2015).');else L.push('Fecha de notificación o inicio: '+longD(r.S)+'.');
+  L.push('Primer día que cuenta: '+longD(r.first)+'.','Días que no cuentan: '+skipTxt(r.skip)+'.');
+  state.per.forEach(p=>L.push('Suspensión: del '+shortD(P(p.from))+' al '+shortD(P(p.to))+' ('+p.label+').'));
+  if(K(r.fin)!==K(r.end))L.push('El '+longD(r.end)+' es inhábil: '+(r.fin<r.end?'se adelanta al hábil anterior.':'se prorroga al siguiente hábil.'));
+  L.push('Vencimiento: '+longD(r.fin)+'.');
+  if(r.gra)L.push('Día de gracia: hasta las 15:00 del '+longD(r.gra)+'.');
+  navigator.clipboard.writeText(L.join('\n')).then(()=>{btn.textContent='Copiado'},()=>{btn.textContent='No se pudo copiar'});
+});
+
+function start(data){
+  let s=data&&data.start?data:null;
+  if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  const d=defaults();state=Object.assign(d,s||{});state.rules=Object.assign({},REGS[0].r,(s&&s.rules)||{});
+  if(s&&!Array.isArray(s.natY))state.natY=null;
+  if(seedNat())save();
+  if(state.reg!=='custom'&&!regById(state.reg))state.reg='custom';
+  window.claude?.hot?.snapshot?.(()=>state);
+  render();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)start()});
+}
+</script>
+<script>
+{
+/* ===== Periodos mínimos de cotización ===== */
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const K=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const P=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+const addY=(d,n)=>new Date(d.getFullYear()+n,d.getMonth(),d.getDate(),12);
+const addMo=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,d.getDate(),12);
+const diff=(a,b)=>Math.round((b-a)/864e5);
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate(),12)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sD=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+const nf=n=>n.toLocaleString('es-ES');
+const Y=365;
+const MESL=['E','F','M','A','M','J','J','A','S','O','N','D'];
+const MESN=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function ageAt(b,d){let a=d.getFullYear()-b.getFullYear();if(d.getMonth()<b.getMonth()||(d.getMonth()===b.getMonth()&&d.getDate()<b.getDate()))a--;return a}
+const win=(hc,y)=>({from:addY(hc,-y),to:add(hc,-1),y});
+const R=(id,label,n,w,unit)=>({id,label,n,win:w||null,unit:unit||'d'});
+const pl=(n,s,p)=>nf(n)+' '+(n===1?s:p);
+function yd(d){const y=Math.floor(d/Y),r=d-y*Y;if(!y)return pl(r,'día','días');return pl(y,'año','años')+(r?' y '+pl(r,'día','días'):'')}
+const amt=(n,u)=>u==='m'?pl(n,'mes','meses'):pl(n,'día','días');
+function cal(a,b){let y=b.getFullYear()-a.getFullYear(),m=b.getMonth()-a.getMonth(),d=b.getDate()-a.getDate();if(d<0){m--;d+=new Date(b.getFullYear(),b.getMonth(),0).getDate()}if(m<0){y--;m+=12}const t=[];if(y)t.push(pl(y,'año','años'));if(m)t.push(pl(m,'mes','meses'));if(d||!t.length)t.push(pl(d,'día','días'));return t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]}
+const dec=x=>x.toLocaleString('es-ES',{maximumFractionDigits:2});
+const TY={cot:['Alta, cotizando','--cnt','--cntI'],asi:['Asimilada que cotiza (paro contributivo, IT…)','--jud','--judI'],asn:['Asimilada sin cotizar','--sus','--susI']};
+const TYS={cot:'Alta',asi:'Asimilada que cotiza',asn:'Asimilada sin cotizar',no:'Sin alta'};
+const COUNTS=t=>t==='cot'||t==='asi';
+
+const PMC=[
+ {id:'it',g:'Incapacidad temporal',name:'IT por enfermedad común',short:'180 días en los 5 años anteriores',hc:'Fecha de la baja médica',law:'Art. 172 LGSS.',fn:c=>({list:[R('w','Días cotizados en los 5 años anteriores a la baja',180,win(c.hc,5))]})},
+ {id:'rec',g:'Incapacidad temporal',name:'Recaída en IT: 180 días desde el alta',short:'Nueva baja por la misma o similar patología dentro de los 180 días naturales siguientes al alta: es el mismo proceso',hc:'Fecha del alta médica',ini:true,iniLabel:'Inicio de la IT anterior (opcional)',nb:true,custom:true,law:'Art. 169.2 LGSS. Duración máxima de la IT: 365 días, prorrogables 180 más (art. 169.1 LGSS).'},
+ {id:'itat',g:'Incapacidad temporal',name:'IT por accidente (laboral o no) o enfermedad profesional',short:'No se exige',hc:'Fecha de la baja médica',none:true,law:'Contingencias profesionales y accidente no laboral: no hay periodo mínimo.'},
+ {id:'ipp',g:'Incapacidad permanente',name:'IP parcial por enfermedad común (en alta o asimilada)',short:'1.800 días en los 10 años anteriores a la extinción de la IT · menos de 21 años: ½ del tiempo desde los 16',hc:'Extinción de la IT',birth:true,ini:true,law:'Art. 195.2 LGSS.',fn:c=>{const a=ageAt(c.birth,c.ini);if(a<21){const b16=addY(c.birth,16),t=diff(b16,c.ini),d=Math.max(1,Math.ceil(t/2));return{age:a,ageWhen:'al inicio de la IT',why:'Menos de 21 años: la mitad del tiempo transcurrido entre los 16 años y el inicio de la IT.',steps:[['Fecha de nacimiento',sD(c.birth)],['Cumple 16 años',sD(b16)],['Inicio de la IT',sD(c.ini)+' (tenía '+cal(c.birth,c.ini)+')'],['Tiempo desde los 16 años',nf(t)+' días · '+cal(b16,c.ini)],['La mitad',nf(t)+' ÷ 2 = '+dec(t/2)+' → '+pl(d,'día','días')],['Periodo mínimo exigido',pl(d,'día','días')+' cotizados ('+yd(d)+')']],list:[R('g','Días cotizados en toda la vida laboral',d)]}}return{age:a,ageWhen:'al inicio de la IT',why:'21 años o más: 1.800 días en los 10 años anteriores a la extinción de la IT.',list:[R('w','Días cotizados en los 10 años anteriores a la extinción de la IT',1800,win(c.hc,10))]}}},
+ {id:'ipt',g:'Incapacidad permanente',name:'IP total, absoluta o gran invalidez por enfermedad común (en alta o asimilada)',short:'Menos de 31: ⅓ del tiempo desde los 16 · 31 o más: ¼ del tiempo desde los 20 (mín. 5 años) y ⅕ de eso en los últimos 10 años',hc:'Fecha del hecho causante',birth:true,law:'Art. 195.3 LGSS.',fn:c=>{const a=ageAt(c.birth,c.hc);if(a<31){const b16=addY(c.birth,16),t=diff(b16,c.hc),d=Math.max(1,Math.ceil(t/3));return{age:a,why:'Menos de 31 años: un tercio del tiempo transcurrido entre los 16 años y el hecho causante. No hay carencia específica.',steps:[['Fecha de nacimiento',sD(c.birth)],['Cumple 16 años',sD(b16)],['Hecho causante',sD(c.hc)+' (tenía '+cal(c.birth,c.hc)+')'],['Tiempo desde los 16 años',nf(t)+' días · '+cal(b16,c.hc)],['Un tercio',nf(t)+' ÷ 3 = '+dec(t/3)+' → '+pl(d,'día','días')],['Periodo mínimo exigido',pl(d,'día','días')+' cotizados en toda la vida laboral ('+yd(d)+')']],list:[R('g','Días cotizados en toda la vida laboral',d)]}}const b20=addY(c.birth,20),t=diff(b20,c.hc),q=Math.ceil(t/4),d=Math.max(q,5*Y);return{age:a,why:'31 años o más: un cuarto del tiempo desde los 20 años, con un mínimo de 5 años. Además, una quinta parte tiene que estar en los 10 años anteriores.',steps:[['Fecha de nacimiento',sD(c.birth)],['Cumple 20 años',sD(b20)],['Hecho causante',sD(c.hc)+' (tenía '+cal(c.birth,c.hc)+')'],['Tiempo desde los 20 años',nf(t)+' días · '+cal(b20,c.hc)],['Un cuarto',nf(t)+' ÷ 4 = '+dec(t/4)+' → '+pl(q,'día','días')],['Mínimo de 5 años',q<5*Y?'Se aplica: 5 × 365 = '+pl(5*Y,'día','días'):'No se aplica: '+nf(q)+' supera 1.825'],['Una quinta parte en los últimos 10 años',nf(d)+' ÷ 5 = '+dec(d/5)+' → '+pl(Math.ceil(d/5),'día','días')+' entre el '+sD(addY(c.hc,-10))+' y el '+sD(add(c.hc,-1))]],list:[R('g','Días cotizados en toda la vida laboral',d),R('w','De ellos, en los 10 años anteriores al hecho causante',Math.ceil(d/5),win(c.hc,10))]}}},
+ {id:'ipna',g:'Incapacidad permanente',name:'IP absoluta o gran invalidez desde no alta (contingencias comunes)',short:'15 años y 3 de ellos en los últimos 10',hc:'Fecha del hecho causante',law:'Art. 195.4 LGSS.',fn:c=>({list:[R('g','Días cotizados en toda la vida laboral',15*Y),R('w','De ellos, en los 10 años anteriores',3*Y,win(c.hc,10))]})},
+ {id:'ipat',g:'Incapacidad permanente',name:'IP por accidente (laboral o no) o enfermedad profesional',short:'No se exige',hc:'Fecha del hecho causante',none:true,law:'Con el trabajador en alta o asimilada no se exige periodo mínimo.'},
+ {id:'nac',g:'Nacimiento y cuidado',name:'Nacimiento y cuidado de menor',short:'Menos de 21: no se exige · 21 a 25: 90 días en 7 años o 180 en la vida laboral · 26 o más: 180 en 7 años o 360',hc:'Inicio del descanso',birth:true,law:'Art. 178 LGSS. Si la madre biológica no llega al mínimo, puede tener el subsidio no contributivo por nacimiento.',fn:c=>{const a=ageAt(c.birth,c.hc);if(a<21)return{age:a,none:true,why:'Menos de 21 años: no se exige periodo mínimo.'};const s=a<26;return{age:a,or:true,why:(s?'De 21 a 25 años':'26 años o más')+': basta con cumplir una de las dos opciones.',list:[R('w','Días cotizados en los 7 años anteriores',s?90:180,win(c.hc,7)),R('g','Días cotizados en toda la vida laboral',s?180:360)]}}},
+ {id:'cume',g:'Nacimiento y cuidado',name:'Cuidado de menores con cáncer u otra enfermedad grave',short:'Menos de 21: no se exige · 21 a 25: 90 días en 7 años · 26 o más: 180 días en 7 años',hc:'Inicio de la reducción de jornada',birth:true,law:'RD 1148/2011, art. 5.',fn:c=>{const a=ageAt(c.birth,c.hc);if(a<21)return{age:a,none:true,why:'Menos de 21 años: no se exige periodo mínimo.'};return{age:a,list:[R('w','Días cotizados en los 7 años anteriores',a<26?90:180,win(c.hc,7))]}}},
+ {id:'rie',g:'Nacimiento y cuidado',name:'Riesgo durante el embarazo o la lactancia natural',short:'No se exige',hc:'Fecha de la suspensión',none:true,law:'Se protege como contingencia profesional.'},
+ {id:'jub',g:'Jubilación',name:'Jubilación ordinaria',short:'15 años y 2 de ellos en los últimos 15',hc:'Fecha del hecho causante',law:'Art. 205 LGSS. No cuentan los días de pagas extraordinarias. Para la edad de jubilación (65 años con 38 años y 6 meses cotizados desde 2027) se toman años y meses completos, sin fracciones. Si se accede desde no alta, los 15 años se miran antes del cese de la obligación de cotizar.',fn:c=>({list:[R('g','Días cotizados en toda la vida laboral',15*Y),R('w','De ellos, en los 15 años anteriores',2*Y,win(c.hc,15))]})},
+ {id:'jubv',g:'Jubilación',name:'Jubilación anticipada voluntaria',short:'35 años efectivos y 2 en los últimos 15',hc:'Fecha del hecho causante',law:'Art. 208 LGSS. Cotización efectiva: el servicio militar o la prestación social sustitutoria cuentan como máximo un año. Edad: hasta 2 años antes de la ordinaria.',fn:c=>({list:[R('g','Días de cotización efectiva',35*Y),R('w','De ellos, en los 15 años anteriores',2*Y,win(c.hc,15))]})},
+ {id:'jubi',g:'Jubilación',name:'Jubilación anticipada involuntaria',short:'33 años efectivos y 2 en los últimos 15',hc:'Fecha del hecho causante',law:'Art. 207 LGSS. Mismo cómputo de cotización efectiva que la voluntaria. Edad: hasta 4 años antes de la ordinaria.',fn:c=>({list:[R('g','Días de cotización efectiva',33*Y),R('w','De ellos, en los 15 años anteriores',2*Y,win(c.hc,15))]})},
+ {id:'viu',g:'Muerte y supervivencia',name:'Viudedad por enfermedad común (causante en alta o asimilada)',short:'500 días en los 5 años anteriores (o 15 años en total)',hc:'Fecha del fallecimiento',law:'Art. 219 LGSS. Si el causante era pensionista de jubilación o de incapacidad permanente, no se exige periodo mínimo.',fn:c=>({or:true,why:'Basta con cumplir una de las dos opciones.',list:[R('w','Días cotizados en los 5 años anteriores al fallecimiento',500,win(c.hc,5)),R('g','Días cotizados en toda la vida laboral',15*Y)]})},
+ {id:'orf',g:'Muerte y supervivencia',name:'Orfandad, auxilio por defunción o muerte por accidente o enfermedad profesional (en alta)',short:'No se exige',hc:'Fecha del fallecimiento',none:true,law:'Orfandad por enfermedad común con el causante en alta, asimilada o pensionista, y cualquier prestación por muerte derivada de accidente o enfermedad profesional: no se exige periodo mínimo.'},
+ {id:'msna',g:'Muerte y supervivencia',name:'Muerte y supervivencia sin alta',short:'15 años',hc:'Fecha del fallecimiento',law:'Causante sin alta ni situación asimilada: 15 años cotizados a lo largo de la vida laboral.',fn:c=>({list:[R('g','Días cotizados en toda la vida laboral',15*Y)]})},
+ {id:'des',g:'Desempleo y cese de actividad',name:'Prestación contributiva por desempleo',short:'360 días en los 6 años anteriores',hc:'Situación legal de desempleo',law:'Arts. 266 y 269 LGSS. Solo cuentan las cotizaciones por desempleo que no se hayan usado para otra prestación.',fn:c=>({list:[R('w','Días cotizados por desempleo en los 6 años anteriores',360,win(c.hc,6))]})},
+ {id:'subs',g:'Desempleo y cese de actividad',name:'Subsidio por cotización insuficiente',short:'Al menos 90 días (y menos de 360)',hc:'Situación legal de desempleo',law:'Art. 274 LGSS, tras el RDL 2/2024. Con 360 días o más corresponde la prestación contributiva.',fn:c=>({list:[R('g','Días cotizados por desempleo, no consumidos',90)]})},
+ {id:'cese',g:'Desempleo y cese de actividad',name:'Cese de actividad de autónomos',short:'12 meses continuados e inmediatamente anteriores',hc:'Fecha del cese',law:'Art. 330 LGSS. Si no se está al corriente de las cuotas pero se tiene el periodo mínimo, hay 30 días naturales para pagarlas.',fn:c=>({list:[R('m','Meses cotizados por cese de actividad, seguidos y justo antes del cese',12,{from:addMo(c.hc,-12),to:add(c.hc,-1),y:1},'m')]})},
+ {id:'conv',g:'Convenio especial',name:'Suscribir convenio especial',short:'1.080 días en los últimos 12 años',hc:'Fecha de baja o de solicitud',law:'Según el esquema que nos has pasado.',fn:c=>({list:[R('w','Días cotizados en los 12 años anteriores',1080,win(c.hc,12))]})}
+];
+const KEY='pmc-v2';
+let ps={id:'it',birth:'',hc:K(today()),ini:'',vals:{},per:[],src:'manual',mode:'cot',more:0};
+try{Object.assign(ps,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ps))}catch(e){}};
+const cur=()=>PMC.find(x=>x.id===ps.id)||PMC[0];
+let res=null,ctx=null,dm=new Map();
+
+/* vida laboral: periodos sin solapes */
+function dayMap(){const m=new Map();ps.per.forEach(p=>{for(let d=P(p.from),e=P(p.to);d<=e;d=add(d,1))m.set(K(d),p.t)});return m}
+function countIn(from,to){let c=0;for(let d=from;d<=to;d=add(d,1))if(COUNTS(dm.get(K(d))))c++;return c}
+function contMonths(hc){let k=0;while(k<600){const a=addMo(hc,-(k+1)),b=add(addMo(hc,-k),-1);let ok=true;for(let d=a;d<=b;d=add(d,1))if(!COUNTS(dm.get(K(d)))){ok=false;break}if(!ok)break;k++}return k}
+function applyRange(a,b,t){const out=[];ps.per.forEach(p=>{if(p.to<a||p.from>b){out.push(p);return}if(p.from<a)out.push({from:p.from,to:K(add(P(a),-1)),t:p.t});if(p.to>b)out.push({from:K(add(P(b),1)),to:p.to,t:p.t})});if(t)out.push({from:a,to:b,t});out.sort((x,y)=>x.from<y.from?-1:x.from>y.from?1:0);const m=[];out.forEach(p=>{const l=m[m.length-1];if(l&&l.t===p.t&&K(add(P(l.to),1))>=p.from){if(p.to>l.to)l.to=p.to}else m.push({...p})});ps.per=m;if(ps.per.length&&ps.src==='manual')ps.src='mapa'}
+const mFirst=k=>k+'-01';
+const mLast=k=>{const[y,m]=k.split('-').map(Number);return K(new Date(y,m,0,12))};
+function valueFor(r){if(ps.src!=='mapa')return ps.vals[cur().id+'.'+r.id]??'';if(r.unit==='m')return String(contMonths(ctx.hc));const to=add(ctx.hc,-1),from=r.win?r.win.from:(ps.per.length?P(ps.per[0].from):to);return String(countIn(from,to)+(r.win?0:extra235()))}
+
+function renderSch(){
+  const groups=[...new Set(PMC.map(x=>x.g))];
+  $('pSch').innerHTML=groups.map(g=>'<section><h3>'+esc(g)+'</h3>'+PMC.filter(x=>x.g===g).map(x=>'<button class="srow" data-id="'+x.id+'" aria-current="'+(x.id===ps.id)+'"><b>'+esc(x.name)+'</b><span>'+esc(x.short)+'</span></button>').join('')+'</section>').join('');
+  $('pSel').innerHTML=groups.map(g=>'<optgroup label="'+esc(g)+'">'+PMC.filter(x=>x.g===g).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</optgroup>').join('');
+  $('pSel').value=ps.id;
+  const e=cur();
+  $('pCur').innerHTML='<p class="small" style="margin:0 0 4px">'+esc(e.g)+'</p><h3>'+esc(e.name)+'</h3><p class="need2">'+esc(e.short)+'</p><p class="small" style="margin:6px 0 0">'+esc(e.law)+'</p>';
+}
+const B235=['jub','ipt','ipp','ipna'];
+function extra235(){const f=window.benef235;return (B235.includes(ps.id)&&ps.use235&&typeof f==='function')?f():0}
+
+function mapHtml(c,list){
+  const y1=c.hc.getFullYear(),hm=c.hc.getMonth();
+  let y0=c.birth?addY(c.birth,16).getFullYear():y1-15;
+  list.forEach(r=>{if(r.win)y0=Math.min(y0,r.win.from.getFullYear())});
+  if(ps.per.length)y0=Math.min(y0,P(ps.per[0].from).getFullYear());
+  y0=Math.max(y0-ps.more*5,y1-80);
+  const wins=list.filter(r=>r.win).map(r=>[K(r.win.from),K(r.win.to)]);
+  let rows='';
+  for(let y=y1;y>=y0;y--){
+    let cells='',tot=0;
+    for(let m=0;m<12;m++){
+      if(y===y1&&m>hm){cells+='<i class="mc off"></i>';continue}
+      const dim=new Date(y,m+1,0).getDate(),n={cot:0,asi:0,asn:0};
+      for(let d=1;d<=dim;d++){const t=dm.get(y+'-'+pad(m+1)+'-'+pad(d));if(t)n[t]++}
+      const top=['cot','asi','asn'].sort((p,q)=>n[q]-n[p])[0],f=n[top],mk=y+'-'+pad(m+1);
+      const inW=wins.some(([s,e])=>mLast(mk)>=s&&mFirst(mk)<=e);tot+=n.cot+n.asi;
+      const tip=MESN[m]+' '+y+': '+(f?['cot','asi','asn'].filter(t=>n[t]).map(t=>pl(n[t],'día','días')+' '+TYS[t].toLowerCase()).join(', '):'sin alta')+(inW?' · dentro del periodo que se mira':'');
+      cells+='<i class="mc'+(f?' on':'')+(inW?' w':'')+(y===y1&&m===hm?' hc':'')+'" data-m="'+mk+'"'+(f?' style="--c:var('+TY[top][1]+');--f:'+Math.round(f/dim*100)+'%"':'')+' title="'+esc(tip)+'"></i>';
+    }
+    rows+='<div class="my"><span class="yl">'+y+'</span><div class="mm">'+cells+'</div><span class="yt">'+(tot?nf(tot):'')+'</span></div>';
+  }
+  const hcT=dm.get(K(c.hc))||dm.get(K(add(c.hc,-1)));
+  const perList=ps.per.map((p,i)=>'<li><i class="sw" style="background:var('+TY[p.t][1]+')"></i><span>'+sD(P(p.from))+' – '+sD(P(p.to))+'</span><em>'+esc(TYS[p.t])+' · '+pl(diff(P(p.from),P(p.to))+1,'día','días')+'</em><button class="x" data-del="'+i+'" aria-label="Quitar periodo">×</button></li>').join('');
+  return '<div class="map"><div class="mh"><h3>Mapa de la vida laboral</h3>'+(ps.per.length?'<span class="pchip" style="margin:0">En la fecha del hecho causante: '+esc(hcT?TYS[hcT]:'sin alta')+'</span>':'')+'</div>'+
+  '<div class="mh"><div class="seg sm" id="mMode">'+['cot','asi','asn','no'].map(t=>'<button data-v="'+t+'" aria-pressed="'+(ps.mode===t)+'">'+(t!=='no'?'<i class="sw" style="background:var('+TY[t][1]+')"></i>':'')+TYS[t]+'</button>').join('')+'</div></div>'+
+  '<p class="small" style="margin:0 0 10px">Elige qué marcar y haz clic en los meses (o arrastra con el ratón). Otro clic en un mes ya marcado lo deja sin alta. Cada fila es un año, del más reciente al más antiguo; a la derecha, los días cotizados de ese año. El subrayado azul es el periodo que se mira y el recuadro rojo, el mes del hecho causante.</p>'+
+  '<div class="mgrid" id="mGrid"><div class="my mhd"><span></span><div class="mm">'+MESL.map(l=>'<b>'+l+'</b>').join('')+'</div><span class="yt">días</span></div>'+rows+'</div>'+
+  '<div class="row" style="margin-top:8px"><button class="btn" id="mMore">+ 5 años antes</button>'+(ps.per.length?'<button class="btn" id="mClr">Borrar el mapa</button>':'')+'</div>'+
+  '<details'+(ps.per.length?'':' open')+'><summary>Periodos con fechas exactas ('+ps.per.length+')</summary><p class="small">Copia aquí las altas y bajas del informe de vida laboral para contar los días exactos.</p><div class="row"><input type="date" id="mF" aria-label="Desde"><input type="date" id="mT" aria-label="Hasta"><select id="mTy" style="flex:1 1 200px">'+['cot','asi','asn','no'].map(t=>'<option value="'+t+'">'+(t==='no'?'Sin alta (borrar ese tramo)':TY[t][0])+'</option>').join('')+'</select><button class="btn pri" id="mAdd">Añadir</button></div><ul class="list">'+perList+'</ul></details></div>';
+}
+
+const lD=d=>d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+function recHtml(c){
+  const lim=add(c.hc,180);let h='';
+  if(c.ini&&c.ini>=c.hc)return '<div class="verdict na">El inicio de la IT anterior tiene que ser anterior al alta</div>';
+  if(!c.nb)h+='<div class="verdict na">Hay recaída si la nueva baja llega, como tarde, el '+lD(lim)+'<small>Son los 180 días naturales siguientes al alta del '+sD(c.hc)+'. Escribe la fecha de la nueva baja para comprobarlo.</small></div>';
+  else if(c.nb<=c.hc)return h+'<div class="verdict na">La nueva baja tiene que ser posterior al alta</div>';
+  else if(c.nb<=lim)h+='<div class="verdict ok">Recaída: es el mismo proceso de IT<small>La nueva baja ('+sD(c.nb)+') llega '+pl(diff(c.hc,c.nb),'día','días')+' después del alta, dentro del límite del '+sD(lim)+'. Si es por la misma o similar patología, los periodos se suman y no se vuelve a exigir el periodo mínimo.</small></div>';
+  else h+='<div class="verdict ko">No es recaída: es un proceso nuevo<small>La nueva baja ('+sD(c.nb)+') llega '+pl(diff(lim,c.nb),'día','días')+' después del límite del '+sD(lim)+'. Si es por enfermedad común, vuelven a hacer falta 180 días cotizados en los 5 años anteriores.</small></div>';
+  const rec=c.nb&&c.nb<=lim;
+  h+='<div class="bcards"><div class="bcard"><p class="small" style="margin:0">Último día para la recaída</p><div class="need">'+sD(lim)+'</div><p class="small">Día 180 después del alta</p></div>';
+  if(c.ini){const prev=diff(c.ini,c.hc);h+='<div class="bcard"><p class="small" style="margin:0">IT anterior</p><div class="need">'+pl(prev,'día','días')+'</div><p class="small">Del '+sD(c.ini)+' al día anterior al alta</p></div>';
+    if(rec){const r365=365-prev,r545=545-prev;h+='<div class="bcard"><p class="small" style="margin:0">Proceso acumulado: día 365</p><div class="need">'+(r365>0?sD(add(c.nb,r365-1)):'Superado')+'</div><p class="small">'+(r545>0?'Día 545 (con prórroga): '+sD(add(c.nb,r545-1)):'También se han superado los 545 días')+'</p></div>'}}
+  if(c.nb&&!rec)h+='<div class="bcard"><p class="small" style="margin:0">Proceso nuevo: día 365</p><div class="need">'+sD(add(c.nb,364))+'</div><p class="small">Día 545 (con prórroga): '+sD(add(c.nb,544))+'</p></div>';
+  h+='</div>';
+  const a=c.ini||add(c.hc,-30),b=new Date(Math.max(+lim,c.nb?+c.nb:0)),t0=add(a,-10),t1=add(b,20),sp=diff(t0,t1),x=d=>(diff(t0,d)/sp*100).toFixed(2)+'%',w=(p,q)=>(Math.max(.5,(diff(p,q)+1)/sp*100)).toFixed(2)+'%';
+  h+='<div class="btl">';
+  if(c.ini)h+='<div class="bl"><span>IT anterior</span><div class="bt"><b style="left:'+x(c.ini)+';width:'+w(c.ini,add(c.hc,-1))+';background:var(--red)" title="IT anterior: '+sD(c.ini)+' – '+sD(add(c.hc,-1))+'"></b></div></div>';
+  h+='<div class="bl"><span>180 días desde el alta</span><div class="bt"><b class="win" style="left:'+x(add(c.hc,1))+';width:'+w(add(c.hc,1),lim)+'" title="Del '+sD(add(c.hc,1))+' al '+sD(lim)+'"><em>hasta el '+sD(lim)+'</em></b></div></div>';
+  if(c.nb)h+='<div class="bl"><span>Nueva baja</span><div class="bt"><i class="kid" style="left:'+x(c.nb)+';background:'+(rec?'var(--cntI)':'var(--red)')+'" title="Nueva baja: '+sD(c.nb)+'"><em>!</em></i></div></div>';
+  h+='<div class="bl"><span></span><div class="bax"><span style="left:'+x(c.hc)+'">alta</span></div></div></div>';
+  if(c.nb)h+='<div class="row"><button class="btn" id="recIt">Comprobar el periodo mínimo de la nueva IT</button></div>';
+  h+='<p class="small">Los 180 días son naturales y se cuentan desde el día siguiente a la fecha de efectos del alta. Para que haya recaída, la nueva baja tiene que ser por la misma o similar patología.</p>';
+  return h;
+}
+function renderPmc(){
+  const e=cur();
+  renderSch();
+  $('pBirthF').hidden=!e.birth;$('pIniF').hidden=!e.ini;$('pNbF').hidden=!e.nb;$('pHcL').textContent=e.hc;$('pIniL').textContent=e.iniLabel||'Inicio de la IT';
+  if(document.activeElement!==$('pNb'))$('pNb').value=ps.nb||'';
+  if(document.activeElement!==$('pBirth'))$('pBirth').value=ps.birth;
+  if(document.activeElement!==$('pHc'))$('pHc').value=ps.hc;
+  if(document.activeElement!==$('pIni'))$('pIni').value=ps.ini;
+  const sc=$('mGrid')?$('mGrid').scrollTop:0;
+  let h='<h2 class="ph">'+esc(e.name)+'</h2><p class="plaw">'+esc(e.law)+'</p>';
+  res=null;
+  if(e.none){$('pRes').innerHTML=h+'<div class="verdict ok">No se exige periodo mínimo de cotización</div>';return}
+  if(e.custom){$('pRes').innerHTML=h+(ps.hc?recHtml({hc:P(ps.hc),ini:ps.ini?P(ps.ini):null,nb:ps.nb?P(ps.nb):null}):'<div class="verdict na">Falta la fecha del alta médica</div>');return}
+  const miss=[];if(!ps.hc)miss.push(e.hc.toLowerCase());if(e.birth&&!ps.birth)miss.push('la fecha de nacimiento');if(e.ini&&!ps.ini)miss.push('el inicio de la IT');
+  if(miss.length){$('pRes').innerHTML=h+'<div class="verdict na">Falta '+esc(miss.join(' y '))+'<small>Con esas fechas se calcula cuánto hay que tener cotizado y en qué periodo.</small></div>';return}
+  const c={hc:P(ps.hc),birth:ps.birth?P(ps.birth):null,ini:ps.ini?P(ps.ini):null};ctx=c;
+  if(e.birth&&c.birth>=(c.ini||c.hc)){$('pRes').innerHTML=h+'<div class="verdict na">Revisa la fecha de nacimiento</div>';return}
+  res=e.fn(c);dm=dayMap();
+  if(res.age!=null)h+='<span class="pchip">'+nf(res.age)+' años '+(res.ageWhen||'en la fecha del hecho causante')+'</span>';
+  if(res.why)h+='<p class="pwhy">'+esc(res.why)+'</p>';
+  if(res.steps)h+='<details class="steps" open><summary>Cómo se hace la cuenta</summary><ol>'+res.steps.map(x=>'<li><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></li>').join('')+'</ol><p class="small" style="margin:6px 0 0">Las fracciones de día se redondean hacia arriba.</p></details>';
+  if(res.none){$('pRes').innerHTML=h+'<div class="verdict ok">No se exige periodo mínimo de cotización</div>';return}
+  h+='<div class="verdict na" id="pVer"></div>';
+  h+='<div class="row" style="margin:0 0 14px"><span class="small" style="margin:0">Días cotizados:</span><div class="seg sm" id="pSrc"><button data-v="mapa" aria-pressed="'+(ps.src==='mapa')+'">Calcular con el mapa</button><button data-v="manual" aria-pressed="'+(ps.src!=='mapa')+'">Escribirlos a mano</button></div></div>';
+  const b=(typeof window.benef235==='function')?window.benef235():0;
+  if(B235.includes(e.id)&&b>0)h+='<label class="ck" style="margin:-6px 0 12px"><input type="checkbox" id="pUse235"'+(ps.use235?' checked':'')+'>Sumar '+pl(b,'día','días')+' por parto (art. 235 LGSS) al total de la vida laboral'+(ps.src==='mapa'?'':' · con «a mano», súmalos tú')+'</label>';
+  const ys=res.list.filter(r=>r.win).map(r=>r.win.y);
+  const t0=c.birth&&res.list.some(r=>!r.win)?addY(c.birth,16):addY(c.hc,-Math.max(10,(Math.max(0,...ys)||0)+4));
+  const span=diff(t0,c.hc)||1,pos=d=>Math.max(0,Math.min(100,diff(t0,d)/span*100));
+  res.list.forEach((r,i)=>{
+    const v=valueFor(r),auto=ps.src==='mapa';
+    h+='<div class="preq">'+(res.or&&i>0?'<p class="or">O BIEN</p>':'')+'<h3>'+esc(r.label)+'</h3><div class="need">'+amt(r.n,r.unit)+(r.unit==='d'&&r.n>=Y?'<small>'+yd(r.n)+'</small>':'')+'</div>';
+    h+='<div class="tl">'+(r.win?'<b style="left:'+pos(r.win.from)+'%;width:'+(pos(c.hc)-pos(r.win.from))+'%"></b>':'<b class="all" style="left:0;width:100%"></b>')+'</div><div class="tlx"><span>'+sD(t0)+'</span><span>'+sD(c.hc)+'</span></div>';
+    h+='<p class="tlw">'+(r.win?'Periodo que se mira: <b>del '+sD(r.win.from)+' al '+sD(r.win.to)+'</b>':'Cuenta toda la vida laboral')+'</p>';
+    h+='<div class="pv-in"><input type="number" min="0" inputmode="numeric" data-r="'+r.id+'" value="'+esc(v)+'"'+(auto?' readonly class="auto"':'')+' placeholder="'+(r.unit==='m'?'Meses':'Días')+' cotizados" aria-label="'+esc(r.label)+'"><span class="prog"><i></i></span><span class="pst"></span></div>'+(auto?'<p class="small">Calculado con el mapa.</p>':'')+'</div>';
+  });
+  h+=mapHtml(c,res.list);
+  h+='<p class="small">Un año se cuenta como 365 días. El mapa cuenta como cotizados los días de alta y los asimilados que cotizan; no aplica coeficientes de parcialidad.</p>';
+  $('pRes').innerHTML=h;
+  if($('mGrid'))$('mGrid').scrollTop=sc;
+  updBars();
+}
+
+function updBars(){
+  if(!res||!res.list)return;
+  const st=[];
+  res.list.forEach(r=>{
+    const inp=$('pRes').querySelector('input[data-r="'+r.id+'"]'),box=inp.closest('.pv-in'),raw=inp.value.trim(),v=+raw;
+    const fill=box.querySelector('.prog i'),s=box.querySelector('.pst');
+    if(raw===''){fill.style.width='0';fill.className='';s.textContent='';s.className='pst';st.push(null);return}
+    const ok=v>=r.n;fill.style.width=Math.min(100,v/r.n*100)+'%';fill.className=ok?'ok':'';
+    s.className='pst '+(ok?'ok':'ko');s.textContent=ok?'Cumple':'Faltan '+amt(r.n-v,r.unit);st.push({ok,r,miss:r.n-v});
+  });
+  const ver=$('pVer');if(!ver)return;
+  const filled=st.filter(Boolean);
+  const need=res.list.map(r=>amt(r.n,r.unit)+(r.win?' entre el '+sD(r.win.from)+' y el '+sD(r.win.to):' en total')).join(res.or?' o ':' y ');
+  if(!filled.length){ver.className='verdict na';ver.innerHTML='Hacen falta '+esc(need)+'<small>Marca la vida laboral en el mapa o escribe los días cotizados para comprobar si se cumple.</small>';return}
+  const ok=res.or?filled.some(x=>x.ok):st.every(x=>x&&x.ok);
+  const pend=!res.or&&st.some(x=>x===null);
+  if(ok){ver.className='verdict ok';ver.innerHTML='Cumple el periodo mínimo de cotización<small>'+esc(need)+'</small>'}
+  else if(pend&&!filled.some(x=>!x.ok)){ver.className='verdict na';ver.innerHTML='Faltan datos<small>Completa todos los apartados: hacen falta '+esc(need)+'.</small>'}
+  else{ver.className='verdict ko';ver.innerHTML='No cumple<small>'+esc(filled.filter(x=>!x.ok).map(x=>'Faltan '+amt(x.miss,x.r.unit)+' ('+x.r.label.toLowerCase()+')').join(' · '))+'</small>'}
+}
+
+/* mapa: clic y arrastre por meses */
+let mDrag=null,mUp=0;
+function paintMonths(a,b){
+  const lo=a<b?a:b,hi=a<b?b:a,from=mFirst(lo),to=mLast(hi);
+  let t=ps.mode==='no'?null:ps.mode;
+  if(lo===hi&&t){let full=true;for(let d=P(from);K(d)<=to;d=add(d,1))if(dm.get(K(d))!==t){full=false;break}if(full)t=null}
+  applyRange(from,to,t);save();renderPmc();
+}
+const mPrev=()=>{const lo=mDrag.a<mDrag.b?mDrag.a:mDrag.b,hi=mDrag.a<mDrag.b?mDrag.b:mDrag.a;$('pRes').querySelectorAll('.mc[data-m]').forEach(c=>c.classList.toggle('pv',c.dataset.m>=lo&&c.dataset.m<=hi))};
+$('pRes').addEventListener('pointerdown',e=>{const c=e.target.closest('.mc[data-m]');if(!c||e.pointerType!=='mouse'||e.button!==0)return;mDrag={a:c.dataset.m,b:c.dataset.m};mPrev();e.preventDefault()});
+$('pRes').addEventListener('pointerover',e=>{if(!mDrag)return;const c=e.target.closest('.mc[data-m]');if(c&&c.dataset.m!==mDrag.b){mDrag.b=c.dataset.m;mPrev()}});
+window.addEventListener('pointerup',()=>{if(!mDrag)return;const{a,b}=mDrag;mDrag=null;mUp=Date.now();paintMonths(a,b)});
+$('pRes').addEventListener('click',e=>{
+  const c=e.target.closest('.mc[data-m]');if(c){if(Date.now()-mUp>500)paintMonths(c.dataset.m,c.dataset.m);return}
+  const mb=e.target.closest('#mMode button');if(mb){ps.mode=mb.dataset.v;save();$('pRes').querySelectorAll('#mMode button').forEach(b=>b.setAttribute('aria-pressed',b===mb));return}
+  const sb=e.target.closest('#pSrc button');if(sb){ps.src=sb.dataset.v;save();renderPmc();return}
+  if(e.target.closest('#recIt')){ps.hc=ps.nb;ps.id='it';save();renderPmc();return}
+  if(e.target.id==='pUse235'){ps.use235=e.target.checked;save();renderPmc();return}
+  if(e.target.closest('#mMore')){ps.more++;save();renderPmc();return}
+  if(e.target.closest('#mClr')){ps.per=[];save();renderPmc();return}
+  const del=e.target.closest('[data-del]');if(del){ps.per.splice(+del.dataset.del,1);save();renderPmc();return}
+  if(e.target.closest('#mAdd')){let f=$('mF').value,t=$('mT').value||f;if(!f)return;if(t<f)[f,t]=[t,f];const ty=$('mTy').value;applyRange(f,t,ty==='no'?null:ty);save();renderPmc();const d=$('pRes').querySelector('.map details');if(d)d.open=true}
+});
+$('pRes').addEventListener('input',e=>{const i=e.target.closest('input[data-r]');if(!i||i.readOnly)return;ps.vals[cur().id+'.'+i.dataset.r]=i.value;save();updBars()});
+$('pSel').addEventListener('change',e=>{ps.id=e.target.value;save();renderPmc()});
+$('pSch').addEventListener('click',e=>{const b=e.target.closest('.srow');if(!b)return;ps.id=b.dataset.id;save();renderPmc();if(innerWidth<1000)$('pSel').scrollIntoView({behavior:'smooth',block:'center'})});
+[['pBirth','birth'],['pHc','hc'],['pIni','ini'],['pNb','nb']].forEach(([id,k])=>$(id).addEventListener('change',e=>{ps[k]=e.target.value;save();renderPmc()}));
+window.renderPmc=renderPmc;
+window.pmcPeriods=()=>ps.per.slice();
+window.pmcAddPeriods=list=>{list.forEach(p=>applyRange(p.from,p.to,p.t));save()};
+}
+</script>
+<script>
+{
+/* ===== Beneficios por hijos: arts. 235, 236 y 237 LGSS ===== */
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const K=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const P=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+const addY=(d,n)=>new Date(d.getFullYear()+n,d.getMonth(),d.getDate(),12);
+const addMo=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,d.getDate(),12);
+const diff=(a,b)=>Math.round((b-a)/864e5);
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate(),12)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sD=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+const nf=n=>n.toLocaleString('es-ES');
+const pl=(n,s,p)=>nf(n)+' '+(n===1?s:p);
+const PENS={ben:'Solo periodos de beneficio',jub:'Jubilación',ip:'Incapacidad permanente',ms:'Muerte y supervivencia',nac:'Nacimiento y cuidado de menor'};
+const EXT={exh:'Excedencia por cuidado de hijo o menor',exf:'Excedencia por cuidado de un familiar'};
+const KEY='benef-v2';
+const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const newPerson=n=>({id:uid(),name:n,pens:'ben',madre:true,kids:[{d:'',t:'parto',n:1,full:false}],ints:[],exc:[],cq:{y:'',m:'',d:''},work:[]});
+/* edad ordinaria y cotización para jubilarse a los 65 (DT 7.ª LGSS): [años, meses, años cotizados, meses] */
+const JT={2013:[65,1,35,3],2014:[65,2,35,6],2015:[65,3,35,9],2016:[65,4,36,0],2017:[65,5,36,3],2018:[65,6,36,6],2019:[65,8,36,9],2020:[65,10,37,0],2021:[66,0,37,3],2022:[66,2,37,6],2023:[66,4,37,9],2024:[66,6,38,0],2025:[66,8,38,3],2026:[66,10,38,3],2027:[67,0,38,6]};
+const jt=y=>JT[Math.min(Math.max(y,2013),2027)];
+const JDEF={ea:67,em:0,ra:65,ca:38,cm:6};
+const jv=p=>{const j=Object.assign({},JDEF,p.jub||{});Object.keys(JDEF).forEach(k=>{j[k]=j[k]===''||isNaN(+j[k])?JDEF[k]:+j[k]});return j};
+const ym=(y,m)=>(y?pl(y,'año','años'):'')+(y&&m?' y ':'')+(m||!y?pl(m,'mes','meses'):'');
+const ymd=d=>{const y=Math.floor(d/365),r=d-y*365,m=Math.floor(r/30),dd=r-m*30,a=[];if(y)a.push(pl(y,'año','años'));if(m)a.push(pl(m,'mes','meses'));if(dd||!a.length)a.push(pl(dd,'día','días'));return a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0]};
+function workDays(p){const cq=p.cq||{},q=(+cq.y||0)*365+(+cq.m||0)*30+(+cq.d||0);const ps=(p.work||[]).filter(w=>w.from&&w.to&&w.to>=w.from).map(w=>[w.from,w.to]).sort((a,b)=>a[0]<b[0]?-1:1);const m=[];ps.forEach(r=>{const l=m[m.length-1];if(l&&K(add(P(l[1]),1))>=r[0]){if(r[1]>l[1])l[1]=r[1]}else m.push([r[0],r[1]])});const per=m.reduce((t,r)=>t+diff(P(r[0]),P(r[1]))+1,0);return{q,per,tot:q+per,merged:m}}
+let st=null;
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!st.people||!st.people.length){const ex={id:uid(),name:'Ejemplo',ex:true,pens:'ben',madre:true,kids:[{d:'2010-05-14',t:'parto',n:1,full:false}],ints:[{fin:'2010-02-28',paro:'2010-08-31',nop:false,vuelta:'2011-05-02'}],exc:[{from:'2013-01-01',to:'2014-12-31',t:'exh'}]};st={cur:ex.id,people:[ex]}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const me=()=>st.people.find(p=>p.id===st.cur)||st.people[0];
+const touch=()=>{me().ex=false;save();render()};
+
+function intInfo(it){
+  if(!it.fin)return null;
+  const fin=P(it.fin),paro=(!it.nop&&it.paro)?P(it.paro):null;
+  const cause=paro&&paro>fin?paro:fin,a=add(cause,1),open=!it.vuelta,b=open?today():add(P(it.vuelta),-1);
+  return{fin,paro:paro&&paro>fin?paro:null,cause,a,b,open,len:Math.max(0,diff(a,b)+1),bad:paro&&paro<fin,badV:it.vuelta&&P(it.vuelta)<=cause};
+}
+
+function calc(p){
+  const kids=p.kids.filter(k=>k.d).map(k=>({...k,date:P(k.d)})).sort((a,b)=>a.date-b.date);
+  const ints=p.ints.map((it,i)=>({i,it,z:intInfo(it)})).filter(x=>x.z&&x.z.len>0);
+  const ok235=p.madre&&(p.pens==='ben'||p.pens==='jub'||p.pens==='ip');let c235=0;
+  kids.forEach(k=>{if(k.t==='parto'&&!k.full&&ok235)c235+=112+14*Math.max(0,(+k.n||1)-1)});
+  const used=new Map(),r236=[];let c236=0;
+  kids.forEach((k,ki)=>{const wa=k.t==='parto'?addMo(k.date,-9):addMo(k.date,-3),wb=addY(k.date,6);let got=0;const hits=[];
+    ints.filter(x=>x.z.cause>=wa&&x.z.cause<=wb).forEach(x=>{const left=x.z.len-(used.get(x.i)||0),take=Math.max(0,Math.min(left,270-got));if(take>0){used.set(x.i,(used.get(x.i)||0)+take);got+=take;hits.push({x,take})}});
+    r236.push({k,ki,wa,wb,got,hits});c236+=got});
+  const ok237=['ben','jub','ip','ms','nac'].includes(p.pens);let c237h=0,c237f=0;const r237=[];
+  p.exc.filter(e=>e.from&&e.to&&e.to>=e.from).forEach(e=>{const a=P(e.from),b=P(e.to),capEnd=add(addY(a,3),-1),cEnd=b<capEnd?b:capEnd,d=diff(a,cEnd)+1;r237.push({e,a,b,cEnd,d});if(e.t==='exh')c237h+=d;else c237f+=d});
+  let cap=false;if(c236+c237h>1825){cap=true;c236=Math.max(0,1825-c237h)}
+  const pmc=(ok235?c235:0)+(ok237?c237h+c237f:0);
+  const wk=workDays(p);
+  return{kids,ints,ok235,c235,r236,c236,ok237,c237h,c237f,r237,cap,pmc,cuantia:pmc+c236,wk};
+}
+window.benef235=()=>{const r=calc(me());return r.ok235?r.c235:0};
+
+function timeline(p,r){
+  const pts=[];r.kids.forEach(k=>pts.push(addMo(k.date,-9),addY(k.date,6)));r.wk.merged.forEach(m=>pts.push(P(m[0]),P(m[1])));r.ints.forEach(x=>pts.push(x.z.fin,x.z.b));r.r237.forEach(z=>pts.push(z.a,z.b));
+  if(!pts.length)return'<div class="btl"><p class="small" style="margin:0">Añade un hijo para ver la línea de tiempo.</p></div>';
+  const t0=new Date(new Date(Math.min(...pts)).getFullYear(),0,1,12),t1=new Date(new Date(Math.max(...pts)).getFullYear()+1,0,1,12);
+  const span=diff(t0,t1),x=d=>(diff(t0,d)/span*100).toFixed(2)+'%',w=(a,b)=>(Math.max(.4,(diff(a,b)+1)/span*100)).toFixed(2)+'%';
+  const bar=(a,b,cls,tip,lab)=>'<b class="'+cls+'" style="left:'+x(a)+';width:'+w(a,b)+'" title="'+esc(tip)+'">'+(lab?'<em>'+esc(lab)+'</em>':'')+'</b>';
+  const dot=(d,cls,tip,lab)=>'<i class="kid '+cls+'" style="left:'+x(d)+'" title="'+esc(tip)+'"><em>'+esc(lab)+'</em></i>';
+  let rows='<div class="bl"><span>Hijos</span><div class="bt">'+r.kids.map((k,i)=>dot(k.date,'','Hijo '+(i+1)+' · '+(k.t==='parto'?'parto':'adopción o acogimiento')+' · '+sD(k.date),String(i+1))).join('')+'</div></div>';
+  r.r236.forEach(z=>{rows+='<div class="bl"><span>Hijo '+(z.ki+1)+' · art. 236</span><div class="bt">'+bar(z.wa,z.wb,'win','Si el contrato o el paro terminan entre el '+sD(z.wa)+' y el '+sD(z.wb)+', cuenta la interrupción')+z.hits.map(h=>bar(h.x.z.a,add(h.x.z.a,h.take-1),'cr','Se computan '+pl(h.take,'día','días'),pl(h.take,'día','días'))).join('')+'</div></div>'});
+  if(r.ints.length)rows+='<div class="bl"><span>Trabajo</span><div class="bt">'+r.ints.map((v,i)=>(v.z.paro?bar(add(v.z.fin,1),v.z.paro,'paro','Paro (cotiza): '+sD(add(v.z.fin,1))+' – '+sD(v.z.paro)):'')+bar(v.z.a,v.z.b,'int','Sin cotizar: '+sD(v.z.a)+' – '+sD(v.z.b)+(v.z.open?' (sin fecha de vuelta)':''))+dot(v.z.fin,'fin','Fin del contrato '+(i+1)+': '+sD(v.z.fin),'F')+(v.z.open?'':dot(P(p.ints[v.i].vuelta),'vu','Vuelta al trabajo: '+sD(P(p.ints[v.i].vuelta)),'V'))).join('')+'</div></div>';
+  if(r.wk.merged.length)rows+='<div class="bl"><span>Trabajado</span><div class="bt">'+r.wk.merged.map(m=>bar(P(m[0]),P(m[1]),'cr','Trabajado: '+sD(P(m[0]))+' – '+sD(P(m[1])))).join('')+'</div></div>';
+  if(r.r237.length)rows+='<div class="bl"><span>Excedencias</span><div class="bt">'+r.r237.map(z=>bar(z.a,z.b,'exo',EXT[z.e.t]+': '+sD(z.a)+' – '+sD(z.b))+bar(z.a,z.cEnd,'ex','Cuentan como cotizados '+pl(z.d,'día','días'),pl(z.d,'día','días'))).join('')+'</div></div>';
+  let ticks='';const y0=t0.getFullYear(),y1=t1.getFullYear(),step=Math.max(1,Math.ceil((y1-y0)/8));for(let y=y0;y<=y1;y+=step)ticks+='<span style="left:'+x(new Date(y,0,1,12))+'">'+y+'</span>';
+  return '<div class="btl">'+rows+'<div class="bl"><span></span><div class="bax">'+ticks+'</div></div><div class="bleg"><span><i class="sw" style="background:var(--red)"></i>Hijo</span><span><i class="sw" style="background:var(--ink)"></i>F fin del contrato</span><span><i class="sw" style="background:var(--jud)"></i>Paro</span><span><i class="sw" style="background:var(--wkI)"></i>Sin cotizar</span><span><i class="sw" style="background:var(--cntI)"></i>V vuelta al trabajo</span><span><i class="sw" style="border:1px dashed var(--acc)"></i>Plazo del art. 236</span></div></div>';
+}
+
+function render(){
+  const p=me();
+  $('bPpl').innerHTML=st.people.map(q=>'<button class="pp" data-pp="'+q.id+'" aria-pressed="'+(q.id===p.id)+'">'+esc(q.name||'Sin nombre')+'</button>').join('')+'<button class="pp add" id="bNewP">+ Nueva persona</button>';
+  if(document.activeElement!==$('bName'))$('bName').value=p.name||'';
+  $('bPens').value=p.pens;$('bMadre').checked=!!p.madre;$('bJub').hidden=p.pens!=='jub';if(document.activeElement!==$('bBirth'))$('bBirth').value=p.birth||'';
+  const jj=Object.assign({},JDEF,p.jub||{});$('bJub').querySelectorAll('[data-j]').forEach(i=>{if(document.activeElement!==i)i.value=jj[i.dataset.j]});
+  $('bKids').innerHTML=p.kids.map((k,i)=>'<div class="erow" data-i="'+i+'"><span class="kn">'+(i+1)+'</span><label class="f"><span>Nacimiento o adopción</span><input type="date" data-f="d" value="'+esc(k.d)+'"></label><label class="f"><span>Tipo</span><select data-f="t"><option value="parto"'+(k.t==='parto'?' selected':'')+'>Parto</option><option value="adop"'+(k.t!=='parto'?' selected':'')+'>Adopción o acogimiento</option></select></label>'+(k.t==='parto'?'<label class="f"><span>Hijos en el parto</span><input type="number" data-f="n" min="1" max="9" value="'+esc(k.n||1)+'" style="width:90px"></label><label class="ck"><input type="checkbox" data-f="full"'+(k.full?' checked':'')+'>Cotizó las 16 semanas del descanso</label>':'')+'<button class="x" data-rm="kids" data-i="'+i+'" aria-label="Quitar hijo">×</button></div>').join('')||'<p class="small">Sin hijos todavía.</p>';
+  $('bInts').innerHTML=p.ints.map((it,i)=>{const z=intInfo(it);let msg='Pon al menos la fecha de fin del contrato.';if(z){msg=z.bad?'El fin del paro no puede ser anterior al fin del contrato.':z.badV?'La vuelta al trabajo tiene que ser posterior al fin '+(z.paro?'del paro':'del contrato')+'.':'Sin cotizar del '+sD(z.a)+' al '+sD(z.b)+(z.open?' (hoy; falta la vuelta)':'')+' · <b>'+pl(z.len,'día','días')+'</b>'+(z.paro?' · antes, '+pl(diff(z.fin,z.paro),'día','días')+' de paro':'')}
+    return '<div class="erow" data-i="'+i+'"><span class="kn dk">'+(i+1)+'</span><label class="f"><span>Fin del contrato</span><input type="date" data-f="fin" value="'+esc(it.fin||'')+'"></label><label class="f"><span>Fin del paro</span><input type="date" data-f="paro" value="'+esc(it.nop?'':(it.paro||''))+'"'+(it.nop?' disabled':'')+'></label><label class="ck"><input type="checkbox" data-f="nop"'+(it.nop?' checked':'')+'>Sin paro</label><label class="f"><span>Vuelta al trabajo</span><input type="date" data-f="vuelta" value="'+esc(it.vuelta||'')+'"></label><button class="x" data-rm="ints" data-i="'+i+'" aria-label="Quitar">×</button><p class="small eres">'+msg+'</p></div>'}).join('')||'<p class="small">Sin fines de contrato todavía.</p>';
+  $('bExc').innerHTML=p.exc.map((e,i)=>{const d=e.from&&e.to&&e.to>=e.from?diff(P(e.from),P(e.to))+1:0;return '<div class="erow" data-i="'+i+'"><span class="kn ex">'+(i+1)+'</span><label class="f"><span>Desde</span><input type="date" data-f="from" value="'+esc(e.from||'')+'"></label><label class="f"><span>Hasta</span><input type="date" data-f="to" value="'+esc(e.to||'')+'"></label><label class="f"><span>Motivo</span><select data-f="t"><option value="exh"'+(e.t==='exh'?' selected':'')+'>Cuidado de hijo o menor</option><option value="exf"'+(e.t==='exf'?' selected':'')+'>Cuidado de un familiar</option></select></label><button class="x" data-rm="exc" data-i="'+i+'" aria-label="Quitar">×</button>'+(d?'<p class="small eres">'+pl(d,'día','días')+(d>1095?' · cuentan los 3 primeros años':'')+'</p>':'')+'</div>'}).join('')||'<p class="small">Sin excedencias.</p>';
+  const cq=p.cq||{};$('bCq').querySelectorAll('[data-cq]').forEach(i=>{if(document.activeElement!==i)i.value=cq[i.dataset.cq]||''});
+  $('bWork').innerHTML=(p.work||[]).map((w,i)=>{const d=w.from&&w.to&&w.to>=w.from?diff(P(w.from),P(w.to))+1:0;return '<div class="erow" data-i="'+i+'"><span class="kn wk">'+(i+1)+'</span><label class="f"><span>Desde</span><input type="date" data-f="from" value="'+esc(w.from||'')+'"></label><label class="f"><span>Hasta</span><input type="date" data-f="to" value="'+esc(w.to||'')+'"></label><button class="x" data-rm="work" data-i="'+i+'" aria-label="Quitar">×</button>'+(d?'<p class="small eres">'+pl(d,'día','días')+' · '+ymd(d)+'</p>':'')+'</div>'}).join('');
+  renderRes();
+}
+function renderRes(){
+  const p=me(),r=calc(p);
+  $('bCqTxt').textContent=r.wk.q?'= '+pl(r.wk.q,'día','días'):'';
+  const card=(t,art,d,ok,txt,pmc)=>'<div class="bcard'+(ok?'':' off')+'"><p class="small" style="margin:0">'+art+'</p><h3>'+t+'</h3><div class="need">'+pl(d,'día','días')+'</div><p class="small">'+txt+'</p><span class="pchip" style="margin:6px 0 0">'+(pmc?'Cuenta para el periodo mínimo':'No cuenta para el periodo mínimo')+'</span></div>';
+  let h=(p.ex?'<p class="small" style="margin:0 0 8px">Esta persona es un ejemplo: cámbiala o crea una nueva.</p>':'');
+  h+='<div class="verdict '+(r.cuantia?'ok':'na')+'">'+esc(p.name||'Sin nombre')+': '+(r.cuantia?pl(r.cuantia,'día','días')+' más como cotizados':'sin días adicionales')+'<small>'+pl(r.pmc,'día cuenta','días cuentan')+' también para el periodo mínimo · '+(p.pens==='ben'?'sin elegir pensión: los días por parto (art. 235) solo valen para jubilación e incapacidad permanente':'pensión: '+esc(PENS[p.pens].toLowerCase()))+'</small></div>';
+  const ben=r.cuantia,tq=r.wk.tot,line=(a,b,c,cls)=>'<div class="trow'+(cls?' '+cls:'')+'"><span>'+a+'</span><b>'+b+'</b><em>'+c+'</em></div>';
+  h+='<div class="tot">'+line('Tiempo cotizado escrito',pl(r.wk.q,'día','días'),r.wk.q?ymd(r.wk.q):'—')+line('Periodos trabajados',pl(r.wk.per,'día','días'),r.wk.per?ymd(r.wk.per):'—')+line('Beneficios por hijos',pl(ben,'día','días'),ben?ymd(ben):'—')+line('Total cotizado',pl(tq+ben,'día','días'),ymd(tq+ben),'big')+line('Total para el periodo mínimo',pl(tq+r.pmc,'día','días'),ymd(tq+r.pmc)+' · sin el art. 236','mid')+'</div>';
+  if(p.pens==='jub'){
+    const all=tq+ben,mo=Math.floor(all/365)*12+Math.floor((all%365)/30),Yc=Math.floor(mo/12),Mc=mo%12,drop=all-(Yc*365+Mc*30);
+    h=h.replace('</div><div class="bcards">','</div><div class="bcards">');
+    let jb='<div class="tot jtot">'+line('Para la jubilación cuentan',ym(Yc,Mc),'años y meses completos'+(drop?' · se descartan '+pl(drop,'día','días'):'')+' · sin pagas extra','big');
+    const J=jv(p),needJ=J.ca*12+J.cm;
+    if(p.birth){const b=P(p.birth);let txt,sub;
+      if(mo>=needJ){txt=pl(J.ra,'año','años')+' de edad: '+sD(addY(b,J.ra));sub='Tiene '+ym(Yc,Mc)+' cotizados y se piden '+ym(J.ca,J.cm)}
+      else{txt=ym(J.ea,J.em)+' de edad: '+sD(addMo(addY(b,J.ea),J.em));sub='Para jubilarse a los '+J.ra+' harían falta '+ym(J.ca,J.cm)+' cotizados; ahora tiene '+ym(Yc,Mc)+' (faltan '+ym(Math.floor((needJ-mo)/12),(needJ-mo)%12)+')'}
+      jb+=line('Edad de jubilación',txt,sub+', con la cotización que hay ahora')}
+    else jb+='<p class="small" style="margin:6px 0">Pon la fecha de nacimiento para calcular la edad de jubilación.</p>';
+    h+=jb+'</div>';
+    const pm=tq+r.pmc,need=15*365;h+='<div class="pv-in" style="margin:0 0 14px"><span class="small" style="margin:0">Jubilación ordinaria (15 años)</span><span class="prog"><i class="'+(pm>=need?'ok':'')+'" style="width:'+Math.min(100,pm/need*100)+'%"></i></span><span class="pst '+(pm>=need?'ok':'ko')+'">'+(pm>=need?'Cumple':'Faltan '+ymd(need-pm))+'</span></div>'}
+  h+='<div class="bcards">'+card('Días por parto','Art. 235',r.ok235?r.c235:0,r.ok235,!p.madre?'Solo para la madre que dio a luz.':!r.ok235?'Solo en jubilación e incapacidad permanente.':'112 días por parto y 14 más por cada hijo a partir del segundo en partos múltiples, salvo que cotizara todo el descanso.',true)+card('Cuidado de hijos','Art. 236',r.c236,true,'Si el contrato o el paro terminan entre 9 meses antes del parto (3 antes de la adopción) y el final del sexto año, cuenta el tiempo sin cotizar hasta la vuelta al trabajo: hasta 270 días por hijo.'+(r.cap?' Recortado por el tope de 5 años.':''),false)+card('Excedencias','Art. 237',r.ok237?r.c237h+r.c237f:0,r.ok237,'Hasta 3 años de excedencia por cuidado de cada hijo y los 3 primeros por cuidado de familiares cuentan como cotización efectiva.',true)+'</div>';
+  h+=timeline(p,r);
+  if(r.cap)h+='<p class="small">Tope del art. 236.2: los periodos de los arts. 236 y 237.1 no pueden superar 5 años en total.</p>';
+  h+='<div class="row"><button class="btn" id="bToMap"'+(r.r237.length&&r.ok237?'':' disabled')+'>Marcar las excedencias en el mapa de periodos mínimos</button><button class="btn" id="bFromMap">Traer los huecos del mapa</button></div>';
+  h+='<p class="small">El paro contributivo cotiza, así que la interrupción empieza al terminar el paro; si no hubo paro, al día siguiente del fin del contrato. El art. 236 solo se reconoce a uno de los progenitores. La reducción de jornada (art. 237.3) no suma días: hace que esas cotizaciones cuenten al 100 %.</p>';
+  $('bRes').innerHTML=h;
+}
+
+$('bPpl').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pp]');if(b){st.cur=b.dataset.pp;save();render();if(window.renderPmc&&!$('vPmc').hidden)window.renderPmc();return}
+  if(e.target.closest('#bNewP')){const q=newPerson('Persona '+(st.people.length+1));st.people.push(q);st.cur=q.id;save();render();$('bName').focus();$('bName').select()}
+});
+$('bName').addEventListener('input',e=>{me().name=e.target.value;me().ex=false;save();$('bPpl').querySelector('[aria-pressed="true"]').textContent=e.target.value||'Sin nombre'});
+$('bDelP').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Pulsa otra vez para borrar';setTimeout(()=>{b.dataset.sure='';b.textContent='Borrar esta persona'},3000);return}b.dataset.sure='';b.textContent='Borrar esta persona';st.people=st.people.filter(q=>q.id!==st.cur);if(!st.people.length)st.people.push(newPerson('Persona 1'));st.cur=st.people[0].id;save();render()});
+$('bPens').addEventListener('change',e=>{me().pens=e.target.value;touch()});
+$('bMadre').addEventListener('change',e=>{me().madre=e.target.checked;touch()});
+$('bBirth').addEventListener('change',e=>{me().birth=e.target.value;touch()});
+$('bJy').innerHTML='<option value="">Elegir año…</option>'+Object.keys(JT).reverse().map(y=>'<option value="'+y+'">'+(y==='2027'?'2027 en adelante':y)+': '+JT[y][0]+' años'+(JT[y][1]?' y '+JT[y][1]+' meses':'')+' · 65 con '+JT[y][2]+' años'+(JT[y][3]?' y '+JT[y][3]+' meses':'')+'</option>').join('');
+$('bJy').addEventListener('change',e=>{const t=JT[e.target.value];if(!t)return;if(document.activeElement&&document.activeElement!==e.target)document.activeElement.blur();me().jub={ea:t[0],em:t[1],ra:65,ca:t[2],cm:t[3]};e.target.value='';touch()});
+$('bJub').addEventListener('input',e=>{const i=e.target.closest('[data-j]');if(!i)return;const p=me();p.jub=Object.assign({},JDEF,p.jub||{});p.jub[i.dataset.j]=i.value;p.ex=false;save();renderRes()});
+$('bAddKid').addEventListener('click',()=>{me().kids.push({d:'',t:'parto',n:1,full:false});touch()});
+$('bAddInt').addEventListener('click',()=>{me().ints.push({fin:'',paro:'',nop:false,vuelta:''});touch()});
+$('bAddExc').addEventListener('click',()=>{me().exc.push({from:'',to:'',t:'exh'});touch()});
+$('bAddWork').addEventListener('click',()=>{const p=me();(p.work=p.work||[]).push({from:'',to:''});touch()});
+$('bCq').addEventListener('input',e=>{const i=e.target.closest('[data-cq]');if(!i)return;const p=me();p.cq=p.cq||{};p.cq[i.dataset.cq]=i.value;p.ex=false;save();renderRes()});
+$('bWorkMap').addEventListener('click',e=>{if(!window.pmcPeriods)return;const p=me();p.work=p.work||[];const ps=window.pmcPeriods().filter(x=>x.t==='cot'||x.t==='asi');let n=0;ps.forEach(x=>{if(!p.work.some(w=>w.from===x.from&&w.to===x.to)){p.work.push({from:x.from,to:x.to});n++}});touch();if(!n)$('bWorkMap').textContent=ps.length?'Ya estaban todos':'El mapa está vacío'});
+[['bKids','kids'],['bInts','ints'],['bExc','exc'],['bWork','work']].forEach(([id,key])=>{
+  $(id).addEventListener('change',e=>{const row=e.target.closest('.erow'),f=e.target.dataset.f;if(!row||!f)return;const o=me()[key][+row.dataset.i];o[f]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(key==='ints'&&f==='nop'&&o.nop)o.paro='';if((key==='exc'||key==='work')&&o.from&&o.to&&o.to<o.from)[o.from,o.to]=[o.to,o.from];touch()});
+  $(id).addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){me()[b.dataset.rm].splice(+b.dataset.i,1);touch()}});
+});
+$('bRes').addEventListener('click',e=>{
+  if(e.target.closest('#bToMap')&&window.pmcAddPeriods){const r=calc(me());window.pmcAddPeriods(r.r237.map(z=>({from:K(z.a),to:K(z.cEnd),t:'asi'})));e.target.closest('#bToMap').textContent='Marcadas en el mapa como asimiladas que cotizan'}
+  if(e.target.closest('#bFromMap')&&window.pmcPeriods){const ps=window.pmcPeriods().filter(p=>p.t==='cot'||p.t==='asi'),p=me();let n=0;for(let i=1;i<ps.length;i++){const fin=ps[i-1].to,vu=ps[i].from;if(diff(P(fin),P(vu))>1&&!p.ints.some(x=>x.fin===fin)){p.ints.push({fin,paro:'',nop:true,vuelta:vu});n++}}p.ints.sort((a,b)=>(a.fin||'')<(b.fin||'')?-1:1);touch();if(!n){const x=$('bFromMap');if(x)x.textContent='No hay huecos nuevos en el mapa'}}
+});
+window.renderBenef=render;
+}
+</script>
+<script>
+  /* ─── tab switching ─── */
+  function switchTab(id) {
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    const idx = id==='tab1'?0:(id==='tab2'?1:2);
+    document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+  }
+
+  /* ─── save HTML with current state baked in ─── */
+  function saveHTML() {
+    const html = document.documentElement.outerHTML;
+    const blob = new Blob([html], {type:'text/html'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const d = new Date();
+    const ts = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+    a.download = `calculadora_examen_${ts}.html`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  /* ─── helpers ─── */
+  const fmt = n => n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fmtFrac = p => Math.abs(p-1/4)<0.001 ? '1/4' : '1/3';
+
+  function setBadge(el, pct, val) {
+    let label,bg,col,border;
+    if      (pct>=0.9) {label='Sobresaliente';bg='var(--ok-bg)';col='var(--ok)';border='var(--ok-border)';}
+    else if (pct>=0.7) {label='Notable';      bg='var(--warn-bg)';col='var(--warn)';border='var(--warn-border)';}
+    else if (pct>=0.5) {label='Aprobado';     bg='var(--info-bg)';col='var(--info)';border='var(--info-border)';}
+    else if (val>0)    {label='Insuficiente'; bg='var(--danger-bg)';col='var(--danger)';border='var(--danger-border)';}
+    else               {label='—';           bg='transparent';col='var(--text3)';border='transparent';}
+    el.textContent=label; el.style.background=bg; el.style.color=col;
+    el.style.border=`1px solid ${border}`;
+  }
+
+  function setCutStatus(el, current, cutVal) {
+    if (cutVal===null||isNaN(cutVal)||cutVal==='') {
+      el.textContent=''; el.style.background=''; el.style.color=''; return;
+    }
+    const above = current >= cutVal;
+    el.textContent = above ? '▲ supera' : '▼ no llega';
+    el.style.background = above ? 'var(--ok-bg)' : 'var(--danger-bg)';
+    el.style.color      = above ? 'var(--ok)'    : 'var(--danger)';
+  }
+
+  /* ══════════ PESTAÑA 1 ══════════ */
+  const s1 = {aciertos:0,fallos:0,blanco:0,total:100,pen:1/4,escala:70,cutBruto:null,cutNota:null};
+
+  /* Nota transformada: NT = 25 + (25/(NM-NC))*(ND-NC)
+     NM = nota máxima bruta (perfección = total preguntas)
+     NC = nota de corte bruta (editable en "Corte bruto")
+     ND = nota bruta obtenida
+     Resultado: 25 puntos en el corte -> 50 puntos en la puntuación perfecta */
+  function t1calcTransformada() {
+    const bruto = s1.aciertos - s1.fallos * s1.pen;
+    const NC = s1.cutBruto;
+    const NM = s1.total;
+    if (NC === null || NC === undefined || isNaN(NC) || NM === NC) return null;
+    return 25 + (25 / (NM - NC)) * (bruto - NC);
+  }
+
+  function t1setPenalty(v) {
+    s1.pen=v;
+    document.getElementById('t1-pen-label').textContent=fmtFrac(v);
+    const age=Math.abs(v-1/3)<0.001;
+    document.getElementById('t1-btn-ss').classList.toggle('active',!age);
+    document.getElementById('t1-btn-age').classList.toggle('active',age);
+    t1renderCards();
+  }
+
+  function t1changeEscala(val) {
+    const n = parseFloat(val);
+    if (!isNaN(n) && n >= 1) { s1.escala = n; }
+    t1renderCards();
+  }
+
+  function t1syncCut(source, rawVal) {
+    const v=parseFloat(rawVal);
+    if(isNaN(v)||rawVal==='') {
+      s1.cutBruto=null; s1.cutNota=null;
+      document.getElementById('t1-cut-bruto').value='';
+      document.getElementById('t1-cut-nota').value='';
+    } else if(source==='bruto') {
+      s1.cutBruto=v;
+      s1.cutNota=s1.total>0?(v/s1.total)*s1.escala:0;
+      document.getElementById('t1-cut-nota').value=fmt(s1.cutNota).replace(',','.');
+    } else {
+      s1.cutNota=v;
+      s1.cutBruto=s1.total>0?(v/s1.escala)*s1.total:0;
+      document.getElementById('t1-cut-bruto').value=fmt(s1.cutBruto).replace(',','.');
+    }
+    t1renderCards();
+  }
+
+  function t1clamp() {
+    const max = s1.total - s1.blanco;
+    if (s1.aciertos + s1.fallos > max) {
+      // Cap aciertos first, then fallos — never reduce a field below 0
+      // but don't steal from the other; just cap the sum at max
+      // We clamp only aciertos here since it's always the "last changed" in this path
+      // The real guard is in t1change/t1type which cap before storing
+    }
+  }
+
+  function t1autoCalc(changed) {
+    if (changed === 'blanco') return;
+    const other = changed === 'aciertos' ? 'fallos' : 'aciertos';
+    // Only auto-fill the other if it is still 0 (not manually set)
+    if (s1[other] === 0) {
+      const computed = s1.total - s1[changed] - s1.blanco;
+      if (computed >= 0) s1[other] = computed;
+    }
+    t1clamp();
+  }
+
+  function t1type(key,val) {
+    const n=parseInt(val,10); if(isNaN(n)||n<0) return;
+    if(key==='total') {
+      s1.total=Math.max(1,n);
+    } else {
+      const other = key==='aciertos'?'fallos':key==='fallos'?'aciertos':null;
+      const max = s1.total - s1.blanco - (other ? s1[other] : 0);
+      s1[key] = (key==='blanco') ? Math.min(n, s1.total - s1.aciertos - s1.fallos) : Math.min(n, Math.max(0, max));
+      if(!_wheelActive) t1autoCalc(key);
+    }
+    t1render();
+  }
+  function t1change(key,delta) {
+    const prev = s1[key];
+    s1[key]=Math.max(key==='total'?1:0, s1[key]+delta);
+    if(key!=='total') {
+      const other = key==='aciertos'?'fallos':key==='fallos'?'aciertos':null;
+      const max = s1.total - s1.blanco - (other ? s1[other] : 0);
+      if(key!=='blanco') s1[key] = Math.min(s1[key], Math.max(0, max));
+      else s1[key] = Math.min(s1[key], s1.total - s1.aciertos - s1.fallos);
+    }
+    t1render();
+  }
+  function t1reset() { s1.aciertos=0;s1.fallos=0;s1.blanco=0; t1render(); }
+
+  function t1render() {
+    document.getElementById('t1-aciertos').value=s1.aciertos;
+    document.getElementById('t1-fallos').value=s1.fallos;
+    document.getElementById('t1-blanco').value=s1.blanco;
+    document.getElementById('t1-total').value=s1.total;
+    t1renderCards();
+  }
+
+  function t1renderCards() {
+    const {aciertos,fallos,blanco,total,pen,escala}=s1;
+    const bruto=aciertos-fallos*pen;
+    const notaEscala=Math.max(0,total>0?(bruto/total)*escala:0);
+    const nota10=Math.max(0,total>0?(bruto/total)*10:0);
+    const nota5=Math.max(0,total>0?(bruto/total)*5:0);
+    const sinAsignar=Math.max(blanco, total-aciertos-fallos);
+
+    document.getElementById('t1-val-aciertos').textContent=aciertos;
+    document.getElementById('t1-sub-aciertos').textContent=`+${fmt(aciertos)} pts`;
+    document.getElementById('t1-val-fallos').textContent=fallos;
+    document.getElementById('t1-sub-fallos').textContent=`−${fmt(fallos*pen)} pts`;
+    document.getElementById('t1-val-blanco').textContent=sinAsignar;
+    document.getElementById('t1-sub-blanco').textContent=blanco>0?`mín. ${blanco} en blanco · sin penalización`:'preguntas libres · sin penalización';
+    document.getElementById('t1-val-resultado').textContent=fmt(bruto);
+    document.getElementById('t1-sub-total').textContent=total;
+    document.getElementById('t1-val-nota').textContent=fmt(notaEscala);
+    document.getElementById('t1-val-10').textContent=fmt(nota10);
+    document.getElementById('t1-val-5').textContent=fmt(nota5);
+    document.getElementById('t1-sub-escala').textContent=escala;
+    document.getElementById('t1-cut-escala-label').textContent=escala;
+
+    // Nota transformada (25 en el corte -> 50 en puntuación perfecta)
+    const trans = t1calcTransformada();
+    const transEl = document.getElementById('t1-val-trans');
+    const badgeEl = document.getElementById('t1-badge');
+    if (trans===null) {
+      transEl.textContent='—';
+      badgeEl.textContent='—'; badgeEl.style.background='transparent'; badgeEl.style.color='var(--text3)'; badgeEl.style.border='1px solid transparent';
+    } else {
+      transEl.textContent=fmt(trans);
+      setBadge(badgeEl, trans/50, trans);
+    }
+
+    setCutStatus(document.getElementById('t1-cut-bruto-st'),bruto,s1.cutBruto);
+    setCutStatus(document.getElementById('t1-cut-nota-st'),notaEscala,s1.cutNota);
+  }
+
+  /* ══════════ PESTAÑA 2 ══════════ */
+  const s2={
+    A:{aciertos:0,fallos:0,blanco:0,total:70,escala:50,cutBruto:41,cutNota:(41/70)*50},
+    B:{aciertos:0,fallos:0,blanco:0,total:15,escala:50,cutBruto:12.5,cutNota:(12.5/15)*50},
+    pen:1/4, cutTotal:null
+  };
+
+  /* Nota transformada: NT = 25 + (25/(NM-NC))*(ND-NC)
+     NM = nota máxima bruta de la parte (perfección = total preguntas)
+     NC = nota de corte bruta de la parte (editable en "Corte bruto")
+     ND = nota bruta obtenida
+     Resultado: 25 puntos en el corte -> 50 puntos en la puntuación perfecta */
+  function t2calcTransformada(part) {
+    const p = s2[part];
+    const bruto = p.aciertos - p.fallos * s2.pen;
+    const NC = p.cutBruto;
+    const NM = p.total;
+    if (NC === null || NC === undefined || isNaN(NC) || NM === NC) return null;
+    return 25 + (25 / (NM - NC)) * (bruto - NC);
+  }
+
+  function t2setPenalty(v) {
+    s2.pen=v;
+    document.getElementById('t2-pen-label').textContent=fmtFrac(v);
+    const age=Math.abs(v-1/3)<0.001;
+    document.getElementById('t2-btn-ss').classList.toggle('active',!age);
+    document.getElementById('t2-btn-age').classList.toggle('active',age);
+    // Ajustar total parte B según convocatoria
+    s2.B.total = age ? 20 : 15;
+    t2render();
+  }
+
+  function t2changeEscala(part, val) {
+    const n = parseFloat(val);
+    if (!isNaN(n) && n >= 1) { s2[part].escala = n; }
+    t2renderCards();
+  }
+
+  function t2syncCut(part,source,rawVal) {
+    const v=parseFloat(rawVal);
+    if(isNaN(v)||rawVal==='') {
+      s2[part].cutBruto=null; s2[part].cutNota=null;
+      document.getElementById(`t2${part}-cut-bruto`).value='';
+      document.getElementById(`t2${part}-cut-nota`).value='';
+    } else if(source==='bruto') {
+      s2[part].cutBruto=v;
+      s2[part].cutNota=s2[part].total>0?(v/s2[part].total)*s2[part].escala:0;
+      document.getElementById(`t2${part}-cut-nota`).value=fmt(s2[part].cutNota).replace(',','.');
+    } else {
+      s2[part].cutNota=v;
+      s2[part].cutBruto=s2[part].total>0?(v/s2[part].escala)*s2[part].total:0;
+      document.getElementById(`t2${part}-cut-bruto`).value=fmt(s2[part].cutBruto).replace(',','.');
+    }
+    t2renderCards();
+  }
+
+  function combSyncCut(rawVal) {
+    const v=parseFloat(rawVal);
+    s2.cutTotal = (isNaN(v)||rawVal==='')?null:v;
+    t2renderCards();
+  }
+
+  function t2clamp(part) {
+    // Clamping now handled inline in t2type/t2change
+  }
+
+  function t2autoCalc(part, changed) {
+    if (changed === 'blanco') return;
+    const p = s2[part];
+    const other = changed === 'aciertos' ? 'fallos' : 'aciertos';
+    if (p[other] === 0) {
+      const computed = p.total - p[changed] - p.blanco;
+      if (computed >= 0) p[other] = computed;
+    }
+  }
+
+  function t2type(part,key,val) {
+    const n=parseInt(val,10); if(isNaN(n)||n<0) return;
+    const p=s2[part];
+    if(key==='total') {
+      p.total=Math.max(1,n);
+    } else {
+      const other = key==='aciertos'?'fallos':key==='fallos'?'aciertos':null;
+      const max = p.total - p.blanco - (other ? p[other] : 0);
+      p[key] = (key==='blanco') ? Math.min(n, p.total - p.aciertos - p.fallos) : Math.min(n, Math.max(0, max));
+      if(!_wheelActive) t2autoCalc(part, key);
+    }
+    t2render();
+  }
+  function t2change(part,key,delta) {
+    const p=s2[part];
+    p[key]=Math.max(key==='total'?1:0, p[key]+delta);
+    if(key!=='total') {
+      const other = key==='aciertos'?'fallos':key==='fallos'?'aciertos':null;
+      const max = p.total - p.blanco - (other ? p[other] : 0);
+      if(key!=='blanco') p[key] = Math.min(p[key], Math.max(0, max));
+      else p[key] = Math.min(p[key], p.total - p.aciertos - p.fallos);
+    }
+    t2render();
+  }
+  function t2reset() {
+    ['A','B'].forEach(p=>{s2[p].aciertos=0;s2[p].fallos=0;s2[p].blanco=0;});
+    t2render();
+  }
+  function t2render() {
+    ['A','B'].forEach(p=>{
+      document.getElementById(`t2${p}-aciertos`).value=s2[p].aciertos;
+      document.getElementById(`t2${p}-fallos`).value=s2[p].fallos;
+      document.getElementById(`t2${p}-blanco`).value=s2[p].blanco;
+      document.getElementById(`t2${p}-total`).value=s2[p].total;
+    });
+    t2renderCards();
+  }
+  function t2renderCards() {
+    const pen=s2.pen;
+    ['A','B'].forEach(p=>{
+      const {aciertos,fallos,blanco,total,escala}=s2[p];
+      const bruto=aciertos-fallos*pen;
+      const notaEscala=Math.max(0,total>0?(bruto/total)*escala:0);
+      const nota10=Math.max(0,total>0?(bruto/total)*10:0);
+      const nota5=Math.max(0,total>0?(bruto/total)*5:0);
+      const sinAsignar=Math.max(blanco, total-aciertos-fallos);
+
+      document.getElementById(`t2${p}-val-aciertos`).textContent=aciertos;
+      document.getElementById(`t2${p}-sub-aciertos`).textContent=`+${fmt(aciertos)} pts`;
+      document.getElementById(`t2${p}-val-fallos`).textContent=fallos;
+      document.getElementById(`t2${p}-sub-fallos`).textContent=`−${fmt(fallos*pen)} pts`;
+      document.getElementById(`t2${p}-val-blanco`).textContent=sinAsignar;
+      document.getElementById(`t2${p}-sub-blanco`).textContent=blanco>0?`mín. ${blanco} en blanco · sin penalización`:'preguntas libres · sin penalización';
+      document.getElementById(`t2${p}-val-resultado`).textContent=fmt(bruto);
+      document.getElementById(`t2${p}-sub-total`).textContent=total;
+      document.getElementById(`t2${p}-val-nota`).textContent=fmt(notaEscala);
+      document.getElementById(`t2${p}-val-10`).textContent=fmt(nota10);
+      document.getElementById(`t2${p}-val-5`).textContent=fmt(nota5);
+      document.getElementById(`t2${p}-sub-escala`).textContent=escala;
+      document.getElementById(`t2${p}-cut-escala-label`).textContent=escala;
+      setBadge(document.getElementById(`t2${p}-badge`),total>0?bruto/total:0,bruto);
+      setCutStatus(document.getElementById(`t2${p}-cut-bruto-st`),bruto,s2[p].cutBruto);
+      setCutStatus(document.getElementById(`t2${p}-cut-nota-st`),notaEscala,s2[p].cutNota);
+    });
+
+    const notaA=Math.max(0,s2.A.total>0?(s2.A.aciertos-s2.A.fallos*pen)/s2.A.total*s2.A.escala:0);
+    const notaB=Math.max(0,s2.B.total>0?(s2.B.aciertos-s2.B.fallos*pen)/s2.B.total*s2.B.escala:0);
+    const tot=notaA+notaB;
+
+    document.getElementById('comb-A').textContent=fmt(notaA);
+    document.getElementById('comb-B').textContent=fmt(notaB);
+    document.getElementById('comb-total').textContent=fmt(tot);
+
+    // Referencia secundaria: cada parte sobre 5 (según su propio máximo de preguntas), total sobre 10
+    const brutoA=s2.A.aciertos-s2.A.fallos*pen;
+    const brutoB=s2.B.aciertos-s2.B.fallos*pen;
+    const refA5=Math.max(0,s2.A.total>0?(brutoA/s2.A.total)*5:0);
+    const refB5=Math.max(0,s2.B.total>0?(brutoB/s2.B.total)*5:0);
+    const refTotal10=refA5+refB5;
+    document.getElementById('comb-A-5').textContent=fmt(refA5);
+    document.getElementById('comb-B-5').textContent=fmt(refB5);
+    document.getElementById('comb-total-10').textContent=fmt(refTotal10);
+
+    // Nota transformada (25→50 por parte, corte = 25 puntos; suma = sobre 100)
+    const transA = t2calcTransformada('A');
+    const transB = t2calcTransformada('B');
+    const transTotal = (transA!==null && transB!==null) ? transA+transB : null;
+
+    const transEl = document.getElementById('comb-total-trans');
+    const badgeEl = document.getElementById('comb-total-badge');
+    if (transTotal===null) {
+      transEl.textContent='—';
+      badgeEl.textContent='—'; badgeEl.style.background='transparent'; badgeEl.style.color='var(--text3)'; badgeEl.style.border='1px solid transparent';
+    } else {
+      transEl.textContent=fmt(transTotal);
+      setBadge(badgeEl, transTotal/100, transTotal);
+    }
+
+    // Mirror cut scores from parts into combined cells
+    setCutStatus(document.getElementById('comb-cut-A-st'), notaA, s2.A.cutNota);
+    setCutStatus(document.getElementById('comb-cut-B-st'), notaB, s2.B.cutNota);
+
+    // Sum of part cut scores → auto-fill /100 cut field
+    const cutA = s2.A.cutNota;
+    const cutB = s2.B.cutNota;
+    if (cutA !== null && cutB !== null) {
+      const sumCut = cutA + cutB;
+      s2.cutTotal = sumCut;
+      document.getElementById('comb-cut').value = fmt(sumCut).replace(',','.');
+    } else if (cutA !== null || cutB !== null) {
+      // only one set — keep whatever was manually entered or null
+    }
+    setCutStatus(document.getElementById('comb-cut-st'), tot, s2.cutTotal);
+  }
+
+  /* ══════════════ PESTAÑA 3 · Nota del tribunal (multi-sección) ══════════════ */
+  let t3counter = 0;
+  let t3ids = [];
+
+  function fmtCut(n) {
+    if (n===null || n===undefined || isNaN(n)) return '—';
+    return Number.isInteger(n) ? String(n) : String(n).replace('.', ',');
+  }
+
+  function t3sectionTemplate(id, removable) {
+    return `
+    <div class="section-block" id="t3-sec-${id}" style="margin-top:${id===1?'0':'22px'}; padding-top:${id===1?'0':'18px'}; border-top:${id===1?'none':'1px solid var(--border)'};">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div class="section-label" style="margin:0;">Sección ${id}</div>
+        ${removable ? `<button class="reset-btn" style="padding:3px 10px; font-size:0.58rem;" onclick="t3removeSection(${id})">Eliminar sección</button>` : ''}
+      </div>
+
+      <label style="display:flex; align-items:center; gap:6px; font-family:inherit; font-size:0.62rem; color:var(--text2); margin:10px 0;">
+        <input type="checkbox" id="t3-s${id}-owncut" onchange="t3toggleOwnCut(${id})"> Usar un corte propio para esta sección (en vez del corte global)
+      </label>
+
+      <div id="t3-s${id}-cutrow" class="grid" style="display:none; grid-template-columns:1fr 1fr; margin-bottom:12px;">
+        <div class="card c-teal">
+          <div class="card-label">Corte propio Parte A</div>
+          <input class="cut-input" id="t3-s${id}-cutA" type="number" step="0.01" placeholder="41" style="width:100%; height:30px; margin-top:6px;" oninput="t3update(${id})">
+        </div>
+        <div class="card c-teal">
+          <div class="card-label">Corte propio Parte B</div>
+          <input class="cut-input" id="t3-s${id}-cutB" type="number" step="0.01" placeholder="12.5" style="width:100%; height:30px; margin-top:6px;" oninput="t3update(${id})">
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card c-blue">
+          <div class="card-label">Parte A</div>
+          <input class="cut-input" id="t3-s${id}-A-input" type="number" min="0" max="70" step="0.01" placeholder="0 – 70" style="width:100%; height:34px; font-size:1.2rem; margin-top:6px;" oninput="t3update(${id})">
+          <div class="card-sub">sobre 70 · corte <span id="t3-s${id}-cutA-label">41</span></div>
+          <div class="conv-note">ref. escala normal: <span id="t3-s${id}-A-10">0,00</span>/10 · <span id="t3-s${id}-A-5">0,00</span>/5</div>
+        </div>
+        <div class="card c-purple">
+          <div class="card-label">Parte B</div>
+          <input class="cut-input" id="t3-s${id}-B-input" type="number" min="0" max="15" step="0.01" placeholder="0 – 15" style="width:100%; height:34px; font-size:1.2rem; margin-top:6px;" oninput="t3update(${id})">
+          <div class="card-sub">sobre 15 · corte <span id="t3-s${id}-cutB-label">12,5</span></div>
+          <div class="conv-note">ref. escala normal: <span id="t3-s${id}-B-10">0,00</span>/10 · <span id="t3-s${id}-B-5">0,00</span>/5</div>
+        </div>
+      </div>
+
+      <div class="combined-box" style="margin-top:10px;">
+        <div class="cb-cell">
+          <div class="cb-label">Parte A transformada</div>
+          <div class="cb-value" id="t3-s${id}-A-trans">—</div>
+        </div>
+        <div class="cb-cell">
+          <div class="cb-label">Parte B transformada</div>
+          <div class="cb-value" id="t3-s${id}-B-trans">—</div>
+        </div>
+        <div class="cb-cell">
+          <div class="cb-label">Nota transformada / 100</div>
+          <div class="cb-value" id="t3-s${id}-total-trans" style="font-size:2rem;">—</div>
+          <div id="t3-s${id}-total-badge" class="nota-badge" style="background: transparent; color: var(--text3); border: 1px solid transparent;">—</div>
+          <div class="cb-sub" style="margin-top:7px;">Nota bruta: <span id="t3-s${id}-total-raw">0,00</span> / 85</div>
+          <div class="conv-note">ref.: <span id="t3-s${id}-total-10">0,00</span> /10</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function t3addSection() {
+    t3counter++;
+    const id = t3counter;
+    t3ids.push(id);
+    document.getElementById('t3-sections').insertAdjacentHTML('beforeend', t3sectionTemplate(id, id!==1));
+    t3update(id);
+  }
+
+  function t3removeSection(id) {
+    const el = document.getElementById(`t3-sec-${id}`);
+    if (el) el.remove();
+    t3ids = t3ids.filter(x => x !== id);
+  }
+
+  function t3toggleOwnCut(id) {
+    const checked = document.getElementById(`t3-s${id}-owncut`).checked;
+    document.getElementById(`t3-s${id}-cutrow`).style.display = checked ? 'grid' : 'none';
+    t3update(id);
+  }
+
+  function t3globalCutChange() {
+    t3ids.forEach(id => t3update(id));
+  }
+
+  function t3getGlobalCut(part) {
+    const v = parseFloat(document.getElementById(`t3-global-cut${part}`).value);
+    return isNaN(v) ? (part==='A'?41:12.5) : v;
+  }
+
+  function t3update(id) {
+    const aInput = document.getElementById(`t3-s${id}-A-input`).value;
+    const bInput = document.getElementById(`t3-s${id}-B-input`).value;
+    const aVal = aInput===''? null : parseFloat(aInput);
+    const bVal = bInput===''? null : parseFloat(bInput);
+    const aOk = aVal!==null && !isNaN(aVal);
+    const bOk = bVal!==null && !isNaN(bVal);
+
+    const useOwn = document.getElementById(`t3-s${id}-owncut`).checked;
+    let cutA, cutB;
+    if (useOwn) {
+      const caRaw = document.getElementById(`t3-s${id}-cutA`).value;
+      const cbRaw = document.getElementById(`t3-s${id}-cutB`).value;
+      cutA = caRaw==='' ? t3getGlobalCut('A') : parseFloat(caRaw);
+      cutB = cbRaw==='' ? t3getGlobalCut('B') : parseFloat(cbRaw);
+    } else {
+      cutA = t3getGlobalCut('A');
+      cutB = t3getGlobalCut('B');
+    }
+    if (isNaN(cutA)) cutA = t3getGlobalCut('A');
+    if (isNaN(cutB)) cutB = t3getGlobalCut('B');
+
+    document.getElementById(`t3-s${id}-cutA-label`).textContent = fmtCut(cutA);
+    document.getElementById(`t3-s${id}-cutB-label`).textContent = fmtCut(cutB);
+
+    const a10 = aOk ? Math.max(0,(aVal/70)*10) : 0;
+    const a5  = aOk ? Math.max(0,(aVal/70)*5)  : 0;
+    const b10 = bOk ? Math.max(0,(bVal/15)*10) : 0;
+    const b5  = bOk ? Math.max(0,(bVal/15)*5)  : 0;
+
+    document.getElementById(`t3-s${id}-A-10`).textContent = fmt(a10);
+    document.getElementById(`t3-s${id}-A-5`).textContent  = fmt(a5);
+    document.getElementById(`t3-s${id}-B-10`).textContent = fmt(b10);
+    document.getElementById(`t3-s${id}-B-5`).textContent  = fmt(b5);
+
+    const transA = (aOk && (70-cutA)!==0) ? 25+(25/(70-cutA))*(aVal-cutA) : null;
+    const transB = (bOk && (15-cutB)!==0) ? 25+(25/(15-cutB))*(bVal-cutB) : null;
+    document.getElementById(`t3-s${id}-A-trans`).textContent = transA!==null ? fmt(transA) : '—';
+    document.getElementById(`t3-s${id}-B-trans`).textContent = transB!==null ? fmt(transB) : '—';
+
+    const rawTotal = (aOk?aVal:0) + (bOk?bVal:0);
+    document.getElementById(`t3-s${id}-total-raw`).textContent = fmt(rawTotal);
+    document.getElementById(`t3-s${id}-total-10`).textContent = fmt(a5+b5);
+
+    const transTotal = (transA!==null && transB!==null) ? transA+transB : null;
+    const transEl = document.getElementById(`t3-s${id}-total-trans`);
+    const badgeEl = document.getElementById(`t3-s${id}-total-badge`);
+    if (transTotal===null) {
+      transEl.textContent='—';
+      badgeEl.textContent='—'; badgeEl.style.background='transparent'; badgeEl.style.color='var(--text3)'; badgeEl.style.border='1px solid transparent';
+    } else {
+      transEl.textContent=fmt(transTotal);
+      setBadge(badgeEl, transTotal/100, transTotal);
+    }
+  }
+
+  function t3reset() {
+    document.getElementById('t3-sections').innerHTML = '';
+    t3ids = [];
+    t3counter = 0;
+    document.getElementById('t3-global-cutA').value = 41;
+    document.getElementById('t3-global-cutB').value = 12.5;
+    t3addSection();
+  }
+
+  t1render();
+  t2render();
+
+  // Reflejar en pantalla las notas de corte iniciales (calculadas a partir del corte bruto)
+  document.getElementById('t2A-cut-nota').value = fmt(s2.A.cutNota).replace(',','.');
+  document.getElementById('t2B-cut-nota').value = fmt(s2.B.cutNota).replace(',','.');
+  t2renderCards();
+  t3addSection();
+
+  /* ─── Guardado local de las calculadoras de notas (básica, examen y tribunal) ─── */
+  const EXK = 'examen-v1';
+  const EX_IDS = ['t1-escala','t1-cut-bruto','t1-cut-nota','t2A-escala','t2B-escala','t2A-cut-bruto','t2A-cut-nota','t2B-cut-bruto','t2B-cut-nota','comb-cut','t3-global-cutA','t3-global-cutB'];
+  const exEl = id => document.getElementById(id);
+  function exSave() {
+    const inputs = {};
+    EX_IDS.forEach(id => { const el = exEl(id); if (el) inputs[id] = el.value; });
+    const secs = t3ids.map(id => ({
+      own: exEl(`t3-s${id}-owncut`).checked,
+      cA: exEl(`t3-s${id}-cutA`).value, cB: exEl(`t3-s${id}-cutB`).value,
+      a: exEl(`t3-s${id}-A-input`).value, b: exEl(`t3-s${id}-B-input`).value
+    }));
+    exT = 0;
+    try { localStorage.setItem(EXK, JSON.stringify({s1, s2, inputs, secs})); } catch (e) {}
+  }
+  function exLoad() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(EXK)); } catch (e) {}
+    if (!d) return;
+    const inp = d.inputs || {};
+    EX_IDS.forEach(id => { if (typeof inp[id] === 'string' && exEl(id)) exEl(id).value = inp[id]; });
+    if (d.s1) { Object.assign(s1, d.s1); t1setPenalty(s1.pen); t1render(); }
+    if (d.s2) {
+      t2setPenalty(d.s2.pen);
+      Object.assign(s2.A, d.s2.A || {}); Object.assign(s2.B, d.s2.B || {});
+      s2.cutTotal = d.s2.cutTotal ?? null;
+      t2render(); t2renderCards();
+    }
+    if (Array.isArray(d.secs) && d.secs.length) {
+      exEl('t3-sections').innerHTML = ''; t3ids = []; t3counter = 0;
+      d.secs.forEach(x => {
+        t3addSection();
+        const id = t3counter;
+        exEl(`t3-s${id}-owncut`).checked = !!x.own;
+        exEl(`t3-s${id}-cutrow`).style.display = x.own ? 'grid' : 'none';
+        exEl(`t3-s${id}-cutA`).value = x.cA || ''; exEl(`t3-s${id}-cutB`).value = x.cB || '';
+        exEl(`t3-s${id}-A-input`).value = x.a || ''; exEl(`t3-s${id}-B-input`).value = x.b || '';
+        t3update(id);
+      });
+    } else t3globalCutChange();
+  }
+  try { exLoad(); } catch (e) {}
+  let exT = 0;
+  const exQueue = () => { clearTimeout(exT); exT = setTimeout(exSave, 150); };
+  ['tab1','tab2','tab3'].forEach(id => {
+    const el = exEl(id); if (!el) return;
+    ['input','change','click','wheel'].forEach(ev => el.addEventListener(ev, exQueue, {passive: true}));
+  });
+  window.addEventListener('pagehide', () => { if (exT && !window.__calcReset) { clearTimeout(exT); exSave(); } });
+
+  // Mousewheel on all counter inputs (including blank fields)
+  let _wheelActive = false;
+  document.querySelectorAll('.counter input').forEach(inp => {
+    inp.addEventListener('wheel', function(e) {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 1 : -1;
+      const cur = parseInt(this.value, 10) || 0;
+      const min = parseInt(this.min ?? '0', 10);
+      this.value = Math.max(min, cur + delta);
+      _wheelActive = true;
+      this.dispatchEvent(new Event('input', {bubbles: true}));
+      _wheelActive = false;
+    }, {passive: false});
+  });
+
+  // Mousewheel on escala input
+  const escalaEl = document.getElementById('t1-escala');
+  if (escalaEl) {
+    escalaEl.addEventListener('wheel', function(e) {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 1 : -1;
+      const cur = parseFloat(this.value) || 70;
+      this.value = Math.max(1, cur + delta);
+      this.dispatchEvent(new Event('input', {bubbles: true}));
+    }, {passive: false});
+  }
+
+  // Mousewheel on escala inputs (tab2)
+  ['t2A-escala','t2B-escala'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('wheel', function(e) {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 1 : -1;
+      const cur = parseFloat(this.value) || 50;
+      this.value = Math.max(1, cur + delta);
+      this.dispatchEvent(new Event('input', {bubbles: true}));
+    }, {passive: false});
+  });
+  const styleExtra = document.createElement('style');
+  styleExtra.textContent = '#t1-escala::-webkit-outer-spin-button,#t1-escala::-webkit-inner-spin-button,#t2A-escala::-webkit-outer-spin-button,#t2A-escala::-webkit-inner-spin-button,#t2B-escala::-webkit-outer-spin-button,#t2B-escala::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}#t1-escala,#t2A-escala,#t2B-escala{-moz-appearance:textfield;}';
+  document.head.appendChild(styleExtra);
+</script>
+<script>
+{
+/* ===== rutas: inicio y subpáginas =====
+   En GitHub Pages cada calculadora es una carpeta: /plazos/, /plazos/cotizacion/, /plazos/beneficios/, /basica/, /examen/, /tribunal/.
+   En cualquier otro sitio (archivo local, vista previa) se usan anclas: #plazos, #plazos-cotizacion, #plazos-beneficios… */
+const $=id=>document.getElementById(id);
+const R={inicio:'vHome',plazos:'pgPlazos','plazos-cotizacion':'pgPlazos','plazos-beneficios':'pgPlazos',basica:'tab1',examen:'tab2',tribunal:'tab3'};
+const PATHS={inicio:'',plazos:'plazos/','plazos-cotizacion':'plazos/cotizacion/','plazos-beneficios':'plazos/beneficios/',basica:'basica/',examen:'examen/',tribunal:'tribunal/'};
+const OLD={pmc:'plazos-cotizacion',cotizacion:'plazos-cotizacion',beneficios:'plazos-beneficios'};
+const GH=/github\.io$/i.test(location.hostname);
+const PAGE=document.documentElement.dataset.route||'inicio',BASE=document.documentElement.dataset.base||'./';
+$('hp1').innerHTML='oowcccccwwccfccwwcccvwwoooo'.split('').map(c=>'<i class="'+c+'"></i>').join('');
+const norm=r=>{r=OLD[r]||r;return R[r]?r:'inicio'};
+let last='';
+function go(r){
+  r=norm(r);
+  ['vHome','pgPlazos','tab1','tab2','tab3'].forEach(id=>$(id).hidden=id!==R[r]);
+  $('ribbon').hidden=r==='inicio';$('subRibbon').hidden=R[r]!=='pgPlazos';
+  const m=r.startsWith('plazos')?'plazos':r;
+  document.querySelectorAll('#ribbon .rtabs [data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===m));
+  if(R[r]==='pgPlazos'){
+    $('vPlazos').hidden=r!=='plazos';$('vPmc').hidden=r!=='plazos-cotizacion';$('vBen').hidden=r!=='plazos-beneficios';
+    document.querySelectorAll('#subRibbon button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===r));
+    if(r==='plazos-cotizacion'&&window.renderPmc)window.renderPmc();
+    if(r==='plazos-beneficios'&&window.renderBenef)window.renderBenef();
+  }
+  if(last&&last!==r)window.scrollTo(0,0);
+  last=r;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-go]');if(!b)return;const r=norm(b.dataset.go);
+  if(GH){if(r!==PAGE)location.href=BASE+PATHS[r];return}
+  try{if(location.hash!=='#'+r)location.hash=r}catch(err){}go(r);
+});
+if(GH){
+  const h=location.hash.slice(1);
+  if(h&&R[OLD[h]||h]&&norm(h)!==PAGE)location.replace(BASE+PATHS[norm(h)]);
+  else go(PAGE);
+}else{
+  window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+  go(location.hash.slice(1)||PAGE);
+}
+}
+</script>
+<script>
+/* ─── PWA: instalación, uso sin conexión y datos guardados en el dispositivo ─── */
+{
+const BASE=document.documentElement.dataset.base||'./';
+const KEYS=['calc-plazos-v4','pmc-v2','benef-v2','examen-v1'];
+if('serviceWorker' in navigator&&/^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)){
+  window.addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js',{scope:BASE}).catch(()=>{}));
+}
+// Pide al navegador que no borre los datos guardados (festivos, ajustes) cuando falte espacio.
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});
+// Al volver atrás con la caché del navegador, recarga para leer los datos más recientes.
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+
+// Tras importar o reiniciar, las demás pestañas abiertas recargan para no volver a escribir datos viejos.
+const SYNC='calc-sync';
+function avisar(){try{localStorage.setItem(SYNC,String(Date.now()))}catch(e){}}
+window.addEventListener('storage',e=>{if(e.key===SYNC||e.key===null||(KEYS.includes(e.key)&&e.newValue===null)){window.__calcReset=true;location.reload()}});
+
+function exportar(){
+  const data={app:'calculadoras',version:1,fecha:new Date().toISOString(),datos:{}};
+  KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v===null)return;try{data.datos[k]=JSON.parse(v)}catch(e){}});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  a.download='calculadoras-copia-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function importar(){
+  const i=document.createElement('input');i.type='file';i.accept='application/json,.json';
+  i.addEventListener('change',()=>{
+    const f=i.files&&i.files[0];if(!f)return;
+    f.text().then(t=>{
+      const d=JSON.parse(t);
+      if(!d||d.app!=='calculadoras'||!d.datos)throw new Error('formato');
+      const ks=Object.keys(d.datos).filter(k=>KEYS.includes(k));
+      if(!ks.length)throw new Error('vacío');
+      if(!confirm('Se sustituirán tus festivos y ajustes actuales por los de la copia ('+(d.fecha||'').slice(0,10)+'). ¿Continuar?'))return;
+      window.__calcReset=true;
+      KEYS.forEach(k=>ks.includes(k)?localStorage.setItem(k,JSON.stringify(d.datos[k])):localStorage.removeItem(k));
+      avisar();
+      location.reload();
+    }).catch(()=>alert('No se pudo leer el archivo. Elige una copia exportada desde esta aplicación.'));
+  });
+  i.click();
+}
+let promptEv=null;const ib=document.getElementById('pwaInstall');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEv=e;if(ib)ib.hidden=false});
+window.addEventListener('appinstalled',()=>{promptEv=null;if(ib)ib.hidden=true});
+if(ib)ib.addEventListener('click',()=>{if(!promptEv)return;promptEv.prompt();promptEv.userChoice.finally(()=>{promptEv=null;ib.hidden=true})});
+function reiniciar(){
+  if(!confirm('Se borrarán todos tus datos de este dispositivo: festivos, tipos guardados, suspensiones y ajustes de todas las calculadoras. Si quieres conservarlos, exporta antes una copia. ¿Borrar todo?'))return;
+  window.__calcReset=true;
+  KEYS.forEach(k=>localStorage.removeItem(k));
+  avisar();
+  location.reload();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-backup]');if(!b)return;
+  const a=b.dataset.backup;
+  if(a==='export')exportar();else if(a==='import')importar();else if(a==='reset')reiniciar();
+});
+}
+</script>
+</body>
+</html>
