@@ -33,8 +33,10 @@ const FILE = 'https://www.googleapis.com/auth/drive.file';
 // Cada web: nombres de sus variables, permisos que puede pedir (siempre incluye la carpeta oculta)
 // y la palabra con la que vuelve el código en la dirección (#palabra=…)
 const APPS = {
-    supuestosc1: { id: 'GOOGLE_CLIENT_ID', secreto: 'GOOGLE_CLIENT_SECRET', alcances: [APPDATA], frag: 'supc1sync' },
-    gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE], frag: 'gpsync',
+    // dominio: variable opcional con la dirección propia del servidor para esa web (p. ej. https://sesion.supuestosc1.com). Con ella,
+    // la pantalla de Google vuelve por esa dirección y dice «Ir a supuestosc1.com» en lugar de «Ir a …workers.dev». Vacía: como siempre
+    supuestosc1: { id: 'GOOGLE_CLIENT_ID', secreto: 'GOOGLE_CLIENT_SECRET', alcances: [APPDATA], frag: 'supc1sync', dominio: 'DOMINIO_SUPUESTOSC1' },
+    gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE], frag: 'gpsync', dominio: 'DOMINIO_GPAPERS',
         // la extensión del navegador vuelve a su dirección especial (identity.getRedirectURL): solo la de ESTA extensión
         volver: ['https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org',          // Chrome, Edge, Brave (identificador fijo por la clave)
             'https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org']   // Firefox (SHA-1 de gpapers@rmalump.github.io)
@@ -47,7 +49,8 @@ function laApp(env, nombre) {
     nombre = nombre || 'supuestosc1';
     const a = Object.prototype.hasOwnProperty.call(APPS, nombre) ? APPS[nombre] : null;
     if (!a || !env[a.id] || !env[a.secreto]) return null;
-    return { nombre, id: env[a.id], secreto: env[a.secreto], alcances: a.alcances, frag: a.frag, volver: a.volver || [] };
+    const dom = /^https:\/\/[a-z0-9.-]+$/i.test(String(env[a.dominio] || '').trim().replace(/\/+$/, '')) ? String(env[a.dominio]).trim().replace(/\/+$/, '') : '';
+    return { nombre, id: env[a.id], secreto: env[a.secreto], alcances: a.alcances, frag: a.frag, volver: a.volver || [], dominio: dom };
 }
 const VIDA_ESTADO = 15 * 60000;     // tiempo para completar la pantalla de Google
 const VIDA_CODIGO = 10 * 60000;     // tiempo para canjear el código al volver a la web
@@ -103,7 +106,7 @@ async function entrar(req, env) {
     const alcances = [APPDATA].concat(pedidos.filter(a => a !== APPDATA));
     const st = await cifrar(env, 'estado', { e: estado, v: volver, t: Date.now(), a: app.nombre });
     const q = new URLSearchParams({
-        client_id: app.id, redirect_uri: u.origin + '/callback', response_type: 'code', scope: alcances.join(' '),
+        client_id: app.id, redirect_uri: (app.dominio || u.origin) + '/callback', response_type: 'code', scope: alcances.join(' '),
         access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: st
     });
     const cuenta = u.searchParams.get('cuenta'); if (cuenta && cuenta.length < 200) q.set('login_hint', cuenta);

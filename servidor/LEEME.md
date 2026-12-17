@@ -15,7 +15,24 @@ un permiso duradero de Google y da a la web un acceso nuevo cada hora, sin venta
   descifrarla. Los datos (supuestos, papers) nunca pasan por él: van directamente del
   navegador a Google Drive.
 - **El código** es `servidor/worker.mjs`, que va en este mismo repositorio.
-- **Su dirección:** `https://supuestosc1-sesion.raul110082.workers.dev`
+- **Sus direcciones:** una por web, para que Google muestre el nombre de cada una
+  («Ir a supuestosc1.com», «Ir a gpaper.es») y no el de Cloudflare:
+  - Supuestos C1: `https://sesion.supuestosc1.com`
+  - GPapers: `https://sesion.gpaper.es`
+  - La de origen, `https://supuestosc1-sesion.raul110082.workers.dev`, sigue funcionando.
+  El servidor forma la dirección de vuelta con el dominio por el que le llega cada
+  petición, así que cada web vuelve por su propia dirección. Las llaves de sesión valen
+  en cualquiera de ellas.
+
+### Dar una dirección propia al servidor
+
+1. El dominio tiene que estar en Cloudflare («Active»): en Cloudflare, **+ Add → Connect a
+   domain**, plan Free, revisar los registros (los de GitHub Pages y el correo, con la nube
+   **gris**, «DNS only») y poner sus dos servidores de nombres en el registrador.
+2. En **Workers & Pages → supuestosc1-sesion → Settings → Domains & Routes → + Add →
+   Custom domain**, escribe `sesion.supuestosc1.com` (o `sesion.gpaper.es`).
+3. En Google Cloud, en el ID de cliente de esa web, añade `https://sesion.<dominio>/callback`
+   en «URI de redireccionamiento autorizados» (deja también la antigua).
 
 ---
 
@@ -52,7 +69,9 @@ de https://console.cloud.google.com.
 1. Ve a **APIs y servicios → Credenciales** (o **Google Auth Platform → Clientes**) y
    abre el ID de cliente de tipo «Aplicación web».
 2. En **URI de redireccionamiento autorizados** añade:
-   `https://supuestosc1-sesion.raul110082.workers.dev/callback`
+   `https://sesion.supuestosc1.com/callback` (proyecto de Supuestos C1) o
+   `https://sesion.gpaper.es/callback` (proyecto de GPapers). Deja también la antigua,
+   `https://supuestosc1-sesion.raul110082.workers.dev/callback`.
 3. Copia el **Secreto del cliente**. Si no se ve, pulsa **Agregar secreto** y cópialo en
    ese momento, porque solo se muestra una vez.
 4. Pulsa **Guardar**.
@@ -69,8 +88,9 @@ de https://console.cloud.google.com.
 - **GPapers:** el campo `SY_CFG.server` de `js/drive.js`, y la CSP (`connect-src`) de
   `index.html`.
 
-Ya apuntan a `https://supuestosc1-sesion.raul110082.workers.dev`. Si cambias la dirección,
-hay que cambiarla en los tres sitios y subir la versión de cada web.
+Supuestos C1 apunta a `https://sesion.supuestosc1.com`. Si cambias la dirección, hay que
+cambiarla en esos sitios y subir la versión de cada web. Cambiarla no obliga a nadie a
+volver a entrar: la llave de sesión vale con cualquier dirección del mismo servidor.
 
 **Qué notarán los usuarios:** quien ya estaba conectado verá una vez el aviso de
 reconectar. Al pulsar «Conectar» o «Reconectar» irá a la página de Google, aceptará y
