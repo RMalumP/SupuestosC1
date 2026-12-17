@@ -25,8 +25,15 @@
         Es público: no es una contraseña ni un secreto.
      6. Sube VERSION en sw.js antes de publicar.
    Mientras «clientId» esté vacío, la opción NO aparece en «Mi estudio».
+
+   SESIÓN QUE NO SE CORTA (opcional, gratis): sin servidor, Google da el acceso por una
+   hora y a veces hay que reconectar. Con el pequeño servidor de servidor/worker.mjs
+   (Cloudflare Workers) la sesión dura meses sin reconectar. Pasos en servidor/LEEME.md;
+   al terminar, pon su dirección en «servidor» (p. ej. https://supuestosc1-sesion.TU-USUARIO.workers.dev)
+   y sube VERSION. Vacío = funciona como siempre, sin servidor.
 ════════════════════════════════════════════════════════════════ */
 window.SUPC1_SYNC = {
     clientId: "592644810471-sahcfa82q4vlaql6a01m1psh4vm3td7q.apps.googleusercontent.com",                       // 1234567890-abc...apps.googleusercontent.com
-    archivo: "supc1-sync.json"            // nombre del archivo dentro de la carpeta oculta de Drive
+    archivo: "supc1-sync.json",           // nombre del archivo dentro de la carpeta oculta de Drive
+    servidor: ""                          // dirección del servidor de sesión (servidor/LEEME.md); vacío = sin servidor
 };

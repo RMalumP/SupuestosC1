@@ -9,7 +9,7 @@
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH. */
@@ -509,7 +509,9 @@ function driveFalso() {
 async function dispositivo(drive, sembrar, opciones) {
     opciones = opciones || {};
     const ctx = await contexto({ width: 1000, height: 900 }, sembrar);
-    await ctx.route('**/sync-config.js', r => r.fulfill({ contentType: 'text/javascript', body: opciones.sinId ? 'window.SUPC1_SYNC={clientId:""};' : 'window.SUPC1_SYNC={clientId:"prueba.apps.googleusercontent.com",archivo:"supc1-sync.json"};' }));
+    await ctx.route('**/sync-config.js', r => r.fulfill({ contentType: 'text/javascript', body: opciones.sinId ? 'window.SUPC1_SYNC={clientId:""};' :
+        'window.SUPC1_SYNC={clientId:"prueba.apps.googleusercontent.com",archivo:"supc1-sync.json"' + (opciones.servidor ? ',servidor:"https://srv.test/"' : '') + '};' }));
+    if (opciones.servidor) await ctx.route('https://srv.test/**', opciones.servidor);
     await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body:
         'window.google={accounts:{oauth2:{initTokenClient:function(c){return{requestAccessToken:function(){setTimeout(function(){' +
         (opciones.deniega ? 'c.error_callback({type:"popup_closed"})' : 'c.callback({access_token:"tok"})') + '},30)}}}}}};' }));
@@ -517,6 +519,24 @@ async function dispositivo(drive, sembrar, opciones) {
     return ctx;
 }
 const hay = (pg, sel) => pg.locator(sel).count();
+// Servidor de sesión falso: «/entrar» vuelve a la web con un código; «/token» responde según «est.token»
+function servidorFalso() {
+    const est = { token: 'ok', pedidosToken: 0 }, CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const manejar = async route => {
+        const r = route.request(), u = new URL(r.url());
+        if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        if (u.pathname === '/entrar') return route.fulfill({ status: 302, headers: { location: u.searchParams.get('volver') + '#supc1sync=COD&estado=' + u.searchParams.get('estado') } });
+        const b = JSON.parse(r.postData() || '{}');
+        if (u.pathname === '/canjear') return route.fulfill({ status: b.codigo === 'COD' ? 200 : 400, headers: CORS, contentType: 'application/json', body: JSON.stringify(b.codigo === 'COD' ? { sid: 'SID1', access_token: 'tok', expires_in: 3600 } : { error: 'codigo' }) });
+        if (u.pathname === '/token') {
+            est.pedidosToken++;
+            const ok = est.token === 'ok' && b.sid === 'SID1';
+            return route.fulfill({ status: ok ? 200 : 401, headers: CORS, contentType: 'application/json', body: JSON.stringify(ok ? { access_token: 'tok2', expires_in: 3600 } : { error: 'sesion' }) });
+        }
+        return route.fulfill({ status: 404, headers: CORS, body: '{}' });
+    };
+    return { est, manejar };
+}
 async function sync() {
     const caso = async (nombre, fn) => { try { const r = await fn(); registrar('sync', nombre, r === true, r === true ? '' : r); } catch (e) { registrar('sync', nombre, false, e.message.split('\n')[0]); } };
     const N = require(path.join(RAIZ, 'js', 'app-sync.js'));
@@ -689,6 +709,40 @@ async function sync() {
         const ultimo = pedidos[pedidos.length - 1] || {};
         return (renovado && ultimo.hint === 'yo@example.com' && ultimo.prompt === 'none' && aviso === 0) || JSON.stringify({ tok, pedidos, aviso });
     });
+    await caso('con servidor: entrar va a Google, vuelve, guarda la llave de sesión y sincroniza', async () => {
+        const drive = driveFalso(), srv = servidorFalso();
+        const ctx = await dispositivo(drive, SIEMBRA_A, { servidor: srv.manejar }); const pg = await abrir(ctx, 'mi-estudio.html');
+        await pulsarSync(pg); await pg.click('.sync-explicacion .btn-primary');
+        const res = await hecho(pg);
+        const sid = await pg.evaluate(() => localStorage.getItem('supc1:sync-sid')), url = pg.url();
+        await ctx.close();
+        return (sid === 'SID1' && /Se ha creado tu copia/.test(res) && drive.est.contenido && !/supc1sync/.test(url)) || JSON.stringify({ sid, res, url });
+    });
+    await caso('con servidor: al caducar el acceso se renueva solo, sin toques ni avisos', async () => {
+        const drive = driveFalso(), srv = servidorFalso();
+        const ctx = await dispositivo(drive, () => {
+            localStorage.setItem('supc1:sync-sesion', JSON.stringify({ ts: 1 })); localStorage.setItem('supc1:sync-sid', 'SID1');
+            localStorage.setItem('supc1:sync-token', JSON.stringify({ t: 'viejo', exp: Date.now() - 1000 }));
+        }, { servidor: srv.manejar });
+        const pg = await abrir(ctx, 'index.html');
+        await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('supc1:sync-token')) || {}).t === 'tok2', null, { timeout: 8000 }).catch(() => {});
+        await pg.waitForTimeout(800);
+        const tok = await pg.evaluate(() => (JSON.parse(localStorage.getItem('supc1:sync-token')) || {}).t), aviso = await hay(pg, '#sync-icono');
+        await ctx.close();
+        return (tok === 'tok2' && aviso === 0 && srv.est.pedidosToken >= 1 && !!drive.est.contenido) || JSON.stringify({ tok, aviso, pedidos: srv.est.pedidosToken });
+    });
+    await caso('con servidor: si la llave ya no vale, se olvida y aparece el aviso para volver a entrar', async () => {
+        const drive = driveFalso(), srv = servidorFalso(); srv.est.token = 'no';
+        const ctx = await dispositivo(drive, () => {
+            if (localStorage.getItem('supc1:sembrado')) return; localStorage.setItem('supc1:sembrado', '1');
+            localStorage.setItem('supc1:sync-sesion', JSON.stringify({ ts: 1 })); localStorage.setItem('supc1:sync-sid', 'SID1');
+        }, { servidor: srv.manejar });
+        const pg = await abrir(ctx, 'index.html');
+        await pg.waitForSelector('#sync-icono', { timeout: 8000 }).catch(() => {});
+        const aviso = await hay(pg, '#sync-icono'), sid = await pg.evaluate(() => localStorage.getItem('supc1:sync-sid'));
+        await ctx.close();
+        return (aviso === 1 && sid === null) || JSON.stringify({ aviso, sid });
+    });
     await caso('si Google no concede el permiso, el mensaje es claro y no se toca nada', async () => {
         const drive = driveFalso(), ctx = await dispositivo(drive, SIEMBRA_A, { deniega: true }); const pg = await abrir(ctx, 'mi-estudio.html');
         await pulsarSync(pg); await pg.click('.sync-explicacion .btn-primary'); await pg.waitForSelector('.sync-proceso h3:has-text("No se ha podido sincronizar")', { timeout: 8000 });
@@ -697,12 +751,69 @@ async function sync() {
     });
 }
 
+async function servidorSesion() {
+    const caso = async (nombre, fn) => { try { const r = await fn(); registrar('servidor', nombre, r === true, r === true ? '' : r); } catch (e) { registrar('servidor', nombre, false, e.message.split('\n')[0]); } };
+    const W = (await import(require('url').pathToFileURL(path.join(RAIZ, 'servidor', 'worker.mjs')).href)).default;
+    const env = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secreto', CLAVE: 'una clave de pruebas larga y aleatoria 123', ORIGENES: 'https://supuestosc1.com,https://www.supuestosc1.com' };
+    const H = 'https://sesion.test', WEB = 'https://supuestosc1.com';
+    const fetchReal = global.fetch; let google = [];
+    const respuestaGoogle = { ok: { access_token: 'AT', refresh_token: 'RT', expires_in: 3599, scope: 'https://www.googleapis.com/auth/drive.appdata' } };
+    global.fetch = async (url, o) => { const datos = Object.fromEntries(new URLSearchParams(String(o.body))); google.push({ url, datos });
+        const r = datos.grant_type === 'refresh_token' ? (datos.refresh_token === 'RT' ? { access_token: 'AT2', expires_in: 3599 } : { error: 'invalid_grant' }) : respuestaGoogle.ok;
+        return new Response(JSON.stringify(r), { status: r.error ? 400 : 200 }); };
+    const get = u => W.fetch(new Request(H + u, { redirect: 'manual' }), env);
+    const post = (ruta, cuerpo, origen) => W.fetch(new Request(H + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origen || WEB }, body: JSON.stringify(cuerpo) }), env);
+    try {
+        let estadoGoogle = null, codigo = null, sid = null;
+        await caso('/entrar rechaza volver a una web que no está en ORIGENES', async () => {
+            const r = await get('/entrar?estado=abcdefgh12&volver=' + encodeURIComponent('https://malo.example/x')); return r.status === 400 || r.status;
+        });
+        await caso('/entrar lleva a Google pidiendo permiso duradero (offline + consent) y solo drive.appdata', async () => {
+            const r = await get('/entrar?estado=abcdefgh12&cuenta=yo%40example.com&volver=' + encodeURIComponent(WEB + '/mi-estudio.html'));
+            const u = new URL(r.headers.get('location')); estadoGoogle = u.searchParams.get('state');
+            return (r.status === 302 && u.origin === 'https://accounts.google.com' && u.searchParams.get('access_type') === 'offline' && u.searchParams.get('prompt') === 'consent' &&
+                u.searchParams.get('scope') === 'https://www.googleapis.com/auth/drive.appdata' && u.searchParams.get('redirect_uri') === H + '/callback' && u.searchParams.get('login_hint') === 'yo@example.com') || r.headers.get('location');
+        });
+        await caso('/callback canjea el código y vuelve a la web con un código de un solo uso', async () => {
+            google = [];
+            const r = await get('/callback?code=CODIGO&state=' + encodeURIComponent(estadoGoogle));
+            const loc = r.headers.get('location') || '', q = new URLSearchParams(loc.split('#')[1] || ''); codigo = q.get('supc1sync');
+            const pedido = google[0] && google[0].datos;
+            return (r.status === 302 && loc.startsWith(WEB + '/mi-estudio.html#') && q.get('estado') === 'abcdefgh12' && codigo && !loc.includes('RT') &&
+                pedido.code === 'CODIGO' && pedido.client_secret === 'secreto' && pedido.redirect_uri === H + '/callback') || loc;
+        });
+        await caso('/callback con un estado manipulado no sigue', async () => {
+            const r = await get('/callback?code=X&state=' + encodeURIComponent(estadoGoogle.slice(0, -4) + 'AAAA')); return r.status === 400 || r.status;
+        });
+        await caso('/canjear da la llave de sesión y el acceso; la llave no deja ver el permiso duradero', async () => {
+            const j = await (await post('/canjear', { codigo })).json(); sid = j.sid;
+            return (j.access_token === 'AT' && sid && !sid.includes('RT') && !(await post('/canjear', { codigo: sid })).ok) || JSON.stringify(j);
+        });
+        await caso('/token renueva el acceso con la llave, sin ventanas', async () => {
+            const r = await post('/token', { sid }), j = await r.json(); return (r.status === 200 && j.access_token === 'AT2') || JSON.stringify(j);
+        });
+        await caso('/token con una llave falsa o un código responde 401 «sesion»', async () => {
+            const a = await post('/token', { sid: sid.slice(0, -3) + 'abc' }), b = await post('/token', { sid: codigo });
+            return (a.status === 401 && b.status === 401 && (await a.json()).error === 'sesion') || [a.status, b.status].join();
+        });
+        await caso('otras webs no pueden usarlo (CORS)', async () => {
+            const r = await post('/token', { sid }, 'https://malo.example'); return (r.status === 403 && !r.headers.get('access-control-allow-origin')) || r.status;
+        });
+        await caso('si Google no da permiso duradero, vuelve a la web con el error', async () => {
+            respuestaGoogle.ok = { access_token: 'AT', expires_in: 3599, scope: 'https://www.googleapis.com/auth/drive.appdata' };
+            const e = await get('/entrar?estado=abcdefgh12&volver=' + encodeURIComponent(WEB + '/'));
+            const r = await get('/callback?code=C&state=' + encodeURIComponent(new URL(e.headers.get('location')).searchParams.get('state')));
+            return /supc1sync_error=sin_permiso_largo/.test(r.headers.get('location')) || r.headers.get('location');
+        });
+    } finally { global.fetch = fetchReal; }
+}
+
 (async () => {
     const server = await servidor(); BASE = 'http://127.0.0.1:' + server.address().port + '/';
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync };
+    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

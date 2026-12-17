@@ -108,6 +108,10 @@
     var K_INT = 'supc1:sync-intento';     // cuándo fue el último intento de renovarlo sin ventana (para no insistir)
     var K_CUENTA = 'sync-cuenta';         // correo de la cuenta de Google conectada: se le indica a Google para que no pregunte cuál usar
     var RENOVAR_ANTES = 10 * 60000;       // en los últimos 10 minutos del acceso, el siguiente toque lo renueva antes de que caduque
+    // Con servidor de sesión (config «servidor», ver servidor/LEEME.md) la conexión no se corta: el servidor da un acceso
+    // nuevo cada hora sin abrir ventanas. La «llave de sesión» (cifrada, solo la entiende el servidor) se guarda aquí.
+    var SRV = C.servidor ? String(C.servidor).replace(/\/+$/, '') : '';
+    var K_SID = 'supc1:sync-sid', K_EST = 'supc1:sync-estado';
 
     function leerLocal() {
         var prog = {};
@@ -153,6 +157,32 @@
         try { W.localStorage.setItem(K_TOK, JSON.stringify({ t: t, exp: exp })); } catch (e) { /* ignorar */ }
         vigilarCaducidad(exp);
     }
+    function leerSid() { try { return W.localStorage.getItem(K_SID) || null; } catch (e) { return null; } }
+    function guardarSid(v) { try { W.localStorage.setItem(K_SID, v); } catch (e) { /* ignorar */ } }
+    function borrarSid() { try { W.localStorage.removeItem(K_SID); } catch (e) { /* ignorar */ } }
+    function servidor(ruta, datos) {
+        return W.fetch(SRV + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), cache: 'no-store' }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+                if (r.ok) return j;
+                var e = new Error(j.error === 'sesion' ? 'login' : 'servidor ' + (j.error || r.status)); e.sesion = j.error === 'sesion'; throw e;
+            });
+        });
+    }
+    // Pide al servidor un acceso nuevo con la llave de sesión (sin ventanas). Si la llave ya no vale, hay que volver a entrar.
+    function permisoServidor() {
+        var sid = leerSid();
+        if (!sid) return Promise.reject(new Error('login'));
+        return servidor('/token', { sid: sid }).then(function (j) { guardarToken(j.access_token, +j.expires_in); return j.access_token; })
+            .catch(function (e) { if (e.sesion) borrarSid(); throw e; });
+    }
+    // Entrar con servidor: la página va a Google y vuelve con un código de un solo uso en la dirección (#supc1sync=…)
+    function irAGoogle() {
+        var est = Array.prototype.map.call(W.crypto.getRandomValues(new Uint8Array(16)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        try { W.localStorage.setItem(K_EST, est); } catch (e) { /* ignorar */ }
+        var q = 'estado=' + est + '&volver=' + encodeURIComponent(W.location.href.split('#')[0]);
+        var cuenta = S.get(K_CUENTA, null); if (cuenta) q += '&cuenta=' + encodeURIComponent(cuenta);
+        W.location.assign(SRV + '/entrar?' + q);
+    }
     function olvidarToken() { try { W.localStorage.removeItem(K_TOK); } catch (e) { /* ignorar */ } }
     function ultimoIntento() { try { return +W.localStorage.getItem(K_INT) || 0; } catch (e) { return 0; } }
     function anotarIntento() { try { W.localStorage.setItem(K_INT, String(Date.now())); } catch (e) { /* ignorar */ } }
@@ -169,6 +199,7 @@
     // forzar=true: pide un acceso nuevo aunque el guardado siga valiendo (para renovarlo antes de que caduque)
     function pedirPermiso(interactivo, forzar) {
         var previo = forzar ? null : tokenGuardado(); if (previo) return Promise.resolve(previo);
+        if (SRV) return permisoServidor();
         return new Promise(function (ok, ko) {
             var plazo = interactivo ? null : setTimeout(function () { ko(new Error('silencio')); }, 15000);
             var fin = function () { if (plazo) clearTimeout(plazo); };
@@ -212,7 +243,7 @@
     }
     function sincronizar(interactivo, reintento) {
         var token;
-        return cargarGoogle().then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; recordarCuenta(t); return buscar(t); }).then(function (f) {
+        return (SRV ? Promise.resolve() : cargarGoogle()).then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; recordarCuenta(t); return buscar(t); }).then(function (f) {
             return (f ? descargar(token, f.id) : Promise.resolve(null)).then(function (remoto) {
                 var local = leerLocal(), fusion = mezclarTodo(local, remoto), nov = novedades(local, fusion);
                 escribirLocal(fusion);
@@ -238,7 +269,11 @@
         if (aCaducar) clearTimeout(aCaducar);
         if (aRenovar) clearTimeout(aRenovar);
         aCaducar = setTimeout(function () { aCaducar = null; if (sesion() && !tokenGuardado()) auto(); }, Math.max(1000, exp - Date.now() + 500));
-        aRenovar = setTimeout(function () { aRenovar = null; armarRenovacion(); }, Math.max(0, exp - RENOVAR_ANTES - Date.now()));
+        aRenovar = setTimeout(function () {
+            aRenovar = null;
+            if (!SRV) armarRenovacion();
+            else if (sesion() && leerSid()) pedirPermiso(false, true).catch(function () { /* al caducar se reintenta */ });      // con servidor, sin esperar a ningún toque
+        }, Math.max(0, exp - RENOVAR_ANTES - Date.now()));
     }
     var renovacionArmada = false;
     function armarRenovacion() {
@@ -257,7 +292,8 @@
         if (!sesion()) return;
         if (enCurso) { pendiente = true; return; }
         // sin acceso válido: se intenta renovar sin ventana, pero sin insistir (varias páginas abiertas no deben abrir Google a la vez)
-        if (!tokenGuardado()) {
+        if (SRV && !leerSid()) { estado = 'reconectar'; pintarIcono(); pintarTarjeta(); return; }      // hay que volver a entrar en Google
+        if (!SRV && !tokenGuardado()) {
             if (!conGesto && Date.now() - ultimoIntento() < AVISO_ESPERA) { estado = 'reconectar'; armarGesto(); pintarIcono(); pintarTarjeta(); return; }
             anotarIntento();
         }
@@ -268,7 +304,7 @@
             if (W.SupC1Estudio && (n.falladas || n.marcadas || n.notas || n.favoritas || n.subrayados || n.impugnaciones || n.intentos || n.cursos || n.quitadas)) W.SupC1Estudio.repintar();
         }).catch(function (e) {
             estado = /silencio|interaction|login|consent|popup|cerrada|denegado|access_denied|immediate/i.test(String(e && e.message)) ? 'reconectar' : 'error';
-            if (estado === 'reconectar') armarGesto();
+            if (estado === 'reconectar' && !SRV) armarGesto();
         }).then(function () {
             enCurso = false; pintarIcono(); pintarTarjeta();
             if (pendiente) { pendiente = false; programar(); }
@@ -296,7 +332,9 @@
         doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && sesion() && !enCurso) { if (reloj) { clearTimeout(reloj); reloj = null; } auto(); } });
     }
     function cerrarSesion() {
-        var terminar = function () { S.del(K_SES); S.del(K_ULT); S.del(K_CUENTA); olvidarToken(); estado = 'fuera'; pintarTarjeta(); pintarIcono(); };
+        var terminar = function () { S.del(K_SES); S.del(K_ULT); S.del(K_CUENTA); olvidarToken(); borrarSid(); estado = 'fuera'; pintarTarjeta(); pintarIcono(); };
+        // con servidor solo se olvida la llave de este dispositivo: los demás siguen conectados
+        if (SRV) { terminar(); return; }
         var t = tokenGuardado();
         var tener = t ? Promise.resolve(t) : cargarGoogle().then(function () { return pedirPermiso(false); });
         tener.then(function (tk) {
@@ -320,7 +358,7 @@
         var primero = fila.querySelector('button'); if (primero) primero.focus({ preventScroll: true });
         return fondo;
     }
-    function lista(tag, items) { var l = el(tag); items.forEach(function (t) { var li = el('li'); li.innerHTML = t; l.appendChild(li); }); return l; }
+    function lista(tag, items) { var l = el(tag); items.forEach(function (t) { if (!t) return; var li = el('li'); li.innerHTML = t; l.appendChild(li); }); return l; }
 
     function explicacion(siguiente) {
         var c = el('div', 'sync-texto');
@@ -333,7 +371,7 @@
         ]));
         c.appendChild(el('h4', null, 'Pasos'));
         c.appendChild(lista('ol', [
-            'Pulsa <strong>«Continuar»</strong>. Se abrirá una ventana de Google.',
+            SRV ? 'Pulsa <strong>«Continuar»</strong>. Irás a la página de Google y, al terminar, volverás aquí.' : 'Pulsa <strong>«Continuar»</strong>. Se abrirá una ventana de Google.',
             'Elige tu cuenta de Google (o inicia sesión si te lo pide).',
             'Google te pedirá permiso para «ver y gestionar sus propios datos de configuración en tu Google Drive». Pulsa <strong>«Permitir»</strong> o «Continuar». Es la carpeta oculta de esta web.',
             'Espera unos segundos: verás el mensaje <strong>«Sincronizado»</strong> con lo que se ha añadido.',
@@ -341,8 +379,9 @@
         ]));
         c.appendChild(el('h4', null, 'Por si acaso'));
         c.appendChild(lista('ul', [
-            'Si no se abre la ventana de Google, permite las ventanas emergentes para esta página y vuelve a intentarlo.',
+            SRV ? null : 'Si no se abre la ventana de Google, permite las ventanas emergentes para esta página y vuelve a intentarlo.',
             'Puedes sincronizar cuando quieras para ponerte al día; los datos de los dos dispositivos se <strong>combinan</strong>, no se pierde nada.',
+            SRV ? 'Una vez conectado, <strong>la sesión se mantiene</strong>: no hace falta volver a conectar, hasta que pulses «Cerrar sesión» o quites el permiso en tu cuenta de Google.' :
             'Por seguridad, <strong>Google da el acceso por una hora</strong>. Mientras usas la web se renueva solo con uno de tus toques, antes de que se corte (puede verse un instante la ventana de Google). Si la dejas más de una hora sin usar, verás un icono de aviso (☁⚠) y se reconecta con tu siguiente toque o clic. Mientras tanto no pierdes nada: tus datos siguen guardados en el dispositivo y se envían al reconectar.',
             'Para dejar de usarlo: en tu cuenta de Google → Seguridad → «Conexiones con aplicaciones y servicios de terceros» quita «Supuestos C1».'
         ]));
@@ -357,15 +396,39 @@
     function mensajeError(e) {
         var m = String(e && e.message || e);
         if (/red|Failed to fetch|NetworkError/i.test(m)) return 'No hay conexión con Google. Comprueba tu internet y vuelve a intentarlo.';
+        if (/sin_permiso_largo/.test(m)) return 'Google no ha dado el permiso duradero. Vuelve a intentarlo; si se repite, quita «Supuestos C1» en tu cuenta de Google → Seguridad → «Conexiones con aplicaciones y servicios de terceros» y vuelve a sincronizar.';
         if (/popup_closed|cerrada|access_denied|denegado/i.test(m)) return 'No se completó el permiso de Google. No ha pasado nada: puedes volver a intentarlo cuando quieras.';
         if (/popup_failed_to_open|bloque/i.test(m)) return 'Tu navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para esta página y vuelve a intentarlo.';
         if (e && e.estado === 403) return 'Google ha rechazado el acceso a la carpeta oculta. Avisa a quien mantiene la web (puede que falte activar Google Drive API).';
         return 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: ' + m.slice(0, 80) + ')';
     }
-    function ejecutar() {
-        var c = el('div', 'sync-texto'); var p = el('p', 'sync-estado', 'Conectando con Google… Sigue las indicaciones de la ventana que se ha abierto.'); c.appendChild(p);
+    function ventanaProceso(texto) {
+        var c = el('div', 'sync-texto'); var p = el('p', 'sync-estado', texto); c.appendChild(p);
         var f = ventana('Sincronizando…', c, [{ texto: 'Cerrar', accion: function (x) { x.remove(); } }], 'sync-proceso');
-        sincronizar(true).then(function (r) {
+        return { f: f, p: p };
+    }
+    function ejecutar() {
+        if (SRV && !leerSid()) { irAGoogle(); return; }
+        var v = ventanaProceso(SRV ? 'Conectando con Google…' : 'Conectando con Google… Sigue las indicaciones de la ventana que se ha abierto.');
+        mostrarResultado(v.f, v.p, sincronizar(true));
+    }
+    // Vuelta desde Google (con servidor): canjea el código de un solo uso por la llave de sesión y sincroniza
+    function volverDeGoogle() {
+        var h = W.location.hash; if (!/supc1sync/.test(h)) return false;
+        var q = new URLSearchParams(h.slice(1));
+        try { W.history.replaceState(null, '', W.location.pathname + W.location.search); } catch (e) { /* ignorar */ }
+        var esperado = null; try { esperado = W.localStorage.getItem(K_EST); W.localStorage.removeItem(K_EST); } catch (e) { /* ignorar */ }
+        var v = ventanaProceso('Terminando la conexión con Google…');
+        var fallo = function (m) { v.f.querySelector('h3').textContent = 'No se ha podido sincronizar'; v.p.textContent = m; pintarTarjeta(); pintarIcono(); };
+        if (!esperado || q.get('estado') !== esperado) { fallo('La vuelta desde Google no corresponde a esta página. Pulsa otra vez «Sincronizar».'); return true; }
+        if (q.get('supc1sync_error')) { fallo(mensajeError(new Error(q.get('supc1sync_error')))); return true; }
+        mostrarResultado(v.f, v.p, servidor('/canjear', { codigo: q.get('supc1sync') }).then(function (j) {
+            guardarSid(j.sid); guardarToken(j.access_token, +j.expires_in); return sincronizar(false);
+        }));
+        return true;
+    }
+    function mostrarResultado(f, p, promesa) {
+        promesa.then(function (r) {
             S.set(K_SES, { ts: Date.now() }); estado = 'ok';
             f.querySelector('h3').textContent = '✔ Sincronizado';
             var n = r.nov, partes = [];
@@ -383,7 +446,8 @@
             if (W.SupC1Estudio) W.SupC1Estudio.repintar();
             pintarTarjeta(); pintarIcono();
         }).catch(function (e) {
-            f.querySelector('h3').textContent = 'No se ha podido sincronizar'; p.textContent = mensajeError(e); pintarIcono();
+            if (SRV && e && e.sesion) { f.remove(); irAGoogle(); return; }      // la llave ya no vale: se vuelve a entrar
+            f.querySelector('h3').textContent = 'No se ha podido sincronizar'; p.textContent = mensajeError(e); pintarTarjeta(); pintarIcono();
         });
     }
     function empezar() { if (S.get(K_NO, false)) ejecutar(); else explicacion(ejecutar); }
@@ -462,7 +526,8 @@
     function iniciar() {
         if (!C.clientId) return;      // apagado
         vigilar(); pintarTarjeta(); pintarIcono();
-        if (sesion()) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); auto(); }
+        var volviendo = SRV && volverDeGoogle();
+        if (sesion() && !volviendo) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); auto(); }
         var av = doc.querySelector('.aviso-privado span');
         if (av) av.textContent += ' Si activas la sincronización, la copia se guarda en una carpeta oculta de tu propio Google Drive, que solo tú puedes ver.';
     }
