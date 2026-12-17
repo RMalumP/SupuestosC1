@@ -754,12 +754,13 @@ async function sync() {
 async function servidorSesion() {
     const caso = async (nombre, fn) => { try { const r = await fn(); registrar('servidor', nombre, r === true, r === true ? '' : r); } catch (e) { registrar('servidor', nombre, false, e.message.split('\n')[0]); } };
     const W = (await import(require('url').pathToFileURL(path.join(RAIZ, 'servidor', 'worker.mjs')).href)).default;
-    const env = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secreto', CLAVE: 'una clave de pruebas larga y aleatoria 123', ORIGENES: 'https://supuestosc1.com,https://www.supuestosc1.com' };
+    const env = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secreto', GPAPERS_CLIENT_ID: 'gpid', GPAPERS_CLIENT_SECRET: 'gpsecreto',
+        CLAVE: 'una clave de pruebas larga y aleatoria 123', ORIGENES: 'https://supuestosc1.com,https://www.supuestosc1.com,https://rmalump.github.io' };
     const H = 'https://sesion.test', WEB = 'https://supuestosc1.com';
     const fetchReal = global.fetch; let google = [];
-    const respuestaGoogle = { ok: { access_token: 'AT', refresh_token: 'RT', expires_in: 3599, scope: 'https://www.googleapis.com/auth/drive.appdata' } };
+    const respuestaGoogle = { ok: { access_token: 'AT', refresh_token: 'REFRESCO-SECRETO-123', expires_in: 3599, scope: 'https://www.googleapis.com/auth/drive.appdata' } };
     global.fetch = async (url, o) => { const datos = Object.fromEntries(new URLSearchParams(String(o.body))); google.push({ url, datos });
-        const r = datos.grant_type === 'refresh_token' ? (datos.refresh_token === 'RT' ? { access_token: 'AT2', expires_in: 3599 } : { error: 'invalid_grant' }) : respuestaGoogle.ok;
+        const r = datos.grant_type === 'refresh_token' ? (datos.refresh_token === 'REFRESCO-SECRETO-123' ? { access_token: 'AT2', expires_in: 3599 } : { error: 'invalid_grant' }) : respuestaGoogle.ok;
         return new Response(JSON.stringify(r), { status: r.error ? 400 : 200 }); };
     const get = u => W.fetch(new Request(H + u, { redirect: 'manual' }), env);
     const post = (ruta, cuerpo, origen) => W.fetch(new Request(H + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origen || WEB }, body: JSON.stringify(cuerpo) }), env);
@@ -779,7 +780,7 @@ async function servidorSesion() {
             const r = await get('/callback?code=CODIGO&state=' + encodeURIComponent(estadoGoogle));
             const loc = r.headers.get('location') || '', q = new URLSearchParams(loc.split('#')[1] || ''); codigo = q.get('supc1sync');
             const pedido = google[0] && google[0].datos;
-            return (r.status === 302 && loc.startsWith(WEB + '/mi-estudio.html#') && q.get('estado') === 'abcdefgh12' && codigo && !loc.includes('RT') &&
+            return (r.status === 302 && loc.startsWith(WEB + '/mi-estudio.html#') && q.get('estado') === 'abcdefgh12' && codigo && !loc.includes('REFRESCO-SECRETO') &&
                 pedido.code === 'CODIGO' && pedido.client_secret === 'secreto' && pedido.redirect_uri === H + '/callback') || loc;
         });
         await caso('/callback con un estado manipulado no sigue', async () => {
@@ -787,7 +788,7 @@ async function servidorSesion() {
         });
         await caso('/canjear da la llave de sesión y el acceso; la llave no deja ver el permiso duradero', async () => {
             const j = await (await post('/canjear', { codigo })).json(); sid = j.sid;
-            return (j.access_token === 'AT' && sid && !sid.includes('RT') && !(await post('/canjear', { codigo: sid })).ok) || JSON.stringify(j);
+            return (j.access_token === 'AT' && sid && !sid.includes('REFRESCO-SECRETO') && !(await post('/canjear', { codigo: sid })).ok) || JSON.stringify(j);
         });
         await caso('/token renueva el acceso con la llave, sin ventanas', async () => {
             const r = await post('/token', { sid }), j = await r.json(); return (r.status === 200 && j.access_token === 'AT2') || JSON.stringify(j);
@@ -798,6 +799,35 @@ async function servidorSesion() {
         });
         await caso('otras webs no pueden usarlo (CORS)', async () => {
             const r = await post('/token', { sid }, 'https://malo.example'); return (r.status === 403 && !r.headers.get('access-control-allow-origin')) || r.status;
+        });
+        await caso('una llave de antes (sin app) sigue valiendo para Supuestos C1', async () => {
+            // la misma cifra que usa el servidor, con una llave como las de la primera versión: {r} sin «a»
+            const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.CLAVE)), 'AES-GCM', false, ['encrypt']);
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('sesion') }, k, new TextEncoder().encode('{"r":"REFRESCO-SECRETO-123"}')));
+            const vieja = Buffer.concat([Buffer.from(iv), Buffer.from(ct)]).toString('base64url');
+            google = []; const r = await post('/token', { sid: vieja });
+            return (r.status === 200 && google[0].datos.client_id === 'cid') || r.status;
+        });
+        await caso('GPapers: usa su propio ID y secreto y puede pedir drive.file', async () => {
+            const e = await get('/entrar?app=gpapers&estado=abcdefgh12&alcance=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&volver=' + encodeURIComponent('https://rmalump.github.io/GPapers/'));
+            const u = new URL(e.headers.get('location'));
+            const sc = u.searchParams.get('scope');
+            google = []; respuestaGoogle.ok = { access_token: 'AT', refresh_token: 'REFRESCO-SECRETO-123', expires_in: 3599, scope: sc };
+            const c = await get('/callback?code=C&state=' + encodeURIComponent(u.searchParams.get('state')));
+            const loc = c.headers.get('location') || '', q = new URLSearchParams(loc.split('#')[1] || '');
+            const j = await (await post('/canjear', { codigo: q.get('gpsync') }, 'https://rmalump.github.io')).json();
+            const canje = google[0].datos; google = [];
+            const t = await post('/token', { sid: j.sid }, 'https://rmalump.github.io'); const refresco = google[0] && google[0].datos;
+            return (u.searchParams.get('client_id') === 'gpid' && /drive\.appdata/.test(sc) && /drive\.file/.test(sc) && loc.startsWith('https://rmalump.github.io/GPapers/#gpsync=') &&
+                canje.client_secret === 'gpsecreto' && /drive\.file/.test(j.scope) && t.status === 200 && refresco.client_id === 'gpid' && refresco.client_secret === 'gpsecreto') ||
+                JSON.stringify({ sc, loc, canje, j, refresco });
+        });
+        await caso('una app no puede pedir permisos que no son suyos, ni una app desconocida', async () => {
+            const a = await get('/entrar?estado=abcdefgh12&alcance=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&volver=' + encodeURIComponent(WEB + '/'));
+            const b = await get('/entrar?app=otra&estado=abcdefgh12&volver=' + encodeURIComponent(WEB + '/'));
+            const c = await get('/entrar?app=__proto__&estado=abcdefgh12&volver=' + encodeURIComponent(WEB + '/'));
+            return (a.status === 400 && b.status === 400 && c.status === 400) || [a.status, b.status, c.status].join();
         });
         await caso('si Google no da permiso duradero, vuelve a la web con el error', async () => {
             respuestaGoogle.ok = { access_token: 'AT', expires_in: 3599, scope: 'https://www.googleapis.com/auth/drive.appdata' };
