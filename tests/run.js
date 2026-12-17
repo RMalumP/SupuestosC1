@@ -521,9 +521,10 @@ async function dispositivo(drive, sembrar, opciones) {
 const hay = (pg, sel) => pg.locator(sel).count();
 // Servidor de sesión falso: «/entrar» vuelve a la web con un código; «/token» responde según «est.token»
 function servidorFalso() {
-    const est = { token: 'ok', pedidosToken: 0 }, CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const est = { token: 'ok', pedidosToken: 0, caido: false }, CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     const manejar = async route => {
         const r = route.request(), u = new URL(r.url());
+        if (est.caido) return route.abort('connectionrefused');      // servidor caído: no contesta nada
         if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
         if (u.pathname === '/entrar') return route.fulfill({ status: 302, headers: { location: u.searchParams.get('volver') + '#supc1sync=COD&estado=' + u.searchParams.get('estado') } });
         const b = JSON.parse(r.postData() || '{}');
@@ -742,6 +743,27 @@ async function sync() {
         const aviso = await hay(pg, '#sync-icono'), sid = await pg.evaluate(() => localStorage.getItem('supc1:sync-sid'));
         await ctx.close();
         return (aviso === 1 && sid === null) || JSON.stringify({ aviso, sid });
+    });
+    await caso('con servidor caído: sigue sincronizando con la ventana de Google de antes', async () => {
+        const drive = driveFalso(), srv = servidorFalso(); srv.est.caido = true;
+        const ctx = await dispositivo(drive, () => {
+            if (localStorage.getItem('supc1:sembrado')) return; localStorage.setItem('supc1:sembrado', '1');
+            localStorage.setItem('supc1:sync-sesion', JSON.stringify({ ts: 1 })); localStorage.setItem('supc1:sync-sid', 'SID1');
+            localStorage.setItem('supc1:sync-token', JSON.stringify({ t: 'viejo', exp: Date.now() - 1000 }));
+        }, { servidor: srv.manejar });
+        const pg = await abrir(ctx, 'index.html');
+        await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('supc1:sync-token')) || {}).t === 'tok', null, { timeout: 8000 }).catch(() => {});
+        await pg.waitForTimeout(800);
+        const tok = await pg.evaluate(() => (JSON.parse(localStorage.getItem('supc1:sync-token')) || {}).t), sid = await pg.evaluate(() => localStorage.getItem('supc1:sync-sid'));
+        await ctx.close();
+        return (tok === 'tok' && sid === 'SID1' && !!drive.est.contenido) || JSON.stringify({ tok, sid, contenido: !!drive.est.contenido });
+    });
+    await caso('con servidor caído y sin llave: «Sincronizar» usa la ventana de Google en vez de ir a una página que no carga', async () => {
+        const drive = driveFalso(), srv = servidorFalso(); srv.est.caido = true;
+        const ctx = await dispositivo(drive, SIEMBRA_A, { servidor: srv.manejar }); const pg = await abrir(ctx, 'mi-estudio.html');
+        await pulsarSync(pg); await pg.click('.sync-explicacion .btn-primary'); const res = await hecho(pg).catch(e => 'sin terminar: ' + e.message);
+        const url = pg.url(); await ctx.close();
+        return (/Se ha creado tu copia/.test(res) && url.startsWith(BASE) && !!drive.est.contenido) || JSON.stringify({ res, url });
     });
     await caso('si Google no concede el permiso, el mensaje es claro y no se toca nada', async () => {
         const drive = driveFalso(), ctx = await dispositivo(drive, SIEMBRA_A, { deniega: true }); const pg = await abrir(ctx, 'mi-estudio.html');

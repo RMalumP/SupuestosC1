@@ -112,6 +112,17 @@
     // nuevo cada hora sin abrir ventanas. La «llave de sesión» (cifrada, solo la entiende el servidor) se guarda aquí.
     var SRV = C.servidor ? String(C.servidor).replace(/\/+$/, '') : '';
     var K_SID = 'supc1:sync-sid', K_EST = 'supc1:sync-estado';
+    // Plan B: si el servidor no responde (red o error suyo), durante 5 minutos se usa la ventana de Google de antes (acceso de una hora);
+    // después se vuelve a probar el servidor. Una llave que ya no vale NO es una caída: eso pide volver a entrar.
+    var srvCaidoHasta = 0, CAIDA = 5 * 60000;
+    function srvOn() { return !!SRV && Date.now() > srvCaidoHasta; }
+    function marcarCaido() { srvCaidoHasta = Date.now() + CAIDA; }
+    function servidorVivo() {      // ¿responde? (sin CORS: basta con que conteste algo)
+        return Promise.race([
+            W.fetch(SRV + '/', { mode: 'no-cors', cache: 'no-store' }).then(function () { return true; }, function () { return false; }),
+            new Promise(function (ok) { setTimeout(function () { ok(false); }, 4000); })
+        ]).then(function (vivo) { if (!vivo) marcarCaido(); return vivo; });
+    }
 
     function leerLocal() {
         var prog = {};
@@ -161,12 +172,14 @@
     function guardarSid(v) { try { W.localStorage.setItem(K_SID, v); } catch (e) { /* ignorar */ } }
     function borrarSid() { try { W.localStorage.removeItem(K_SID); } catch (e) { /* ignorar */ } }
     function servidor(ruta, datos) {
+        var caido = function (m) { marcarCaido(); var e = new Error(m); e.caido = true; return e; };
         return W.fetch(SRV + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), cache: 'no-store' }).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (j) {
                 if (r.ok) return j;
+                if (r.status >= 500) throw caido('servidor ' + (j.error || r.status));
                 var e = new Error(j.error === 'sesion' ? 'login' : 'servidor ' + (j.error || r.status)); e.sesion = j.error === 'sesion'; throw e;
             });
-        });
+        }, function () { throw caido('Failed to fetch'); });
     }
     // Pide al servidor un acceso nuevo con la llave de sesión (sin ventanas). Si la llave ya no vale, hay que volver a entrar.
     function permisoServidor() {
@@ -199,7 +212,10 @@
     // forzar=true: pide un acceso nuevo aunque el guardado siga valiendo (para renovarlo antes de que caduque)
     function pedirPermiso(interactivo, forzar) {
         var previo = forzar ? null : tokenGuardado(); if (previo) return Promise.resolve(previo);
-        if (SRV) return permisoServidor();
+        if (srvOn()) return permisoServidor().catch(function (e) {      // servidor caído: la ventana de Google de antes
+            if (!e.caido) throw e;
+            return cargarGoogle().then(function () { return pedirPermiso(interactivo, forzar); });
+        });
         return new Promise(function (ok, ko) {
             var plazo = interactivo ? null : setTimeout(function () { ko(new Error('silencio')); }, 15000);
             var fin = function () { if (plazo) clearTimeout(plazo); };
@@ -243,7 +259,7 @@
     }
     function sincronizar(interactivo, reintento) {
         var token;
-        return (SRV ? Promise.resolve() : cargarGoogle()).then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; recordarCuenta(t); return buscar(t); }).then(function (f) {
+        return (srvOn() ? Promise.resolve() : cargarGoogle()).then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; recordarCuenta(t); return buscar(t); }).then(function (f) {
             return (f ? descargar(token, f.id) : Promise.resolve(null)).then(function (remoto) {
                 var local = leerLocal(), fusion = mezclarTodo(local, remoto), nov = novedades(local, fusion);
                 escribirLocal(fusion);
@@ -271,7 +287,7 @@
         aCaducar = setTimeout(function () { aCaducar = null; if (sesion() && !tokenGuardado()) auto(); }, Math.max(1000, exp - Date.now() + 500));
         aRenovar = setTimeout(function () {
             aRenovar = null;
-            if (!SRV) armarRenovacion();
+            if (!srvOn()) armarRenovacion();
             else if (sesion() && leerSid()) pedirPermiso(false, true).catch(function () { /* al caducar se reintenta */ });      // con servidor, sin esperar a ningún toque
         }, Math.max(0, exp - RENOVAR_ANTES - Date.now()));
     }
@@ -292,8 +308,8 @@
         if (!sesion()) return;
         if (enCurso) { pendiente = true; return; }
         // sin acceso válido: se intenta renovar sin ventana, pero sin insistir (varias páginas abiertas no deben abrir Google a la vez)
-        if (SRV && !leerSid()) { estado = 'reconectar'; pintarIcono(); pintarTarjeta(); return; }      // hay que volver a entrar en Google
-        if (!SRV && !tokenGuardado()) {
+        if (srvOn() && !leerSid()) { estado = 'reconectar'; pintarIcono(); pintarTarjeta(); return; }      // hay que volver a entrar en Google
+        if (!srvOn() && !tokenGuardado()) {
             if (!conGesto && Date.now() - ultimoIntento() < AVISO_ESPERA) { estado = 'reconectar'; armarGesto(); pintarIcono(); pintarTarjeta(); return; }
             anotarIntento();
         }
@@ -304,7 +320,7 @@
             if (W.SupC1Estudio && (n.falladas || n.marcadas || n.notas || n.favoritas || n.subrayados || n.impugnaciones || n.intentos || n.cursos || n.quitadas)) W.SupC1Estudio.repintar();
         }).catch(function (e) {
             estado = /silencio|interaction|login|consent|popup|cerrada|denegado|access_denied|immediate/i.test(String(e && e.message)) ? 'reconectar' : 'error';
-            if (estado === 'reconectar' && !SRV) armarGesto();
+            if (estado === 'reconectar' && !srvOn()) armarGesto();
         }).then(function () {
             enCurso = false; pintarIcono(); pintarTarjeta();
             if (pendiente) { pendiente = false; programar(); }
@@ -408,8 +424,8 @@
         return { f: f, p: p };
     }
     function ejecutar() {
-        if (SRV && !leerSid()) { irAGoogle(); return; }
-        var v = ventanaProceso(SRV ? 'Conectando con Google…' : 'Conectando con Google… Sigue las indicaciones de la ventana que se ha abierto.');
+        if (srvOn() && !leerSid()) { servidorVivo().then(function (vivo) { if (vivo) irAGoogle(); else ejecutar(); }); return; }      // caído: sin servidor
+        var v = ventanaProceso(srvOn() ? 'Conectando con Google…' : 'Conectando con Google… Sigue las indicaciones de la ventana que se ha abierto.');
         mostrarResultado(v.f, v.p, sincronizar(true));
     }
     // Vuelta desde Google (con servidor): canjea el código de un solo uso por la llave de sesión y sincroniza
@@ -446,7 +462,7 @@
             if (W.SupC1Estudio) W.SupC1Estudio.repintar();
             pintarTarjeta(); pintarIcono();
         }).catch(function (e) {
-            if (SRV && e && e.sesion) { f.remove(); irAGoogle(); return; }      // la llave ya no vale: se vuelve a entrar
+            if (srvOn() && e && e.sesion) { f.remove(); irAGoogle(); return; }      // la llave ya no vale: se vuelve a entrar
             f.querySelector('h3').textContent = 'No se ha podido sincronizar'; p.textContent = mensajeError(e); pintarTarjeta(); pintarIcono();
         });
     }
