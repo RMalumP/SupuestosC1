@@ -10,7 +10,7 @@
 **Supuestos C1** es un proyecto de código abierto creado por y para la comunidad de opositores al **Cuerpo de Administrativos de la Seguridad Social**. Su objetivo es ofrecer una herramienta gratuita, accesible y colaborativa para practicar supuestos prácticos, consultar resultados y calcular notas, todo ello sin depender de la plataforma oficial.
 
 El sitio está disponible en:  
-👉 [https://rmalump.github.io/SupuestosC1/](https://rmalump.github.io/SupuestosC1/)
+👉 [https://supuestosc1.com](https://supuestosc1.com)
 
 ---
 

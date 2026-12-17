@@ -1229,7 +1229,8 @@
      2. Pantalla de consentimiento OAuth: «Externo», permiso SOLO «drive.appdata»,
         y pulsar «Publicar aplicación» (no hace falta verificación con ese permiso).
      3. Credenciales → ID de cliente de OAuth → «Aplicación web» → origen de
-        JavaScript autorizado: https://rmalump.github.io
+        JavaScript autorizado: https://supuestosc1.com
+        y https://www.supuestosc1.com
      4. Copiar el ID de cliente (público, no es un secreto) a «clientId» en
         sync-config.js y subir VERSION en config/version.js.
      Mientras «clientId» esté vacío, el botón no aparece.

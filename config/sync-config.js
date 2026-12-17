@@ -17,7 +17,8 @@
             producción»). Con este permiso no hace falta verificación de Google.
      4. «APIs y servicios» → «Credenciales» → «Crear credenciales» → «ID de cliente de
         OAuth» → tipo «Aplicación web»:
-          · Orígenes de JavaScript autorizados:  https://rmalump.github.io
+          · Orígenes de JavaScript autorizados:  https://supuestosc1.com
+            y https://www.supuestosc1.com
             (y, si pruebas en local, http://localhost:8000)
           · (No hace falta «URI de redireccionamiento».)
      5. Copia el «ID de cliente» (acaba en .apps.googleusercontent.com) y pégalo abajo.
