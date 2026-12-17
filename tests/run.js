@@ -491,7 +491,7 @@ async function menu() {
 
 /* ───────── 6. sincronización con Google Drive (con un Google simulado) ───────── */
 function driveFalso() {
-    const est = { contenido: null }, CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const est = { contenido: null, subidas: 0 }, CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     const ok = (route, cuerpo, tipo) => (route.fulfill({ status: 200, headers: Object.assign({ 'cache-control': 'no-store' }, CORS), contentType: tipo || 'application/json', body: cuerpo }));
     return { est, manejar: async route => {
         const r = route.request(), u = new URL(r.url());
@@ -500,9 +500,9 @@ function driveFalso() {
         if (u.pathname === '/drive/v3/files/F1' && u.searchParams.get('alt') === 'media') return ok(route, est.contenido);
         if (u.pathname === '/upload/drive/v3/files' && r.method() === 'POST') {
             const lim = /boundary=(\S+)/.exec(r.headers()['content-type'] || '')[1];
-            est.contenido = (r.postData().split('--' + lim)[2].split('\r\n\r\n')[1] || '').replace(/\r\n$/, ''); return ok(route, '{"id":"F1"}');
+            est.subidas++; est.contenido = (r.postData().split('--' + lim)[2].split('\r\n\r\n')[1] || '').replace(/\r\n$/, ''); return ok(route, '{"id":"F1"}');
         }
-        if (u.pathname === '/upload/drive/v3/files/F1' && r.method() === 'PATCH') { est.contenido = r.postData(); return ok(route, '{"id":"F1"}'); }
+        if (u.pathname === '/upload/drive/v3/files/F1' && r.method() === 'PATCH') { est.subidas++; est.contenido = r.postData(); return ok(route, '{"id":"F1"}'); }
         return route.fulfill({ status: 404, headers: CORS, body: 'no' });
     } };
 }
@@ -636,6 +636,22 @@ async function sync() {
         const sigue = await b.evaluate(() => !!SupC1.get('banco', {}).notas['supuesto_T2I:n1']);
         await ca.close(); await cb.close();
         return (sinExplicacion && tenia && !sigue) || JSON.stringify({ sinExplicacion, tenia, sigue });
+    });
+    await caso('sin cambios no se vuelve a subir a Drive y la tarjeta dice cuándo fue la última vez', async () => {
+        const drive = driveFalso();
+        const ca = await dispositivo(drive, SIEMBRA_A); const a = await abrir(ca, 'mi-estudio.html');
+        await pulsarSync(a); await a.click('.sync-explicacion .btn-primary'); await hecho(a);
+        const tras1 = drive.est.subidas;
+        await a.reload(); await a.waitForSelector('#sync-ahora'); await a.waitForTimeout(1500);
+        await a.click('#sync-ahora'); await a.waitForTimeout(1500);
+        const tras2 = drive.est.subidas, texto = await a.textContent('#sync-icono-tarjeta');
+        await a.evaluate(() => { const bk = SupC1.get('banco', {}); bk.notas['supuesto_T2I:nueva'] = { texto: 'x', ts: Date.now() }; SupC1.set('banco', bk); });
+        await a.waitForTimeout(6000);
+        const tras3 = drive.est.subidas;
+        await a.evaluate(() => SupC1.set('sync-ultima', Date.now() - 5 * 60000)); await a.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'supc1:sync-ultima' })));
+        const texto2 = await a.textContent('#sync-icono-tarjeta');
+        await ca.close();
+        return (tras1 === 1 && tras2 === 1 && tras3 === 2 && /Sincronizado ahora mismo/.test(texto) && /hace 5 min/.test(texto2)) || JSON.stringify({ tras1, tras2, tras3, texto, texto2 });
     });
     await caso('fusión: los tests a medias se unen, gana el más reciente y terminarlo lo borra en el otro dispositivo', async () => {
         const c = (ts, n) => ({ v: 1, ts, a: { 0: n } });

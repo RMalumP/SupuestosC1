@@ -171,9 +171,17 @@
     function leerSid() { try { return W.localStorage.getItem(K_SID) || null; } catch (e) { return null; } }
     function guardarSid(v) { try { W.localStorage.setItem(K_SID, v); } catch (e) { /* ignorar */ } }
     function borrarSid() { try { W.localStorage.removeItem(K_SID); } catch (e) { /* ignorar */ } }
+    // Una petición que no contesta no debe dejar «Sincronizando…» para siempre (redes móviles que se quedan colgadas)
+    var PLAZO_RED = 20000;
+    function pedir(url, opciones) {
+        if (!W.AbortController) return W.fetch(url, opciones);
+        var c = new W.AbortController(), t = setTimeout(function () { c.abort(); }, PLAZO_RED);
+        opciones.signal = c.signal;
+        return W.fetch(url, opciones).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+    }
     function servidor(ruta, datos) {
         var caido = function (m) { marcarCaido(); var e = new Error(m); e.caido = true; return e; };
-        return W.fetch(SRV + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), cache: 'no-store' }).then(function (r) {
+        return pedir(SRV + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), cache: 'no-store' }).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (j) {
                 if (r.ok) return j;
                 if (r.status >= 500) throw caido('servidor ' + (j.error || r.status));
@@ -232,7 +240,7 @@
     function drive(token, ruta, opciones) {
         opciones = opciones || {}; opciones.cache = 'no-store';      // nunca una copia antigua guardada por el navegador
         opciones.headers = Object.assign({ Authorization: 'Bearer ' + token }, opciones.headers || {});
-        return W.fetch(API + ruta, opciones).then(function (r) {
+        return pedir(API + ruta, opciones).then(function (r) {
             if (!r.ok) return r.text().then(function (t) { var e = new Error('drive ' + r.status); e.estado = r.status; e.detalle = t.slice(0, 200); throw e; });
             return r;
         });
@@ -257,13 +265,20 @@
         drive(token, '/drive/v3/about?fields=user(emailAddress)').then(function (r) { return r.json(); })
             .then(function (j) { if (j && j.user && j.user.emailAddress) S.set(K_CUENTA, j.user.emailAddress); }).catch(function () { /* ignorar */ });
     }
+    // Texto JSON con las claves ordenadas, para saber si dos copias son iguales
+    function canon(v) {
+        if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+        if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+        return JSON.stringify(v === undefined ? null : v);
+    }
     function sincronizar(interactivo, reintento) {
         var token;
         return (srvOn() ? Promise.resolve() : cargarGoogle()).then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; recordarCuenta(t); return buscar(t); }).then(function (f) {
             return (f ? descargar(token, f.id) : Promise.resolve(null)).then(function (remoto) {
-                var local = leerLocal(), fusion = mezclarTodo(local, remoto), nov = novedades(local, fusion);
-                escribirLocal(fusion);
-                return subir(token, f && f.id, fusion).then(function () {
+                var local = leerLocal(), fusion = mezclarTodo(local, remoto), nov = novedades(local, fusion), cf = canon(fusion);
+                if (canon(local) !== cf) escribirLocal(fusion);
+                // si Drive ya tiene exactamente lo mismo, no se vuelve a subir (es lo más lento)
+                return (f && remoto && canon(remoto) === cf ? Promise.resolve() : subir(token, f && f.id, fusion)).then(function () {
                     S.set(K_ULT, Date.now());
                     return { nov: nov, primera: !f };
                 });
@@ -344,7 +359,11 @@
         S.set = function (k, v) { set.call(S, k, v); if (!aplicando && sesion() && claves.test(k)) programar(); };
         S.del = function (k) { del.call(S, k); if (!aplicando && sesion() && claves.test(k)) programar(); };
         // el acceso es compartido entre pestañas: si otra lo renueva, esta vigila la nueva caducidad
-        W.addEventListener('storage', function (e) { if (e.key === K_TOK && sesion()) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); } });
+        W.addEventListener('storage', function (e) {
+            if (e.key === K_TOK && sesion()) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); }
+            if (e.key === 'supc1:' + K_ULT && sesion() && !enCurso) { if (estado !== 'ok') { estado = 'ok'; pintarIcono(); } refrescarHora(); }      // otra pestaña acaba de sincronizar
+        });
+        setInterval(refrescarHora, 30000);
         doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && sesion() && !enCurso) { if (reloj) { clearTimeout(reloj); reloj = null; } auto(); } });
     }
     function cerrarSesion() {
@@ -477,6 +496,19 @@
     }
     var TEXTO_ESTADO = { ok: 'Sincronizado', sincronizando: 'Sincronizando…', reconectar: 'Sincronización cortada: se reconecta con tu próximo toque', error: 'No se pudo sincronizar (se reintentará)' };
     var ICONO_ESTADO = { ok: '☁✔', sincronizando: '☁⟳', reconectar: '☁⚠', error: '☁⚠' };
+    function textoCorto(e, ult) {
+        if (e === 'sincronizando') return 'Sincronizando…';
+        if (e === 'reconectar') return 'Sincronización cortada';
+        if (e === 'error') return 'No se pudo sincronizar';
+        return ult ? 'Sincronizado ' + hace(ult) : 'Conectado';
+    }
+    // «hace X min» al día, aunque no haya ninguna sincronización nueva
+    function refrescarHora() {
+        var ic = $('sync-icono-tarjeta'); if (!ic || !sesion()) return;
+        var e = estado === 'fuera' ? 'ok' : estado, ult = S.get(K_ULT, null);
+        ic.textContent = ICONO_ESTADO[e] + ' ' + textoCorto(e, ult);
+        ic.title = TEXTO_ESTADO[e] + (ult ? ' · última vez: ' + hace(ult) : '') + '. Se sincroniza solo, también los tests a medias.';
+    }
     function pintarTarjeta() {
         var cont = $('estudio-sync'); if (!cont) return;
         while (cont.firstChild) cont.removeChild(cont.firstChild);
@@ -487,7 +519,7 @@
         if (sesion()) {
             t.className = 'sync-tarjeta sync-compacta';
             var e = estado === 'fuera' ? 'ok' : estado;
-            var ic = el('strong', 'sync-conectado', ICONO_ESTADO[e] + ' Conectado'); ic.id = 'sync-icono-tarjeta';
+            var ic = el('strong', 'sync-conectado', ICONO_ESTADO[e] + ' ' + textoCorto(e, ult)); ic.id = 'sync-icono-tarjeta';
             ic.title = TEXTO_ESTADO[e] + (ult ? ' · última vez: ' + hace(ult) : '') + '. Se sincroniza solo, también los tests a medias.';
             txt.appendChild(ic);
             var ahora = el('button', 'btn-link', e === 'reconectar' ? 'Reconectar' : 'Sincronizar ahora'); ahora.type = 'button'; ahora.id = 'sync-ahora';
