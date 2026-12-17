@@ -34,13 +34,20 @@ const FILE = 'https://www.googleapis.com/auth/drive.file';
 // y la palabra con la que vuelve el código en la dirección (#palabra=…)
 const APPS = {
     supuestosc1: { id: 'GOOGLE_CLIENT_ID', secreto: 'GOOGLE_CLIENT_SECRET', alcances: [APPDATA], frag: 'supc1sync' },
-    gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE], frag: 'gpsync' }
+    gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE], frag: 'gpsync',
+        // la extensión del navegador vuelve a su dirección especial (identity.getRedirectURL): solo la de ESTA extensión
+        volver: ['https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org',          // Chrome, Edge, Brave (identificador fijo por la clave)
+            'https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org']   // Firefox (SHA-1 de gpapers@rmalump.github.io)
+    }
 };
+// La extensión llama a /canjear y /token desde su proceso de fondo (origen chrome-extension:// o moz-extension://, que en Firefox cambia en
+// cada instalación). Sin un código o una llave válidos no consigue nada, y esos solo llegan a las direcciones de vuelta de arriba.
+const ORIGEN_EXT = /^(chrome-extension:\/\/agabhccdhabdhmoeifaigcphlpcjmooi|moz-extension:\/\/[0-9a-f-]{36})$/;
 function laApp(env, nombre) {
     nombre = nombre || 'supuestosc1';
     const a = Object.prototype.hasOwnProperty.call(APPS, nombre) ? APPS[nombre] : null;
     if (!a || !env[a.id] || !env[a.secreto]) return null;
-    return { nombre, id: env[a.id], secreto: env[a.secreto], alcances: a.alcances, frag: a.frag };
+    return { nombre, id: env[a.id], secreto: env[a.secreto], alcances: a.alcances, frag: a.frag, volver: a.volver || [] };
 }
 const VIDA_ESTADO = 15 * 60000;     // tiempo para completar la pantalla de Google
 const VIDA_CODIGO = 10 * 60000;     // tiempo para canjear el código al volver a la web
@@ -70,7 +77,7 @@ async function descifrar(env, uso, texto) {
 }
 
 const origenes = env => String(env.ORIGENES || '').split(',').map(s => s.trim()).filter(Boolean);
-function permitido(env, url) { try { return origenes(env).includes(new URL(url).origin); } catch (e) { return false; } }
+function permitido(env, url, app) { try { const o = new URL(url).origin; return origenes(env).includes(o) || !!(app && app.volver.includes(o)); } catch (e) { return false; } }
 function json(datos, estado, cors) { return new Response(JSON.stringify(datos), { status: estado || 200, headers: Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, cors || {}) }); }
 function pagina(texto, estado) {
     return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Servidor de sesión</title><p style="font:16px sans-serif;margin:2em">' + texto + '</p>',
@@ -89,7 +96,7 @@ async function entrar(req, env) {
     const u = new URL(req.url), volver = u.searchParams.get('volver') || '', estado = u.searchParams.get('estado') || '';
     const app = laApp(env, u.searchParams.get('app'));
     if (!app) return pagina('Aplicación desconocida o sin configurar.');
-    if (!permitido(env, volver)) return pagina('Dirección de vuelta no permitida.');
+    if (!permitido(env, volver, app)) return pagina('Dirección de vuelta no permitida.');
     if (!/^[\w-]{8,100}$/.test(estado)) return pagina('Falta el estado.');
     const pedidos = String(u.searchParams.get('alcance') || '').split(/[\s,]+/).filter(Boolean);
     if (pedidos.some(a => !app.alcances.includes(a))) return pagina('Permiso no permitido para esta aplicación.');
@@ -107,7 +114,7 @@ async function callback(req, env) {
     const u = new URL(req.url);
     const st = await descifrar(env, 'estado', u.searchParams.get('state'));
     const app = st && laApp(env, st.a);
-    if (!st || !app || Date.now() - st.t > VIDA_ESTADO || !permitido(env, st.v)) return pagina('El enlace ha caducado. Vuelve a la web y pulsa otra vez «Sincronizar».');
+    if (!st || !app || Date.now() - st.t > VIDA_ESTADO || !permitido(env, st.v, app)) return pagina('El enlace ha caducado. Vuelve a la web y pulsa otra vez «Sincronizar».');
     const fallo = error => irA(conFragmento(st.v, { [app.frag + '_error']: error, estado: st.e }));
     if (u.searchParams.get('error')) return fallo(u.searchParams.get('error').slice(0, 40));
     const r = await google(TOKEN, {
@@ -149,7 +156,7 @@ export default {
             if (req.method === 'GET' && ruta === '/callback') return await callback(req, env);
             if (req.method === 'GET' && ruta === '/') return pagina('Servidor de sesión (' + Object.keys(APPS).filter(n => laApp(env, n)).join(', ') + '): funciona.', 200);
             const origen = req.headers.get('Origin') || '';
-            if (!origenes(env).includes(origen)) return json({ error: 'origen' }, 403);
+            if (!origenes(env).includes(origen) && !ORIGEN_EXT.test(origen)) return json({ error: 'origen' }, 403);
             const cors = { 'Access-Control-Allow-Origin': origen, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
             if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
             if (req.method !== 'POST') return json({ error: 'metodo' }, 405, cors);
