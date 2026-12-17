@@ -35,5 +35,5 @@
 window.SUPC1_SYNC = {
     clientId: "592644810471-sahcfa82q4vlaql6a01m1psh4vm3td7q.apps.googleusercontent.com",                       // 1234567890-abc...apps.googleusercontent.com
     archivo: "supc1-sync.json",           // nombre del archivo dentro de la carpeta oculta de Drive
-    servidor: ""                          // dirección del servidor de sesión (servidor/LEEME.md); vacío = sin servidor
+    servidor: "https://supuestosc1-sesion.raul110082.workers.dev"                          // dirección del servidor de sesión (servidor/LEEME.md); vacío = sin servidor
 };
