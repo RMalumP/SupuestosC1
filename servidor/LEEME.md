@@ -15,19 +15,19 @@ un permiso duradero de Google y da a la web un acceso nuevo cada hora, sin venta
   descifrarla. Los datos (supuestos, papers) nunca pasan por él: van directamente del
   navegador a Google Drive.
 - **El código** es `servidor/worker.mjs`, que va en este mismo repositorio.
-- **Su dirección:** `https://rmalump-sesion.raul110082.workers.dev`
+- **Su dirección:** `https://supuestosc1-sesion.raul110082.workers.dev`
 
 ---
 
-## 1. Crear el servidor en Cloudflare
+## 1. El servidor en Cloudflare (`supuestosc1-sesion`)
 
 1. Entra en https://dash.cloudflare.com, ve a **Compute (Workers)** → **Workers & Pages**
-   y pulsa **Create** → **Start with Hello World!**
-2. En **Worker name** escribe `rmalump-sesion` y pulsa **Deploy**.
-3. Pulsa **Edit code**, sustituye todo el código por el de `servidor/worker.mjs` y pulsa
+   y abre **supuestosc1-sesion**. Si es la primera vez, créalo con **Create** →
+   **Start with Hello World!**, con ese nombre.
+2. Pulsa **Edit code**, sustituye todo el código por el de `servidor/worker.mjs` y pulsa
    **Deploy**.
-4. Ve a **Settings** → **Variables and Secrets** → **Add**, deja marcado **Production** y
-   añade estas variables:
+3. Ve a **Settings** → **Variables and Secrets**. Con el lápiz ✏ se cambia una variable y
+   con **Add** se añade una nueva. Deja marcado **Production**. Tienen que quedar estas:
 
    | Nombre (Key)            | Secret | Valor |
    |-------------------------|--------|-------|
@@ -39,7 +39,7 @@ un permiso duradero de Google y da a la web un acceso nuevo cada hora, sin venta
    | `GPAPERS_CLIENT_SECRET` | ☑ | el secreto del cliente de GPapers (`GOCSPX-…`, de **su** proyecto de Google Cloud) |
 
    **No cambies nunca `CLAVE`**: si la cambias, todo el mundo tendrá que reconectar una vez.
-5. Comprueba que funciona: abre la dirección del servidor en el navegador. Debe decir
+4. Comprueba que funciona: abre la dirección del servidor en el navegador. Debe decir
    «Servidor de sesión (supuestosc1, gpapers): funciona». Si falta una de las dos apps en
    el paréntesis, revisa sus dos variables.
 
@@ -52,7 +52,7 @@ de https://console.cloud.google.com.
 1. Ve a **APIs y servicios → Credenciales** (o **Google Auth Platform → Clientes**) y
    abre el ID de cliente de tipo «Aplicación web».
 2. En **URI de redireccionamiento autorizados** añade:
-   `https://rmalump-sesion.raul110082.workers.dev/callback`
+   `https://supuestosc1-sesion.raul110082.workers.dev/callback`
 3. Copia el **Secreto del cliente**. Si no se ve, pulsa **Agregar secreto** y cópialo en
    ese momento, porque solo se muestra una vez.
 4. Pulsa **Guardar**.
@@ -69,7 +69,7 @@ de https://console.cloud.google.com.
 - **GPapers:** el campo `SY_CFG.server` de `js/drive.js`, y la CSP (`connect-src`) de
   `index.html`.
 
-Ya apuntan a `https://rmalump-sesion.raul110082.workers.dev`. Si cambias la dirección,
+Ya apuntan a `https://supuestosc1-sesion.raul110082.workers.dev`. Si cambias la dirección,
 hay que cambiarla en los tres sitios y subir la versión de cada web.
 
 **Qué notarán los usuarios:** quien ya estaba conectado verá una vez el aviso de
