@@ -106,6 +106,8 @@
     var K_ULT = 'sync-ultima', K_NO = 'sync-explicacion-no', K_SES = 'sync-sesion';
     var K_TOK = 'supc1:sync-token';       // acceso temporal de Google (1 hora), compartido entre pestañas y páginas
     var K_INT = 'supc1:sync-intento';     // cuándo fue el último intento de renovarlo sin ventana (para no insistir)
+    var K_CUENTA = 'sync-cuenta';         // correo de la cuenta de Google conectada: se le indica a Google para que no pregunte cuál usar
+    var RENOVAR_ANTES = 10 * 60000;       // en los últimos 10 minutos del acceso, el siguiente toque lo renueva antes de que caduque
 
     function leerLocal() {
         var prog = {};
@@ -141,10 +143,11 @@
 
     /* ─── Sesión: se recuerda hasta pulsar «Cerrar sesión» ─── */
     var sesion = function () { return !!S.get(K_SES, null); };
-    function tokenGuardado() {
-        try { var t = JSON.parse(W.localStorage.getItem(K_TOK)); if (t && t.t && t.exp > Date.now()) return t.t; } catch (e) { /* ignorar */ }
+    function tokenInfo() {
+        try { var t = JSON.parse(W.localStorage.getItem(K_TOK)); if (t && t.t && t.exp > Date.now()) return t; } catch (e) { /* ignorar */ }
         return null;
     }
+    function tokenGuardado() { var t = tokenInfo(); return t ? t.t : null; }
     function guardarToken(t, seg) {
         var exp = Date.now() + Math.max(60, (seg || 3600) - 60) * 1000;
         try { W.localStorage.setItem(K_TOK, JSON.stringify({ t: t, exp: exp })); } catch (e) { /* ignorar */ }
@@ -163,16 +166,19 @@
         });
     }
     // interactivo=false: renovar el acceso sin ventana (solo funciona si la persona ya dio el permiso y sigue con la sesión de Google abierta)
-    function pedirPermiso(interactivo) {
-        var previo = tokenGuardado(); if (previo) return Promise.resolve(previo);
+    // forzar=true: pide un acceso nuevo aunque el guardado siga valiendo (para renovarlo antes de que caduque)
+    function pedirPermiso(interactivo, forzar) {
+        var previo = forzar ? null : tokenGuardado(); if (previo) return Promise.resolve(previo);
         return new Promise(function (ok, ko) {
             var plazo = interactivo ? null : setTimeout(function () { ko(new Error('silencio')); }, 15000);
             var fin = function () { if (plazo) clearTimeout(plazo); };
-            var cli = W.google.accounts.oauth2.initTokenClient({
+            var conf = {
                 client_id: C.clientId, scope: 'https://www.googleapis.com/auth/drive.appdata',
                 callback: function (r) { fin(); if (r && r.access_token) { guardarToken(r.access_token, +r.expires_in); ok(r.access_token); } else ko(new Error(r && r.error || 'denegado')); },
                 error_callback: function (e) { fin(); ko(new Error(e && e.type || 'cerrada')); }
-            });
+            };
+            var cuenta = S.get(K_CUENTA, null); if (cuenta) conf.login_hint = cuenta;
+            var cli = W.google.accounts.oauth2.initTokenClient(conf);
             cli.requestAccessToken({ prompt: interactivo ? '' : 'none' });
         });
     }
@@ -198,9 +204,15 @@
         return drive(token, '/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + lim }, body: multi });
     }
 
+    // Apunta el correo de la cuenta conectada (una vez); si Google no lo da, no pasa nada
+    function recordarCuenta(token) {
+        if (S.get(K_CUENTA, null)) return;
+        drive(token, '/drive/v3/about?fields=user(emailAddress)').then(function (r) { return r.json(); })
+            .then(function (j) { if (j && j.user && j.user.emailAddress) S.set(K_CUENTA, j.user.emailAddress); }).catch(function () { /* ignorar */ });
+    }
     function sincronizar(interactivo, reintento) {
         var token;
-        return cargarGoogle().then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; return buscar(t); }).then(function (f) {
+        return cargarGoogle().then(function () { return pedirPermiso(interactivo); }).then(function (t) { token = t; recordarCuenta(t); return buscar(t); }).then(function (f) {
             return (f ? descargar(token, f.id) : Promise.resolve(null)).then(function (remoto) {
                 var local = leerLocal(), fusion = mezclarTodo(local, remoto), nov = novedades(local, fusion);
                 escribirLocal(fusion);
@@ -218,11 +230,28 @@
     /* ─── Sincronización automática (con la sesión recordada) ─── */
     var estado = 'fuera';       // fuera · ok · sincronizando · reconectar · error
     var enCurso = false, pendiente = false, reloj = null;
-    var AVISO_ESPERA = 60000, GESTO_ESPERA = 15000, aCaducar = null;
-    // Cuando caduca el acceso (1 hora) se intenta renovar solo; si el navegador lo impide, queda el aviso y se reintenta con el siguiente toque
+    var AVISO_ESPERA = 60000, GESTO_ESPERA = 15000, aCaducar = null, aRenovar = null;
+    // El acceso de Google dura 1 hora. En sus últimos 10 minutos, el siguiente toque lo renueva sin que se note (el navegador
+    // solo deja abrir la ventana de Google justo después de un toque). Si aun así caduca, se intenta renovar solo; si el
+    // navegador lo impide, queda el aviso y se reintenta con el siguiente toque.
     function vigilarCaducidad(exp) {
         if (aCaducar) clearTimeout(aCaducar);
+        if (aRenovar) clearTimeout(aRenovar);
         aCaducar = setTimeout(function () { aCaducar = null; if (sesion() && !tokenGuardado()) auto(); }, Math.max(1000, exp - Date.now() + 500));
+        aRenovar = setTimeout(function () { aRenovar = null; armarRenovacion(); }, Math.max(0, exp - RENOVAR_ANTES - Date.now()));
+    }
+    var renovacionArmada = false;
+    function armarRenovacion() {
+        if (renovacionArmada) return; renovacionArmada = true;
+        var h = function () {
+            var t = tokenInfo();
+            if (!sesion() || !t || t.exp - Date.now() > RENOVAR_ANTES) { quitar(); return; }     // sin sesión, ya caducado (lo lleva el aviso) u otra pestaña ya lo renovó
+            if (enCurso || Date.now() - ultimoIntento() < GESTO_ESPERA || !(W.google && W.google.accounts && W.google.accounts.oauth2)) return;
+            quitar(); anotarIntento();
+            pedirPermiso(false, true).catch(function () { /* sigue valiendo el acceso actual; al caducar se avisa como siempre */ });
+        };
+        var quitar = function () { renovacionArmada = false; ['click', 'keydown'].forEach(function (t) { doc.removeEventListener(t, h, true); }); };
+        ['click', 'keydown'].forEach(function (t) { doc.addEventListener(t, h, true); });
     }
     function auto(conGesto) {
         if (!sesion()) return;
@@ -253,18 +282,21 @@
             if (enCurso || Date.now() - ultimoIntento() < GESTO_ESPERA) return;
             quitar(); auto(true);
         };
-        var quitar = function () { gestoArmado = false; ['pointerdown', 'keydown'].forEach(function (t) { doc.removeEventListener(t, h, true); }); };
-        ['pointerdown', 'keydown'].forEach(function (t) { doc.addEventListener(t, h, true); });
+        // «click» y no «pointerdown»: en el móvil el navegador solo deja abrir la ventana de Google al terminar el toque
+        var quitar = function () { gestoArmado = false; ['click', 'keydown'].forEach(function (t) { doc.removeEventListener(t, h, true); }); };
+        ['click', 'keydown'].forEach(function (t) { doc.addEventListener(t, h, true); });
     }
     function programar() { if (reloj) clearTimeout(reloj); reloj = setTimeout(function () { reloj = null; auto(); }, 4000); }
     function vigilar() {
         var set = S.set, del = S.del, claves = /^(banco$|prog:|curso:|cursoborr:)/;
         S.set = function (k, v) { set.call(S, k, v); if (!aplicando && sesion() && claves.test(k)) programar(); };
         S.del = function (k) { del.call(S, k); if (!aplicando && sesion() && claves.test(k)) programar(); };
+        // el acceso es compartido entre pestañas: si otra lo renueva, esta vigila la nueva caducidad
+        W.addEventListener('storage', function (e) { if (e.key === K_TOK && sesion()) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); } });
         doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && sesion() && !enCurso) { if (reloj) { clearTimeout(reloj); reloj = null; } auto(); } });
     }
     function cerrarSesion() {
-        var terminar = function () { S.del(K_SES); S.del(K_ULT); olvidarToken(); estado = 'fuera'; pintarTarjeta(); pintarIcono(); };
+        var terminar = function () { S.del(K_SES); S.del(K_ULT); S.del(K_CUENTA); olvidarToken(); estado = 'fuera'; pintarTarjeta(); pintarIcono(); };
         var t = tokenGuardado();
         var tener = t ? Promise.resolve(t) : cargarGoogle().then(function () { return pedirPermiso(false); });
         tener.then(function (tk) {
@@ -311,7 +343,7 @@
         c.appendChild(lista('ul', [
             'Si no se abre la ventana de Google, permite las ventanas emergentes para esta página y vuelve a intentarlo.',
             'Puedes sincronizar cuando quieras para ponerte al día; los datos de los dos dispositivos se <strong>combinan</strong>, no se pierde nada.',
-            '<strong>Cada hora, Google corta el acceso</strong> por seguridad. Si pasa, verás un icono de aviso (☁⚠) y la web intentará reconectarse sola; con tu siguiente toque o clic puede verse un instante la ventana de Google. Cuando lo consiga, el icono desaparece. Mientras tanto no pierdes nada: tus datos siguen guardados en el dispositivo y se envían al reconectar.',
+            'Por seguridad, <strong>Google da el acceso por una hora</strong>. Mientras usas la web se renueva solo con uno de tus toques, antes de que se corte (puede verse un instante la ventana de Google). Si la dejas más de una hora sin usar, verás un icono de aviso (☁⚠) y se reconecta con tu siguiente toque o clic. Mientras tanto no pierdes nada: tus datos siguen guardados en el dispositivo y se envían al reconectar.',
             'Para dejar de usarlo: en tu cuenta de Google → Seguridad → «Conexiones con aplicaciones y servicios de terceros» quita «Supuestos C1».'
         ]));
         var etq = el('label', 'sync-no-mas'); var chk = el('input'); chk.type = 'checkbox'; chk.id = 'sync-no-mas';
@@ -430,7 +462,7 @@
     function iniciar() {
         if (!C.clientId) return;      // apagado
         vigilar(); pintarTarjeta(); pintarIcono();
-        if (sesion()) auto();
+        if (sesion()) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); auto(); }
         var av = doc.querySelector('.aviso-privado span');
         if (av) av.textContent += ' Si activas la sincronización, la copia se guarda en una carpeta oculta de tu propio Google Drive, que solo tú puedes ver.';
     }

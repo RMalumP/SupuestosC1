@@ -666,6 +666,29 @@ async function sync() {
         await ctx.close();
         return (aviso === 1 && token && vuelve === 0) || JSON.stringify({ aviso, token, vuelve });
     });
+    await caso('antes de que caduque el acceso, el siguiente toque lo renueva sin aviso y con la cuenta indicada', async () => {
+        const drive = driveFalso();
+        const ctx = await dispositivo(drive, () => {
+            if (localStorage.getItem('supc1:sembrado')) return; localStorage.setItem('supc1:sembrado', '1');
+            localStorage.setItem('supc1:sync-sesion', JSON.stringify({ ts: 1 }));
+            localStorage.setItem('supc1:sync-cuenta', JSON.stringify('yo@example.com'));
+            localStorage.setItem('supc1:sync-token', JSON.stringify({ t: 'viejo', exp: Date.now() + 5 * 60000 }));
+        });
+        await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body:
+            'window.__pedidos=[];window.google={accounts:{oauth2:{initTokenClient:function(c){return{requestAccessToken:function(o){window.__pedidos.push({hint:c.login_hint,prompt:o&&o.prompt});setTimeout(function(){' +
+            'c.callback({access_token:"nuevo",expires_in:3600})},30)}}}}}};' }));
+        const pg = await abrir(ctx, 'index.html');
+        await pg.waitForFunction(() => !!(window.google && window.google.accounts), null, { timeout: 8000 });
+        await pg.evaluate(() => localStorage.setItem('supc1:sync-intento', '1'));
+        await pg.mouse.click(5, 5);
+        await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('supc1:sync-token')) || {}).t === 'nuevo', null, { timeout: 8000 }).catch(() => {});
+        const tok = await pg.evaluate(() => JSON.parse(localStorage.getItem('supc1:sync-token')));
+        const pedidos = await pg.evaluate(() => window.__pedidos), aviso = await hay(pg, '#sync-icono');
+        await ctx.close();
+        const renovado = tok && tok.t === 'nuevo' && tok.exp - Date.now() > 50 * 60000;
+        const ultimo = pedidos[pedidos.length - 1] || {};
+        return (renovado && ultimo.hint === 'yo@example.com' && ultimo.prompt === 'none' && aviso === 0) || JSON.stringify({ tok, pedidos, aviso });
+    });
     await caso('si Google no concede el permiso, el mensaje es claro y no se toca nada', async () => {
         const drive = driveFalso(), ctx = await dispositivo(drive, SIEMBRA_A, { deniega: true }); const pg = await abrir(ctx, 'mi-estudio.html');
         await pulsarSync(pg); await pg.click('.sync-explicacion .btn-primary'); await pg.waitForSelector('.sync-proceso h3:has-text("No se ha podido sincronizar")', { timeout: 8000 });
