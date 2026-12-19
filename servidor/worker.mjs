@@ -30,13 +30,14 @@ const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const APPDATA = 'https://www.googleapis.com/auth/drive.appdata';
 const FILE = 'https://www.googleapis.com/auth/drive.file';
+const ITEM = 'https://www.googleapis.com/auth/drive.item';     // GPapers (en pruebas): carpetas y archivos que el usuario elige en el selector de Google
 // Cada web: nombres de sus variables, permisos que puede pedir (siempre incluye la carpeta oculta)
 // y la palabra con la que vuelve el código en la dirección (#palabra=…)
 const APPS = {
     // dominio: variable opcional con la dirección propia del servidor para esa web (p. ej. https://sesion.supuestosc1.com). Con ella,
     // la pantalla de Google vuelve por esa dirección y dice «Ir a supuestosc1.com» en lugar de «Ir a …workers.dev». Vacía: como siempre
     supuestosc1: { id: 'GOOGLE_CLIENT_ID', secreto: 'GOOGLE_CLIENT_SECRET', alcances: [APPDATA], frag: 'supc1sync', dominio: 'DOMINIO_SUPUESTOSC1' },
-    gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE], frag: 'gpsync', dominio: 'DOMINIO_GPAPERS',
+    gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE, ITEM], frag: 'gpsync', dominio: 'DOMINIO_GPAPERS',
         // la extensión del navegador vuelve a su dirección especial (identity.getRedirectURL): solo la de ESTA extensión
         volver: ['https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org',          // Chrome, Edge, Brave (identificador fijo por la clave)
             'https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org']   // Firefox (SHA-1 de gpapers@rmalump.github.io)

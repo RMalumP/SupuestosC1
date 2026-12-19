@@ -861,6 +861,15 @@ async function servidorSesion() {
                 canje.client_secret === 'gpsecreto' && /drive\.file/.test(j.scope) && t.status === 200 && refresco.client_id === 'gpid' && refresco.client_secret === 'gpsecreto') ||
                 JSON.stringify({ sc, loc, canje, j, refresco });
         });
+        await caso('GPapers (en pruebas) puede pedir drive.file y drive.item a la vez; Supuestos C1 no puede pedir drive.item', async () => {
+            const al = encodeURIComponent('https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.item');
+            const e = await get('/entrar?app=gpapers&estado=abcdefgh12&alcance=' + al + '&volver=' + encodeURIComponent('https://rmalump.github.io/GPapers/'));
+            const sc = e.status === 302 ? new URL(e.headers.get('location')).searchParams.get('scope') : '';
+            const s1 = await get('/entrar?estado=abcdefgh12&alcance=' + encodeURIComponent('https://www.googleapis.com/auth/drive.item') + '&volver=' + encodeURIComponent(WEB + '/'));
+            const otro = await get('/entrar?app=gpapers&estado=abcdefgh12&alcance=' + encodeURIComponent('https://www.googleapis.com/auth/drive') + '&volver=' + encodeURIComponent('https://rmalump.github.io/GPapers/'));
+            return (sc.split(' ').join() === 'https://www.googleapis.com/auth/drive.appdata,https://www.googleapis.com/auth/drive.file,https://www.googleapis.com/auth/drive.item' && s1.status === 400 && otro.status === 400) ||
+                JSON.stringify({ st: e.status, sc, s1: s1.status, otro: otro.status });
+        });
         await caso('la extensión de GPapers vuelve a su dirección; otra extensión no puede', async () => {
             const ir = v => get('/entrar?app=gpapers&estado=abcdefgh12&volver=' + encodeURIComponent(v));
             const ch = await ir('https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/'), ff = await ir('https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org/');
