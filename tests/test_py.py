@@ -29,7 +29,7 @@ def copia_del_proyecto():
     d = Path(tempfile.mkdtemp(prefix="supc1_"))
     shutil.copytree(PY, d / "Py", ignore=shutil.ignore_patterns("__pycache__", "*.bak"))
     shutil.copytree(RAIZ / "supuestos", d / "supuestos")
-    for f in ("sw.js", "index.html", "mi-estudio.html", "privacidad.html", "manifest.webmanifest"):
+    for f in ("sw.js", "index.html", "mi-estudio.html", "privacidad.html", "condiciones.html", "manifest.webmanifest"):
         shutil.copy(RAIZ / f, d / f)
     for carpeta in ("js", "css", "datos", "config"):
         shutil.copytree(RAIZ / carpeta, d / carpeta)
