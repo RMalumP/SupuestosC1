@@ -74,6 +74,19 @@ def validar_supuesto(ruta, motor_actual):
         texto = re.sub(r"^Pregunta \d+: ", "", h.texto)
         (err if h.nivel == "error" else aviso)(donde, texto[:1].lower() + texto[1:])
 
+    # Ninguna pregunta debe mostrar menos de 4 opciones en el examen
+    # (ni por tener menos opciones escritas ni por un «respuestas» que las recorte).
+    glob_r = int((d.get("config") or {}).get("respuestas") or 0)
+    if 0 < glob_r < 4:
+        err(nom, "config.respuestas = %d: el examen mostraría menos de 4 opciones" % glob_r)
+    for i, p in enumerate(d.get("preguntas") or [], 1):
+        opciones = [o for o in (p.get("a") or []) if str(o).strip()]
+        r = int(p.get("respuestas") or 0) or glob_r or len(opciones)
+        if min(r, len(opciones)) < 4:
+            err("%s, pregunta %d" % (nom, i),
+                "solo se mostrarían %d opciones (tiene %d escritas, respuestas = %s); deben verse 4"
+                % (min(r, len(opciones)), len(opciones), p.get("respuestas")))
+
     env = d.get("envio") or {}
     if not str(env.get("url", "")).startswith("https://docs.google.com/forms/"):
         aviso(nom, "envio.url no apunta a un formulario de Google (no se enviarán resultados)")
