@@ -32,6 +32,7 @@ const PRECACHE_BASE = [
   "privacidad.html",
   "condiciones.html",
   "js/pwa.js",
+  "js/migracion.js",
   "js/app-menu.js",
   "js/app-supuesto.js",
   "js/motor-supuesto.js",
