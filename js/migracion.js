@@ -6,7 +6,7 @@
 (function () {
   var DOMINIO = 'supuestosc1.com';
   var PUENTE = 'https://rmalump.github.io/Migrar/';
-  var MARCA = 'supc1:migracion-github';
+  var MARCA = 'supc1:migracion-github-2';   // nueva marca: reintenta quien pasó con la ruta rota
   var PREFIJO = '#supc1-migra=';
   try {
     var h = location.hostname.replace(/^www\./, '');
