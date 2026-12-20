@@ -872,12 +872,12 @@ async function servidorSesion() {
         });
         await caso('la extensión de GPapers vuelve a su dirección; otra extensión no puede', async () => {
             const ir = v => get('/entrar?app=gpapers&estado=abcdefgh12&volver=' + encodeURIComponent(v));
-            const ch = await ir('https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/'), ff = await ir('https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org/');
+            const ch = await ir('https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/'), ch2 = await ir('https://nhbadmkaafllgfbjnkbabkkjflgpjoob.chromiumapp.org/'), ff = await ir('https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org/');
             const otra = await ir('https://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.chromiumapp.org/'), supu = await get('/entrar?estado=abcdefgh12&volver=' + encodeURIComponent('https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/'));
             const api = o => post('/token', { sid: 'x' }, o);
-            const [a1, a2, a3] = [await api('chrome-extension://agabhccdhabdhmoeifaigcphlpcjmooi'), await api('moz-extension://12345678-1234-1234-1234-123456789abc'), await api('chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')];
-            return (ch.status === 302 && ff.status === 302 && otra.status === 400 && supu.status === 400 && a1.status === 401 && a2.status === 401 && a3.status === 403) ||
-                [ch.status, ff.status, otra.status, supu.status, a1.status, a2.status, a3.status].join();
+            const [a1, a1b, a2, a3] = [await api('chrome-extension://agabhccdhabdhmoeifaigcphlpcjmooi'), await api('chrome-extension://nhbadmkaafllgfbjnkbabkkjflgpjoob'), await api('moz-extension://12345678-1234-1234-1234-123456789abc'), await api('chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')];
+            return (ch.status === 302 && ch2.status === 302 && a1b.status === 401 && ff.status === 302 && otra.status === 400 && supu.status === 400 && a1.status === 401 && a2.status === 401 && a3.status === 403) ||
+                [ch.status, ch2.status, a1b.status, ff.status, otra.status, supu.status, a1.status, a2.status, a3.status].join();
         });
         await caso('una app no puede pedir permisos que no son suyos, ni una app desconocida', async () => {
             const a = await get('/entrar?estado=abcdefgh12&alcance=' + encodeURIComponent('https://www.googleapis.com/auth/drive.file') + '&volver=' + encodeURIComponent(WEB + '/'));

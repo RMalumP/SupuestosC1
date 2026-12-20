@@ -39,13 +39,14 @@ const APPS = {
     supuestosc1: { id: 'GOOGLE_CLIENT_ID', secreto: 'GOOGLE_CLIENT_SECRET', alcances: [APPDATA], frag: 'supc1sync', dominio: 'DOMINIO_SUPUESTOSC1' },
     gpapers: { id: 'GPAPERS_CLIENT_ID', secreto: 'GPAPERS_CLIENT_SECRET', alcances: [APPDATA, FILE, ITEM], frag: 'gpsync', dominio: 'DOMINIO_GPAPERS',
         // la extensión del navegador vuelve a su dirección especial (identity.getRedirectURL): solo la de ESTA extensión
-        volver: ['https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org',          // Chrome, Edge, Brave (identificador fijo por la clave)
+        volver: ['https://nhbadmkaafllgfbjnkbabkkjflgpjoob.chromiumapp.org',          // Chrome, Edge, Brave (identificador fijo por la clave nueva, extensión 1.7.0)
+            'https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org',          // el de la clave antigua (perdida), para las instalaciones de antes
             'https://29f691b633a17106385799dea3c46f0ee174e11b.extensions.allizom.org']   // Firefox (SHA-1 de gpapers@rmalump.github.io)
     }
 };
 // La extensión llama a /canjear y /token desde su proceso de fondo (origen chrome-extension:// o moz-extension://, que en Firefox cambia en
 // cada instalación). Sin un código o una llave válidos no consigue nada, y esos solo llegan a las direcciones de vuelta de arriba.
-const ORIGEN_EXT = /^(chrome-extension:\/\/agabhccdhabdhmoeifaigcphlpcjmooi|moz-extension:\/\/[0-9a-f-]{36})$/;
+const ORIGEN_EXT = /^(chrome-extension:\/\/(nhbadmkaafllgfbjnkbabkkjflgpjoob|agabhccdhabdhmoeifaigcphlpcjmooi)|moz-extension:\/\/[0-9a-f-]{36})$/;
 function laApp(env, nombre) {
     nombre = nombre || 'supuestosc1';
     const a = Object.prototype.hasOwnProperty.call(APPS, nombre) ? APPS[nombre] : null;
