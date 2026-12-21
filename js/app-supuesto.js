@@ -52,11 +52,12 @@
        fallarla y sale tras acertarla dos veces seguidas. «memo» evita contar dos
        veces lo mismo dentro de un intento. */
     var memoBanco = {};
-    function anotarResultado(q, i) {
-        if (sinResponder(i)) return;
+    // Anota en «b» (el banco ya leído) y dice si ha cambiado algo; quien llama lo guarda
+    function anotarEnBanco(b, q, i) {
+        if (sinResponder(i)) return false;
         var k = claveDe(q), est = esAcierto(i) ? 'ok' : 'ko';
-        if (memoBanco[k] === est) return;
-        var b = banco(), f = b.falladas[k];
+        if (memoBanco[k] === est) return false;
+        var f = b.falladas[k], cambia = est === 'ko' || !!f;
         if (est === 'ko') {
             f = f || { f: ID, h: k.split(':')[1], t: corto(q), n: 0, ok: 0 };
             f.n++; f.ok = 0; f.ts = Date.now(); b.falladas[k] = f; delete b.borradas['f:' + k];
@@ -64,16 +65,27 @@
             f.ok = (f.ok || 0) + 1;
             if (f.ok >= 2) { delete b.falladas[k]; b.borradas['f:' + k] = Date.now(); } else f.ts = Date.now();
         }
-        memoBanco[k] = est; guardarBanco(b);
+        memoBanco[k] = est;
+        return cambia;
+    }
+    // El banco se lee y se guarda UNA vez para todas: con mucho historial, hacerlo
+    // en cada pregunta dejaba la página parada al corregir.
+    function anotarResultados(indices) {
+        if (!indices.length) return;
+        var b = banco(), cambia = false;
+        indices.forEach(function (i) { if (anotarEnBanco(b, questions[i], i)) cambia = true; });
+        if (cambia) guardarBanco(b);
     }
     // Con «corregir pregunta a pregunta» el alumno ya ve el resultado: se anota
     // enseguida, sin esperar a que corrija el examen entero.
     function anotarReveladas() {
         if (typeof instantFeedback === 'undefined' || !instantFeedback || evaluated) return;
+        var vistas = [];
         questions.forEach(function (q, i) {
             var f = $('feed-' + i);
-            if (f && f.style.display === 'block') anotarResultado(q, i);
+            if (f && f.style.display === 'block' && !sinResponder(i) && memoBanco[claveDe(q)] !== (esAcierto(i) ? 'ok' : 'ko')) vistas.push(i);
         });
+        anotarResultados(vistas);
     }
 
     /* ── Favoritas (corazón). Se pueden desactivar en el supuesto (config.corazon:false, desde el editor
@@ -232,7 +244,7 @@
     }
 
     function alCorregir() {
-        questions.forEach(anotarResultado);
+        anotarResultados(questions.map(function (q, i) { return i; }));
         if (!parcial) registrar();
         borrarCurso();
         quitarBotonesExtra();

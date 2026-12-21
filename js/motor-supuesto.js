@@ -1421,6 +1421,15 @@ function init(mode = 'default', sourceBank = null, opcionesFijas = null) {
     let panelActual       = '';         // id del panel de ese grupo
     let cabeceraPendiente = null;       // cabecera que va DEBAJO del enunciado
 
+    // Etiquetas que llevan el número escrito («Pregunta 4 · …»): si el orden de este
+    // intento no es el del supuesto, ese número contradice al de la tarjeta y no se pinta.
+    const NUM_ETIQUETA = /^\s*Pregunta\s+(\d+)\s*·\s*/i;
+    const otroOrden = questions.some((q, i) => {
+        const m = NUM_ETIQUETA.exec(q.tag || '');
+        return !!m && Number(m[1]) !== i + 1;
+    });
+    const etiquetaDe = q => otroOrden ? q.tag.replace(NUM_ETIQUETA, '') : q.tag;
+
     questions.forEach((q, i) => {
         const bloque = getBlock(q.bloqueId);
 
@@ -1540,7 +1549,7 @@ function init(mode = 'default', sourceBank = null, opcionesFijas = null) {
             <div class="q-header">
                 <div class="q-num">${String(i+1).padStart(2,'0')}</div>
                 <div class="q-body">
-                    ${q.tag ? `<span class="q-tag">${q.tag}</span>` : ''}
+                    ${q.tag ? `<span class="q-tag">${etiquetaDe(q)}</span>` : ''}
                     <div class="q-text">${q.q}</div>
                 </div>
             </div>

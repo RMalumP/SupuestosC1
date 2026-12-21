@@ -54,7 +54,16 @@ body::before { display: none; }
 .option { border: 1px solid var(--t-line); border-radius: 12px; background: var(--t-surface); color: var(--t-ink); padding: 16px 20px; }
 .option:hover { background: rgba(var(--gold-rgb), 0.12); border-color: var(--gold); transform: none; }
 .option.selected { background: rgba(var(--gold-rgb), 0.22); border-color: var(--blue-deep); box-shadow: inset 5px 0 0 var(--blue-deep); }
+/* Corregida: verde o rojo también en la opción que se había marcado (la regla de
+   arriba dejaba el azul de «marcada» en los aciertos y en los fallos). La barra
+   lateral señala cuál fue la respuesta elegida. */
+.option.correct, .option.correct:hover { background: rgba(var(--forest-rgb), 0.12); border-color: var(--forest); }
+.option.wrong, .option.wrong:hover { background: rgba(var(--crimson-rgb), 0.09); border-color: var(--crimson); }
+.option.selected.correct { box-shadow: inset 5px 0 0 var(--forest); }
+.option.selected.wrong { box-shadow: inset 5px 0 0 var(--crimson); }
 .opt-letter { background: var(--gold); color: var(--navy); width: 30px; height: 30px; }
+.option.correct .opt-letter { background: var(--forest); color: #fff; }
+.option.wrong .opt-letter { background: var(--crimson); color: #fff; }
 
 /* Botones: texto siempre claro sobre fondo oscuro */
 .btn { border-radius: 99px; }
@@ -196,6 +205,20 @@ body.intento-parcial #send-btn { display: none !important; }
 :root[data-tema="oscuro"] .option.selected { background: rgba(var(--gold-rgb), .22); border-color: var(--gold); box-shadow: inset 5px 0 0 var(--gold); }
 :root[data-tema="oscuro"] .option.correct { background: rgba(60, 160, 100, .22); color: #8be0b0; border-color: #3ca064; }
 :root[data-tema="oscuro"] .option.wrong { background: rgba(200, 70, 70, .2); color: #fca5a5; border-color: #c84646; }
+:root[data-tema="oscuro"] .option.selected.correct { box-shadow: inset 5px 0 0 #3ca064; }
+:root[data-tema="oscuro"] .option.correct .opt-letter { background: #3ca064; color: #0f1a13; }
+:root[data-tema="oscuro"] .option.wrong .opt-letter { background: #c84646; color: #fff; }
+:root[data-tema="oscuro"] .option.selected.wrong { box-shadow: inset 5px 0 0 #c84646; }
+/* Motivación legal y panel de corrección: antes seguían con la caja clara */
+:root[data-tema="oscuro"] .feedback-body { background: rgba(255,255,255,.05); color: var(--t-ink); border-color: var(--t-line); }
+:root[data-tema="oscuro"] .feedback-body .tip, :root[data-tema="oscuro"] .ci-tip { background: rgba(60,160,100,.16); color: #a5e6c2; }
+:root[data-tema="oscuro"] .impug-btn { color: #f0a090; border-color: #f0a090; }
+:root[data-tema="oscuro"] #correction-panel { background: var(--t-surface); }
+:root[data-tema="oscuro"] .ci-q { color: var(--t-ink); }
+:root[data-tema="oscuro"] .ci-answers { color: var(--t-soft); }
+:root[data-tema="oscuro"] .ci-answers .given.wrong { color: #fca5a5; }
+:root[data-tema="oscuro"] .ci-answers .correct-ans { color: #8be0b0; }
+:root[data-tema="oscuro"] .ci-law { background: rgba(255,255,255,.05); color: var(--t-ink); }
 :root[data-tema="oscuro"] .fact-block { background: rgba(255,255,255,.05); color: var(--t-ink); }
 :root[data-tema="oscuro"] .statement-title-block .ref, :root[data-tema="oscuro"] .fact-block:not(.red) .fact-title { color: var(--gold); }
 :root[data-tema="oscuro"] .btn-marcar.on { background: #5b3d0a; color: #fde68a; }
@@ -247,7 +270,7 @@ kbd { font-family: 'JetBrains Mono', monospace; font-size: 0.8em; background: rg
 
 /* Accesibilidad: etiqueta del tipo de bloque legible (el color del bloque queda en el borde) */
 .block-header .bh-tipo { color: var(--t-ink) !important; }
-:root[data-tema="oscuro"] .enlace-norma { color: #25607f; }
+:root[data-tema="oscuro"] .enlace-norma { color: #9fd0e4; }
 
 /* Deslizar para cambiar de pregunta: evita que el navegador lo tome por «atrás / adelante» */
 html, body { overscroll-behavior-x: none; }
@@ -439,4 +462,59 @@ html, body { overscroll-behavior-x: none; }
     .question-card { page-break-inside: auto !important; break-inside: auto !important; }
     .q-header, .q-text, .option, .sup-img { page-break-inside: avoid; break-inside: avoid; }
     .q-header, .feedback-header { page-break-after: avoid; break-after: avoid; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ARREGLOS (v29.25)
+════════════════════════════════════════════════════════════════ */
+/* Contraste: veredicto «NO APTO» y título del panel ⚙ sobre el marrón */
+.score-verdict.no-apto { color: #ffc2c2; }
+.score-verdict.apto { color: #8fe3b0; }
+.settings-title { opacity: 1; color: var(--gold-lt); }
+
+@media (max-width: 600px) {
+    /* Los avisos (versión nueva, envíos pendientes…) y el icono de Drive salen por
+       encima de la barra de «Anterior · Corregir · Siguiente», no tapándola */
+    body .supc1-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    #sync-icono { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+
+    /* Desglose por bloques: el nombre en su línea; debajo, recuento y puntos alineados */
+    .score-bloques .sb-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+    .score-bloques .sb-nombre { grid-column: 1 / -1; }
+    .score-bloques .sb-detalle { text-align: left; }
+}
+/* «5 resp.» cabe entero también en los móviles más estrechos */
+@media (max-width: 360px) {
+    #nav-header { column-gap: 4px; }
+    #nav-contador { gap: 4px; padding-left: 0; }
+    #nav-actual { font-size: 0.85rem; }
+    #nav-respondidas { font-size: 0.68rem; letter-spacing: -0.02em; }
+    #nav-header #timer { padding: 0 6px; font-size: 0.95rem; }
+}
+
+/* Impresión: el navegador quita los fondos oscuros, y el texto claro que iba encima
+   salía casi invisible. El título de un enunciado no se separa de su texto. */
+@media print {
+    .marcador-linea { background: none; border: 1px solid #999; box-shadow: none; break-inside: avoid; }
+    .marcador-linea .ml-puntos, .marcador-linea .ml-recuento { color: #111; }
+    .marcador-linea .ml-veredicto.apto { color: #1a4731; }
+    .marcador-linea .ml-veredicto.no-apto { color: #8b1a1a; }
+    .meta-pill { background: none; color: #111; border: 1px solid #999; }
+    .inst-header, .statement, .block-header { box-shadow: none; }
+    .q-num { background: none; color: #111 !important; border: 1px solid #999; }
+    .exp-number { background: none; color: #111; border: 1px solid #999; box-shadow: none; }
+    .feedback-header { background: none; border: 1px solid #ccc; border-bottom: 0; }
+    .feedback-header span { color: #111; }
+    .option .opt-letter, .option.correct .opt-letter, .option.wrong .opt-letter { background: none; color: inherit; border: 1.5px solid currentColor; }
+    .statement-header, .statement-title-block, .fact-title { page-break-inside: avoid; break-inside: avoid; page-break-after: avoid; break-after: avoid; }
+    .fact-block p, .feedback-body p { orphans: 3; widows: 3; }
+    .q-acciones, .supc1-toast, .saltar-contenido, #sync-icono, .btn-foco, .impug-btn, .impug-ok { display: none !important; }
+}
+
+/* Al cargar, la página no da saltos: se guarda el sitio de las casillas de las
+   preguntas (las pone el motor) y el del logotipo (llega de otra web) */
+.inst-header .logo-img { height: 64px; }
+@media (max-width: 600px) {
+    #nav-boxes:empty { min-height: 50px; }
+    .inst-header .logo-img { height: 28px; }
 }

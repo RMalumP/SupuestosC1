@@ -252,9 +252,13 @@
             color: var(--ink); white-space: nowrap;
         }
         table.results-table tbody tr:hover { background: rgba(143,196,217,0.08); }
-        table.results-table tbody tr:nth-child(1) td.rank-cell { color: var(--gold); font-weight: 700; }
-        table.results-table tbody tr:nth-child(2) td.rank-cell { color: var(--brown-mid); font-weight: 700; }
-        table.results-table tbody tr:nth-child(3) td.rank-cell { color: var(--tan); font-weight: 700; }
+        /* Oro, plata y bronce según el puesto, no según la fila: con otro orden siguen en su sitio */
+        table.results-table td.puesto-1 { color: var(--gold); font-weight: 700; }
+        table.results-table td.puesto-2 { color: var(--brown-mid); font-weight: 700; }
+        table.results-table td.puesto-3 { color: var(--tan); font-weight: 700; }
+        /* El título del test ocupa las líneas que haga falta: en una sola empujaba la nota fuera de la vista */
+        table.results-table tbody td.test-cell { white-space: normal; min-width: 220px; max-width: 340px; line-height: 1.35; }
+        .ver-mas { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; font-size: 0.85rem; color: var(--slate); }
         td.rank-cell { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
         td.nota-cell { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--brown-dark); }
         td.name-cell { font-family: 'Playfair Display', serif; font-weight: 700; color: var(--brown-dark); }
@@ -434,6 +438,18 @@
         return (r % 1 === 0) ? String(r) : String(r.toFixed(2)).replace(/0$/, '').replace(/\.$/, '');
     }
 
+    // Fecha y hora como número, para ordenar de verdad por fecha. La hoja la da como
+    // «Date(2026,1,9,18,30,5)» (mes desde 0); si no, se lee el texto «09/02/2026 18:30:05».
+    function fechaNum(cell) {
+        var m = /^Date\(([\d,\s]+)\)$/.exec(cell && cell.v);
+        if (m) {
+            var p = m[1].split(',').map(Number);
+            return Date.UTC(p[0], p[1] || 0, p[2] || 1, p[3] || 0, p[4] || 0, p[5] || 0);
+        }
+        m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(cellText(cell));
+        return m ? Date.UTC(+m[3], m[2] - 1, +m[1], +m[4] || 0, +m[5] || 0, +m[6] || 0) : 0;
+    }
+
     function processTable(table, format) {
         var rows = table.rows || [];
         var out = [];
@@ -471,6 +487,7 @@
 
             out.push({
                 marca: marca,
+                marcaNum: fechaNum(c[COL_MARCA]),
                 test: test || '(sin identificar)',
                 nombre: nombre || '—',
                 preguntas: preguntas,
@@ -499,6 +516,7 @@
                 if (selectedCategory === key) return;
                 selectedCategory = key;
                 selectedTest = null;
+                filasVisibles = FILAS;
                 highlightCategoryTabs();
                 loadData();
             });
@@ -560,6 +578,7 @@
             '<div class="meta-row"><span>Mejor nota</span><strong>' + fmtNum(best) + ' / 10</strong></div>';
         btn.addEventListener('click', function () {
             selectedTest = testKey;
+            filasVisibles = FILAS;
             highlightActiveCard();
             renderTable();
         });
@@ -594,6 +613,7 @@
     var columns = [
         { key: 'rank',      label: '#',                type: 'none' },
         { key: 'nombre',    label: 'Nombre',            type: 'string' },
+        { key: 'nota',      label: 'Nota /10',          type: 'number' },
         { key: 'test',      label: 'Test',              type: 'string', onlyAll: true },
         { key: 'preguntas', label: 'Preguntas',         type: 'number' },
         { key: 'aciertos',  label: 'Aciertos',          type: 'number' },
@@ -602,9 +622,13 @@
         { key: 'tAsignado', label: 'Tiempo asignado',   type: 'string' },
         { key: 'tReal',     label: 'Tiempo realización',type: 'string' },
         { key: 'resultado', label: 'Resultado',         type: 'number', display: 'resultadoStr' },
-        { key: 'nota',      label: 'Nota /10',          type: 'number' },
-        { key: 'marca',     label: 'Marca temporal',    type: 'string' }
+        { key: 'marca',     label: 'Marca temporal',    type: 'string', orden: 'marcaNum' }
     ];
+
+    // Filas a la vista: con miles de intentos, pintarlas todas atascaba el móvil al ordenar
+    var FILAS = 100, filasVisibles = FILAS;
+    var comparador = window.Intl && Intl.Collator ? new Intl.Collator('es', { numeric: true })
+        : { compare: function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); } };
 
     function renderTable() {
         var body = document.getElementById('results-body');
@@ -628,16 +652,18 @@
             rankMap.set(r, rank);
         });
 
+        var colOrden = columns.filter(function (c) { return c.key === sortField; })[0];
+        var campo = colOrden && colOrden.orden || sortField;
         var sorted = filtered.slice().sort(function (a, b) {
             var av, bv;
             if (sortField === 'rank') { av = rankMap.get(a); bv = rankMap.get(b); }
-            else { av = a[sortField]; bv = b[sortField]; }
+            else { av = a[campo]; bv = b[campo]; }
 
             var cmp;
             if (typeof av === 'number' && typeof bv === 'number') {
                 cmp = av - bv;
             } else {
-                cmp = String(av).localeCompare(String(bv), 'es', { numeric: true });
+                cmp = comparador.compare(String(av), String(bv));
             }
             return sortDir === 'asc' ? cmp : -cmp;
         });
@@ -654,13 +680,15 @@
         });
         html += '</tr></thead><tbody>';
 
-        sorted.forEach(function (r) {
+        sorted.slice(0, filasVisibles).forEach(function (r) {
             html += '<tr>';
             visibleColumns.forEach(function (c) {
                 if (c.key === 'rank') {
-                    html += '<td class="rank-cell">' + rankMap.get(r) + '</td>';
+                    html += '<td class="rank-cell puesto-' + rankMap.get(r) + '">' + rankMap.get(r) + '</td>';
                 } else if (c.key === 'nombre') {
                     html += '<td class="name-cell">' + escapeHtml(r.nombre) + '</td>';
+                } else if (c.key === 'test') {
+                    html += '<td class="test-cell">' + escapeHtml(r.test) + '</td>';
                 } else if (c.key === 'nota') {
                     html += '<td class="nota-cell">' + fmtNum(r.nota) + '</td>';
                 } else if (c.display) {
@@ -673,7 +701,19 @@
         });
 
         html += '</tbody></table></div>';
+        if (sorted.length > filasVisibles) {
+            html += '<div class="ver-mas"><span>Se ven ' + filasVisibles + ' de ' + sorted.length + ' intentos</span>' +
+                '<button type="button" class="refresh-btn" id="ver-mas-btn">Ver ' + Math.min(FILAS, sorted.length - filasVisibles) + ' más</button></div>';
+        }
+        // Se conserva el desplazamiento horizontal al ordenar o al pedir más filas
+        var caja = body.querySelector('.table-scroll'), izda = caja ? caja.scrollLeft : 0;
         body.innerHTML = html;
+        caja = body.querySelector('.table-scroll');
+        caja.scrollLeft = izda;
+        // Se puede desplazar con el teclado
+        caja.tabIndex = 0; caja.setAttribute('role', 'region'); caja.setAttribute('aria-label', 'Tabla de clasificación');
+        var mas = document.getElementById('ver-mas-btn');
+        if (mas) mas.addEventListener('click', function () { filasVisibles += FILAS; renderTable(); });
 
         var ths = body.querySelectorAll('thead th');
         ths.forEach(function (th) {
@@ -683,7 +723,7 @@
                     sortDir = sortDir === 'asc' ? 'desc' : 'asc';
                 } else {
                     sortField = key;
-                    sortDir = key === 'nota' ? 'desc' : 'asc';
+                    sortDir = key === 'nota' || key === 'marca' ? 'desc' : 'asc';
                 }
                 renderTable();
             });

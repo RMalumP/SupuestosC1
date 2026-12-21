@@ -71,6 +71,7 @@ table.results-table tbody tr:hover { background: rgba(143,196,217,0.18); }
 :root[data-tema="oscuro"] .back-link { color: var(--blue-lt); }
 :root[data-tema="oscuro"] .category-btn { background: var(--t-surface); color: var(--brown); }
 :root[data-tema="oscuro"] .category-btn.active { background: var(--blue); color: #2b2118; border-color: var(--blue); }
+:root[data-tema="oscuro"] .results-header .sub { color: var(--blue); }
 :root[data-tema="oscuro"] .refresh-btn { background: var(--blue); color: #2b2118; }
 :root[data-tema="oscuro"] table.results-table thead th { background: #3d2a20; }
 :root[data-tema="oscuro"] table.results-table tbody td { color: var(--t-ink); }
