@@ -81,6 +81,12 @@ class SinVentana(unittest.TestCase):
                     nombres = [a.name for a in n.names] + [getattr(n, "module", "") or ""]
                     self.assertFalse(any(x.split(".")[0] == "tkinter" for x in nombres), m)
 
+    def test_la_pagina_baja_los_que_hacen_falta(self):
+        import re
+        js = (RAIZ / "editor" / "js" / "py-worker.js").read_text(encoding="utf-8")
+        lista = re.findall(r"'(\w+)'", re.search(r"MODULOS = \[(.*?)\]", js).group(1))
+        self.assertEqual(sorted(lista), sorted(modulos_necesarios()))
+
     def test_se_carga_en_limpio(self):
         r = subprocess.run([sys.executable, "-c", "import sys; sys.modules['tkinter'] = None; import puente_web"],
                            cwd=COPIA / "Py", capture_output=True, text=True)

@@ -1,0 +1,45 @@
+/* SERVIDOR DEL EDITOR · entrar con la contraseña y pedirle archivos de GitHub
+   La dirección sale de la etiqueta «editor-api» de index.html. La sesión que da el servidor se
+   guarda en este navegador (solo hasta cerrar la pestaña, salvo que se marque «Recordar»). */
+const BASE = document.querySelector('meta[name="editor-api"]').content.replace(/\/+$/, ''), K = 'editor:sesion';
+
+export class ErrorApi extends Error { constructor(mensaje, codigo, estado, datos) { super(mensaje); this.codigo = codigo; this.estado = estado; this.datos = datos || {}; } }
+
+function leer() {
+    for (const s of [() => sessionStorage, () => localStorage]) { try { const v = JSON.parse(s().getItem(K)); if (v && v.sesion && v.caduca > Date.now() / 1000 + 60) return v; } catch (e) { /* sin permiso o vacía */ } }
+    return null;
+}
+let sesion = leer(), alCaducar = null, renovando = null;
+export const haySesion = () => !!sesion;
+export const siCaduca = fn => { alCaducar = fn; };
+export function salir() { sesion = null; try { sessionStorage.removeItem(K); localStorage.removeItem(K); } catch (e) { /* nada guardado */ } }
+export async function entrar(clave, recordar) {
+    const s = await pedir('/entrar', { metodo: 'POST', cuerpo: { clave, recordar: !!recordar }, sinSesion: true });
+    sesion = s; try { sessionStorage.removeItem(K); localStorage.removeItem(K); (recordar ? localStorage : sessionStorage).setItem(K, JSON.stringify(s)); } catch (e) { /* vale mientras no se cierre */ }
+}
+
+async function pedir(ruta, o) {
+    o = o || {}; let r;
+    try {
+        r = await fetch(BASE + ruta, {
+            method: o.metodo || 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+            headers: Object.assign({}, o.cuerpo ? { 'Content-Type': 'application/json' } : {}, sesion && !o.sinSesion ? { Authorization: 'Bearer ' + sesion.sesion } : {}),
+            body: o.cuerpo ? JSON.stringify(o.cuerpo) : undefined
+        });
+    } catch (e) { throw new ErrorApi(navigator.onLine === false ? 'No hay conexión a internet.' : 'No se puede conectar con el servidor del editor.', 'red', 0); }
+    if (r.ok) return o.bytes ? new Uint8Array(await r.arrayBuffer()) : r.json();
+    let j = {}; try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
+    if (j.error === 'sesion' && !o.sinSesion && alCaducar && !o.repetida) {
+        salir(); renovando = renovando || alCaducar().finally(() => { renovando = null; }); await renovando;
+        return pedir(ruta, Object.assign({}, o, { repetida: true }));
+    }
+    throw new ErrorApi(j.mensaje || 'El servidor del editor ha contestado con el error ' + r.status + '.', j.error || 'servidor', r.status, j);
+}
+const q = o => '?' + new URLSearchParams(o);
+export const estado = () => pedir('/estado');
+export const arbol = rama => pedir('/arbol' + q({ ref: rama }));
+export const blob = sha => pedir('/blob' + q({ sha }), { bytes: true });
+export const historial = (ruta, ref, pagina) => pedir('/historial' + q({ ruta, ref, pagina: pagina || 1 }));
+export const contenido = (ruta, commit) => pedir('/contenido' + q({ ruta, commit }), { bytes: true });
+export const subirImagen = base64 => pedir('/blob', { metodo: 'POST', cuerpo: { content: base64, encoding: 'base64' } });
+export const subir = datos => pedir('/subir', { metodo: 'POST', cuerpo: datos });
