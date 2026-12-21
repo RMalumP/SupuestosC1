@@ -35,8 +35,8 @@ async function pedir(ruta, o) {
     try {
         r = await fetch(BASE + ruta, {
             method: o.metodo || 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-            headers: Object.assign({}, o.cuerpo ? { 'Content-Type': 'application/json' } : {}, sesion && !o.sinSesion ? { Authorization: 'Bearer ' + sesion.sesion } : {}),
-            body: o.cuerpo ? JSON.stringify(o.cuerpo) : undefined
+            headers: Object.assign({}, o.cuerpo ? { 'Content-Type': 'application/json' } : o.crudo ? { 'Content-Type': 'application/octet-stream' } : {}, sesion && !o.sinSesion ? { Authorization: 'Bearer ' + sesion.sesion } : {}),
+            body: o.cuerpo ? JSON.stringify(o.cuerpo) : o.crudo
         });
     } catch (e) { throw new ErrorApi(navigator.onLine === false ? 'No hay conexión a internet.' : 'No se puede conectar con el servidor del editor.', 'red', 0); }
     if (r.ok) return o.bytes ? new Uint8Array(await r.arrayBuffer()) : r.json();
@@ -57,6 +57,13 @@ export const historial = (ruta, ref, pagina) => pedir('/historial' + q({ ruta, r
 export const contenido = (ruta, commit) => pedir('/contenido' + q({ ruta, commit }), { bytes: true });
 export const subirImagen = base64 => pedir('/blob', { metodo: 'POST', cuerpo: { content: base64, encoding: 'base64' } });
 export const subir = datos => pedir('/subir', { metodo: 'POST', cuerpo: datos });
+/* Mandar los cambios a la maestra sin subir nada a GitHub (quien «propone») y lo que ve ella */
+export const enviarArchivo = bytes => pedir('/enviar/archivo', { metodo: 'POST', crudo: bytes });
+export const miArchivo = sha => pedir('/enviar/archivo' + q({ sha }), { bytes: true });
+export const enviar = datos => pedir('/enviar', { metodo: 'POST', cuerpo: datos });
+export const envios = () => pedir('/envios');
+export const archivoDeEnvio = (correo, sha) => pedir('/envios/archivo' + q({ correo, sha }), { bytes: true });
+export const cerrarEnvio = datos => pedir('/envios/cerrar', { metodo: 'POST', cuerpo: datos });
 /* La hoja de Google de las impugnaciones y lo que se ha decidido de cada una */
 export const impugnaciones = () => pedir('/impugnaciones');
 export const marcarImpugnaciones = datos => pedir('/impugnaciones', { metodo: 'POST', cuerpo: datos });

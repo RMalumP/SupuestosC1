@@ -1215,8 +1215,10 @@
 
   OTROS EDITORES
      La cuenta maestra puede dar acceso a más personas con su propio correo y contraseña
-     («Más» → «Editores»). Cada una publica en su rama y la maestra decide qué pasa a la
-     web; a quien quiera le puede permitir publicar directo.
+     («Más» → «Editores») y elige qué pasa con lo que cambia cada una: que se lo mande a ella
+     sin subir nada a GitHub, que lo publique en su rama, o que salga directo en la web. Lo que
+     le mandan le sale al entrar, con el antes y el después, y decide qué pasa a la web.
+     También puede exigir a quien quiera que entre además con su cuenta de Google.
 
   ATAJOS
      Ctrl+S guardar · Ctrl+O abrir · Ctrl+F buscar y reemplazar · Ctrl+Z / Ctrl+Y deshacer

@@ -22,7 +22,7 @@ export function pintar() {
                 h('div.fila', boton(i === null ? 'Añadir' : 'Guardar cambios', guardar, { clase: 'principal' }), i !== null && boton('Quitar', quitar, { clase: 'rojo' }), i !== null && h('a', { href: 'https://www.boe.es/buscar/act.php?id=' + encodeURIComponent(x.boe), target: '_blank', rel: 'noopener' }, 'Abrir en el BOE'))));
     };
     const hacer = async (nombre, args, texto) => {
-        try { const r = await py.llamar(nombre, args); await proyecto.recoger(r.cambios); normas = r.normas; i = r.i; pintarTodo(); avisar('estado'); estado(texto + ' Para que salga en la web, pulsa «Publicar».'); } catch (e) { mal.textContent = e.message; mal.hidden = false; }
+        try { const r = await py.llamar(nombre, args); await proyecto.recoger(r.cambios); normas = r.normas; i = r.i; pintarTodo(); avisar('estado'); estado(texto + ' ' + proyecto.comoSale()); } catch (e) { mal.textContent = e.message; mal.hidden = false; }
     };
     const guardar = () => hacer('norma_poner', { i, siglas: siglas.value, boe: boe.value, nota: nota.value }, i === null ? 'Norma añadida.' : 'Norma cambiada.');
     const quitar = async () => { if (await confirmar('Quitar la norma', '¿Quito «' + n().siglas.join(', ') + '» de la lista? Sus citas dejarán de enlazarse al BOE.', 'Quitar', true)) hacer('norma_quitar', { i }, 'Norma quitada.'); };

@@ -47,7 +47,7 @@ input:disabled, select:disabled { background: #efe7dc; color: var(--suave); }
 input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--verde); flex: none; }
 .casilla { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; cursor: pointer; }
 .casilla input { margin-top: 2px; }
-.casilla.dos-lineas small, .archivo small { display: block; color: var(--suave); }
+.casilla small, .archivo small { display: block; color: var(--suave); }
 .opciones { display: grid; gap: 2px; }
 .campo { display: grid; gap: 5px; align-content: start; min-width: 0; }
 .rotulo { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; }
@@ -217,6 +217,11 @@ textarea { resize: vertical; display: block; } details > .menudo { margin-top: 8
 .cuenta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); } .cuenta > div:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .cuenta > .fila { justify-content: flex-end; }
 .cuenta .chips { align-items: center; } .cuenta.apagada b { color: var(--suave); } .cuenta + .fila { margin-top: 12px; } .cambios { margin: 0; padding-left: 18px; font-size: .9rem; }
 .sin-corte { flex-wrap: nowrap; } .sin-corte button { flex: none; }
+
+.aviso-envios { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 10px 14px; margin: 0 0 14px; border-radius: var(--radio); background: var(--azul-claro); border: 1px solid var(--azul); }
+.archivo { flex-wrap: wrap; } .archivo > .casilla { flex: 1; min-width: 0; } .archivo details { flex-basis: 100%; margin: 0 0 4px 27px; } .archivo summary { cursor: pointer; font-size: .86rem; color: var(--suave); }
+.que-cambia { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: .9rem; overflow-wrap: anywhere; } .que-cambia del, .que-cambia ins { display: block; padding: 3px 8px; margin-top: 3px; border-radius: 5px; text-decoration: none; }
+.que-cambia del { background: #f7e3e0; } .que-cambia ins { background: #e2f0e6; } .que-cambia del::before { content: 'Antes: '; font-weight: 600; } .que-cambia ins::before { content: 'Ahora: '; font-weight: 600; }
 
 /* ── herramientas ── */
 .resultados { max-height: 44vh; min-height: 120px; } .resultados .fila-lista { align-items: flex-start; } .resultados .fila-lista .enlace { margin-left: auto; flex: none; }

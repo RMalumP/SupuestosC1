@@ -10,6 +10,7 @@ Funciona como puente_web.py. Lo que cambia el supuesto abierto son operaciones (
 «operar», así que se deshacen igual que las demás); lo demás son funciones «publica».
 """
 import json
+import re
 import tempfile
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import impugnaciones_datos as imp
 import publicar as pub
 import simulacro
 import sincronizar_local as sl
-from puente_web import RAIZ, _abierto, _con_cambios, _en_proyecto, _entrada, foto, huella, publica
+from puente_web import RAIZ, _abierto, _con_cambios, _en_proyecto, _entrada, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
 _leidos = {}                                  # ruta → (huella, datos): no releer lo que no ha cambiado
@@ -168,6 +169,48 @@ def leer_version(datos, html):
         archivo.write_text(html, encoding="utf-8")
         suyos = dh.leer_html(archivo)[0]
     return {"datos": suyos, "cambios": herr.comparar_versiones(_entrada(datos), suyos)}
+
+
+# Lo que ningún editor pone en un texto: si una página de otra persona lo trae, no se publica
+_CODIGO = re.compile(r"<\s*(?!/?(?:b|i|u|s|em|strong|span|br|p|ul|ol|li|sub|sup|mark|a|table|tr|td|th|tbody|thead|div|small)\b)"
+                     r"[a-z!/][^>]*>|\son\w+\s*=|javascript:", re.I)
+
+
+def _textos(x):
+    if isinstance(x, str):
+        yield x
+    for y in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
+        yield from _textos(y)
+
+
+@publica
+def revisar_pagina(html, web=None, ajena=True):
+    """Un supuesto que manda otra persona, antes de pasarlo a la web, donde ahora está `web` (None si es nuevo).
+
+    cambios  [{texto, detalle: [[qué, cómo estaba, cómo queda]]}]
+    graves   lo que impide publicarlo, incluido el código que el editor no pone nunca
+    html     la página que hay que publicar: el armazón es el nuestro y de la otra solo se cogen los datos
+    ajena    False si es de una rama propia: ahí no se mira el código ni hace falta «html»"""
+    with tempfile.TemporaryDirectory() as carpeta:
+        def leer(t):
+            archivo = Path(carpeta) / "pagina.html"
+            archivo.write_text(t, encoding="utf-8")
+            return dh.leer_html(archivo)
+
+        suyos = leer(html)[0]
+        nuestros, modo, base = leer(web) if web else (None, "json", _plantilla())
+        if web and modo == "json" and _plantilla() and dh.version_motor(base) < dh.version_motor(_plantilla()):
+            base = _plantilla()
+        detalle = {}
+        lineas = herr.comparar_versiones(nuestros, suyos, detalle) if web else [
+            "Supuesto nuevo: «%s», con %d preguntas" % (suyos["config"].get("titulo", ""), len(suyos["preguntas"]))]
+        graves = herr.errores_graves(suyos)
+        raro = ajena and next((m.group(0) for t in _textos(suyos) for m in [_CODIGO.search(t)] if m), None)
+        if raro:
+            graves.append("lleva código que el editor no pone: %s" % raro.strip()[:80])
+        return {"cambios": [{"texto": t.strip(), "detalle": detalle.get(k, [])} for k, t in enumerate(lineas)],
+                "graves": graves,
+                "html": dh.escribir_html(Path(carpeta) / "pagina.html", base, suyos, modo, copia=False)}
 
 
 @operacion

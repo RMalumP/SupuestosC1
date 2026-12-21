@@ -76,7 +76,7 @@ export async function menuInicio() {
                 if (abierto) { const igual = !doc.sucio; Object.entries(abierto).forEach(([k, x]) => { if (x) doc.datos.config[k] = x; }); doc.base = proyecto.huellaAqui(doc.ruta); anotar(); doc.sucio = !igual; }
             });
         } catch (e) { return decir(e.message, true); }
-        dentro = {}; listo = true; win.cerrar(true); avisarDoc('todo'); estado('Menú guardado en este navegador. Para que salga en la web, pulsa «Publicar».');
+        dentro = {}; listo = true; win.cerrar(true); avisarDoc('todo'); estado('Menú guardado en este navegador. ' + proyecto.comoSale());
     }
     let listo = false;
     const win = ventana({

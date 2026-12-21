@@ -398,15 +398,6 @@ def graves(ruta):
 
 
 @publica
-def graves_de(html):
-    """Lo mismo, de una página que viene de otra rama."""
-    with tempfile.TemporaryDirectory() as carpeta:
-        archivo = Path(carpeta) / "otro.html"
-        archivo.write_text(html, encoding="utf-8")
-        return herr.errores_graves(dh.leer_html(archivo)[0])
-
-
-@publica
 def version_siguiente(textos):
     """El config/version.js que toca al publicar: el número más alto de los que hay, más uno."""
     with tempfile.TemporaryDirectory() as carpeta:

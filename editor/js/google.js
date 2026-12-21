@@ -1,5 +1,5 @@
-/* LA CUENTA DE GOOGLE DE LA MAESTRA
-   Para entrar en la cuenta maestra, además de la contraseña hay que estar conectado a Google Drive con su
+/* LA CUENTA DE GOOGLE DE LA MAESTRA (y de los editores a los que ella se lo exija)
+   Para entrar en esas cuentas, además de la contraseña hay que estar conectado a Google Drive con su
    correo. Quien lo comprueba es el servidor del editor; aquí solo se le consigue el acceso temporal a Drive:
    si en este navegador la web ya sincroniza con esa cuenta, se usa esa conexión y no se pregunta nada; si no,
    se va a Google y se vuelve, con el mismo servidor de sesión que la sincronización (servidor/worker.mjs). */
@@ -34,7 +34,7 @@ export async function entrarCon(entrar, primero) {
 
 /* A Google, y vuelta a esta misma página con un código de un solo uso en la dirección (#supc1sync=…) */
 export function ir(correo, recordar) {
-    if (!SRV) throw new Error('Para entrar en la cuenta maestra hace falta el servidor de sesión de Drive (servidor/LEEME.md).');
+    if (!SRV) throw new Error('Para comprobar tu cuenta de Google hace falta el servidor de sesión de Drive (servidor/LEEME.md).');
     const estado = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
     poner(pestana, K_IDA, JSON.stringify({ estado, correo, recordar, sitio: location.hash }));
     location.assign(SRV + '/entrar?' + new URLSearchParams({ estado, volver: location.href.split('#')[0], cuenta: correo }));
