@@ -1,0 +1,390 @@
+# -*- coding: utf-8 -*-
+"""
+PUENTE CON EL EDITOR WEB  (sin ventana)
+═══════════════════════════════════════
+El editor de la web (carpeta «editor/») ejecuta estos mismos archivos .py dentro del
+navegador. La parte que dibuja la página está en JavaScript; todo lo que decide algo
+(abrir, limpiar textos, revisar, guardar, dar de alta en el menú…) se pide aquí:
+
+    llamar("comprobar", '{"datos": {…}}')  →  '{"ok": {…}}'  o  '{"error": "…"}'
+
+Trabaja sobre una copia del proyecto con la misma forma que la del ordenador (la carpeta
+que contiene «Py», «supuestos» y «datos»). En el navegador esa copia está en memoria:
+nada llega a GitHub hasta que se pulsa «Publicar».
+
+No usa tkinter y se prueba sin navegador (tests/test_py.py).
+"""
+import hashlib
+import json
+import tempfile
+from pathlib import Path
+
+import datos_html as dh
+import estructura
+import herramientas_datos as herr
+import imagenes
+import informe
+import menu_datos
+import normas_enlaces
+import operaciones
+import publicar
+import revision
+import texto_formato as tf
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+# El supuesto abierto: de qué archivo viene, en qué formato y la página que lo envuelve.
+_abierto = {"ruta": None, "modo": "json", "html": ""}
+PUBLICAS = {}
+
+
+def publica(funcion):
+    PUBLICAS[funcion.__name__] = funcion
+    return funcion
+
+
+def llamar(nombre, argumentos="{}"):
+    """Única puerta de entrada desde JavaScript: textos JSON de ida y de vuelta."""
+    try:
+        if nombre not in PUBLICAS:
+            raise ValueError("No existe la función «%s»." % nombre)
+        res = {"ok": PUBLICAS[nombre](**json.loads(argumentos))}
+    except estructura.NoSePuede as err:
+        res = {"error": str(err), "tipo": "aviso"}
+    except Exception as err:                      # noqa: BLE001 — el fallo se enseña en la página
+        texto = str(err) or type(err).__name__
+        if not isinstance(err, (ValueError, OSError)):
+            texto = "%s: %s" % (type(err).__name__, texto)
+        res = {"error": texto, "tipo": "fallo"}
+    return json.dumps(res, ensure_ascii=False)
+
+
+# ── ayudas internas ─────────────────────────────────────────────────
+def _entrada(datos):
+    """JavaScript no distingue 1.0 de 1: se devuelven a decimal los números que en el
+    archivo van con decimales, para que guardar sin tocar nada no cambie el archivo."""
+    datos["config"]["aptoPorcentaje"] = min(100.0, max(0.0, dh.numero(datos["config"].get("aptoPorcentaje"), 50.0)))
+    for b in datos["bloques"]:
+        b["acierto"] = dh.numero(b.get("acierto"), 1.0)
+        b["fallo"] = abs(dh.numero(b.get("fallo"), 0.0))
+        b["blanco"] = abs(dh.numero(b.get("blanco"), 0.0))
+    return datos
+
+
+def _en_proyecto(ruta):
+    """Ruta absoluta de un supuesto del proyecto. Solo vale «supuestos/NOMBRE.html»."""
+    p = Path(str(ruta))
+    if p.suffix.lower() != ".html" or p.parent.as_posix() != "supuestos" or not herr.RE_ID.fullmatch(p.stem):
+        raise estructura.NoSePuede("El nombre del archivo solo puede llevar letras sin tilde, números, "
+                                   "guion (-) y guion bajo (_).")
+    return RAIZ / "supuestos" / p.name
+
+
+def _normas():
+    try:
+        return normas_enlaces.leer(RAIZ / "datos" / "normas-datos.js")[1]
+    except (OSError, ValueError):
+        return []
+
+
+def _plantilla():
+    base = RAIZ / "Py" / dh.PLANTILLA_BASE
+    return base.read_text(encoding="utf-8") if base.is_file() else None
+
+
+def _menu():
+    ruta = RAIZ / dh.ARCHIVO_MENU
+    return ruta, *menu_datos.leer_archivo(ruta)
+
+
+def huella(contenido):
+    """La misma huella que pone git (y GitHub) a un archivo: sirve para saber si dos son iguales."""
+    return hashlib.sha1(b"blob %d\0" % len(contenido) + contenido).hexdigest()
+
+
+def _publicables():
+    """Los archivos que el editor web puede cambiar, tal como están ahora en la copia."""
+    rutas = list((RAIZ / "supuestos").glob("*.html")) + list((RAIZ / "datos").glob("*.js"))
+    rutas += [p for p in (RAIZ / "supuestos" / imagenes.CARPETA).rglob("*")
+              if p.suffix.lower() in imagenes.EXTENSIONES]
+    return [p for p in rutas if p.is_file()]
+
+
+@publica
+def foto():
+    """{ruta: huella} de lo que hay en la copia (para saber qué ha cambiado)."""
+    return {p.relative_to(RAIZ).as_posix(): huella(p.read_bytes()) for p in _publicables()}
+
+
+def _con_cambios(antes, res):
+    """Añade a un resultado los archivos tocados: {ruta: huella, o None si se ha borrado}."""
+    ahora = foto()
+    res["cambios"] = {r: ahora.get(r) for r in sorted(set(antes) | set(ahora)) if antes.get(r) != ahora.get(r)}
+    return res
+
+
+# ── qué hay en el proyecto y cómo se llama cada cosa ────────────────
+@publica
+def definiciones():
+    """Rótulos, ayudas, valores de serie y topes: la página se dibuja con los mismos
+    textos que el editor de escritorio."""
+    return {
+        "camposConfig": tf.CAMPOS_CONFIG, "camposBloque": tf.CAMPOS_BLOQUE,
+        "camposEnunciado": tf.CAMPOS_ENUNCIADO, "camposTema": dh.CAMPOS_TEMA,
+        "temaDefecto": dh.TEMA_DEFECTO, "justificarDefecto": dh.JUSTIFICAR_DEFECTO,
+        "respuestasExamen": dh.RESPUESTAS_EXAMEN, "logoDefecto": dh.LOGO_POR_DEFECTO,
+        "colorSupuesto": dh.COLOR_SUPUESTO, "colorTest": dh.COLOR_TEST,
+        "minOpciones": dh.MIN_OPCIONES, "maxOpciones": dh.MAX_OPCIONES,
+        "opcionesPorDefecto": dh.OPCIONES_POR_DEFECTO, "letras": dh.LETRAS,
+        "resaltados": tf.RESALTADOS, "tamanos": tf.TAMANOS, "fuentes": tf.FUENTES,
+        "maxCrear": operaciones.MAX_CREAR, "plantilla": dh.PLANTILLA_BASE,
+        "imagenes": {"maximo": imagenes.MAXIMO, "extensiones": imagenes.EXTENSIONES,
+                     "pesoAviso": imagenes.PESO_AVISO},
+    }
+
+
+@publica
+def supuestos():
+    """La lista de «Abrir»: cada supuesto con su título y el sitio del menú donde está."""
+    _ruta, _texto, menu = _menu()
+    en_menu = {}
+    nombres = dict(menu_datos.destinos(menu))
+    for clave, lista in dh.listas_del_menu(menu):
+        for it in lista:
+            if it.get("archivo"):
+                en_menu[it["archivo"]] = dict(it, grupo=nombres.get(clave, clave))
+    res = []
+    presentes = {p.stem for p in (RAIZ / "supuestos").glob("*.html")}
+    orden = [a for a in en_menu if a in presentes] + sorted(presentes - set(en_menu))
+    for archivo in orden:
+        it = en_menu.get(archivo, {})
+        res.append({"ruta": "supuestos/%s.html" % archivo, "archivo": archivo,
+                    "titulo": it.get("titulo") or archivo, "ref": it.get("ref") or "",
+                    "desc": it.get("desc") or "", "grupo": it.get("grupo") or "Sin poner en el menú",
+                    "oculto": bool(it.get("oculto"))})
+    return res
+
+
+@publica
+def destinos_menu():
+    return [{"clave": c, "texto": t} for c, t in menu_datos.destinos(_menu()[2])]
+
+
+# ── abrir y empezar ─────────────────────────────────────────────────
+def _abierto_como(ruta, datos):
+    plantilla = _plantilla()
+    return {"ruta": ruta, "datos": datos, "modo": _abierto["modo"],
+            "atrasado": bool(_abierto["modo"] == "json" and plantilla
+                             and dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla))}
+
+
+@publica
+def abrir(ruta):
+    datos, modo, html = dh.leer_html(_en_proyecto(ruta))
+    _abierto.update(ruta=ruta, modo=modo, html=html)
+    return _abierto_como(ruta, datos)
+
+
+@publica
+def nuevo(datos=None):
+    """Supuesto en blanco sobre la plantilla; con `datos`, los de una copia o un simulacro."""
+    base = RAIZ / "Py" / dh.PLANTILLA_BASE
+    if not base.is_file():
+        raise ValueError("Falta la plantilla «%s»." % dh.PLANTILLA_BASE)
+    de_plantilla, modo, html = dh.leer_html(base)
+    if datos is None:
+        datos = de_plantilla
+        vacio = dh.datos_vacios()
+        datos.update(preguntas=[], enunciados=[], bloques=vacio["bloques"], config=vacio["config"])
+    else:
+        datos = dict(de_plantilla, **datos)
+    _abierto.update(ruta=None, modo=modo, html=html)
+    return _abierto_como(None, datos)
+
+
+# ── textos ──────────────────────────────────────────────────────────
+@publica
+def limpiar(texto):
+    return tf.limpiar_texto(texto)
+
+
+@publica
+def parrafos(texto):
+    """La narración de los hechos: cada Intro es un párrafo."""
+    return tf.partir_parrafos(texto)
+
+
+@publica
+def siguiente_vineta(vineta):
+    return tf.siguiente_vineta(vineta)
+
+
+@publica
+def citas_boe(texto):
+    return [{"cita": c, "url": u} for c, _a, _s, u in herr.enlaces_boe(texto, _normas())]
+
+
+# ── listas y cambios de estructura ──────────────────────────────────
+@publica
+def lista_preguntas(datos, filtro="Todas", texto=""):
+    """Las filas de la lista de la pestaña 4 y, de cada pregunta, lo que hay que mirar."""
+    _entrada(datos)
+    hallazgos = revision.revisar(datos, carpeta=RAIZ / "supuestos")
+    filtros = operaciones.opciones_de_filtro(datos)
+    if filtro not in filtros:
+        filtro = "Todas"
+    visibles = set(operaciones.filtrar(datos, filtro, texto, hallazgos))
+    problemas = {}
+    for h in hallazgos:
+        if h.pregunta is not None:
+            problemas.setdefault(str(h.pregunta), []).append({"nivel": h.nivel, "texto": h.texto})
+    return {"filas": [f for f in operaciones.filas(datos, hallazgos) if f["n"] in visibles],
+            "filtros": filtros, "filtro": filtro, "total": len(datos["preguntas"]), "problemas": problemas}
+
+
+@publica
+def operar(datos, operacion, **args):
+    """Añadir, duplicar, borrar, mover… (estructura.py). Devuelve los datos y qué seleccionar."""
+    if operacion not in estructura.OPERACIONES:
+        raise ValueError("No existe la operación «%s»." % operacion)
+    _entrada(datos)
+    ir = estructura.OPERACIONES[operacion](datos, **args)
+    return {"datos": datos, "ir": ir}
+
+
+@publica
+def sugerir_hechos(datos, i):
+    q = datos["preguntas"][i]
+    enun = next((e for e in datos["enunciados"] if e["id"] == q.get("statementId")), None)
+    return [{"id": ident, "por": palabras[:3]} for ident, _peso, palabras in herr.sugerir_hechos(q, enun)]
+
+
+# ── comprobar y ver ─────────────────────────────────────────────────
+@publica
+def comprobar(datos):
+    _entrada(datos)
+    estructura.ajustar(datos)
+    hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos")
+    errores, avisos = revision.errores(hallazgos), revision.avisos(hallazgos)
+    return {"texto": informe.texto(datos, errores, avisos), "errores": len(errores), "avisos": len(avisos),
+            "hallazgos": [{"nivel": h.nivel, "pregunta": h.pregunta, "texto": h.texto} for h in hallazgos]}
+
+
+@publica
+def ver_datos(datos):
+    """El JSON que se guardará, legible."""
+    return dh.datos_a_json(_entrada(datos)).replace("\\u003c", "<")
+
+
+@publica
+def vista_previa(datos):
+    """La página del supuesto con los cambios sin guardar. Lleva sus imágenes dentro y NO
+    envía resultados a ningún formulario, aunque se corrija el examen."""
+    _entrada(datos)
+    estructura.ajustar(datos)
+    d, faltan = imagenes.para_vista(datos, RAIZ / "supuestos", incrustar=True)
+    d["envio"]["url"] = ""
+    d["envioDetalle"]["url"] = ""
+    with tempfile.TemporaryDirectory() as carpeta:
+        html = dh.escribir_html(Path(carpeta) / "previa.html", _abierto["html"], d, _abierto["modo"], copia=False)
+    return {"html": html, "faltan": faltan}
+
+
+# ── guardar ─────────────────────────────────────────────────────────
+@publica
+def nombre_sugerido(titulo):
+    texto = str(titulo or "").lower()
+    for a, b in zip("áéíóúüñ", "aeiouun"):
+        texto = texto.replace(a, b)
+    limpio = "".join(c if c.isascii() and c.isalnum() else "_" for c in texto)
+    return ("_".join(t for t in limpio.split("_") if t) or "supuesto")[:48]
+
+
+@publica
+def antes_de_guardar(datos, ruta):
+    """Lo que hay que preguntar antes de escribir (en el escritorio son los avisos del guardado)."""
+    destino = _en_proyecto(ruta)
+    _entrada(datos)
+    plantilla = _plantilla()
+    archivo = destino.stem
+    try:
+        grupo = dh.grupo_en_menu(_menu()[2], archivo)
+    except (OSError, ValueError):
+        grupo = None
+    return {
+        "graves": herr.errores_graves(datos),
+        "atrasado": bool(_abierto["modo"] == "json" and plantilla
+                         and dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla)),
+        "pierdeBloques": bool(_abierto["modo"] != "json" and dh.bloques_se_pierden(datos)),
+        "existe": destino.is_file() and ruta != _abierto["ruta"],
+        "enMenu": bool(grupo),
+        "letra": archivo.replace("supuesto_", "").upper()[:4],
+    }
+
+
+def _alta_en_menu(archivo, datos, menu_nuevo):
+    """Pone al día la tarjeta del supuesto en el menú de inicio, o lo da de alta donde se diga."""
+    ruta, texto, menu = _menu()
+    grupo = dh.grupo_en_menu(menu, archivo)
+    if grupo:
+        ficha = dh.ficha_menu(archivo, datos)
+        for it in dh.lista_de_grupo(menu, grupo):
+            if it.get("archivo") == archivo:
+                it.update({k: v for k, v in ficha.items() if k != "letra"})
+                if "imagenes" not in ficha:
+                    it.pop("imagenes", None)
+        estado = "actualizado"
+    elif menu_nuevo:
+        letra = (str(menu_nuevo.get("letra") or "").strip() or "?")[:4]
+        dh.lista_de_grupo(menu, menu_nuevo["clave"]).append(dh.ficha_menu(archivo, datos, letra))
+        estado = "añadido"
+    else:
+        return "sin añadir"
+    if menu_datos.escribir_texto(texto, menu) != texto:
+        dh.escribir_menu(ruta, texto, menu)
+    return estado
+
+
+@publica
+def guardar(datos, ruta, al_dia=True, plantilla_nueva=False, menu=None):
+    """Escribe el supuesto en la copia del proyecto, como «Guardar» en el escritorio.
+
+    al_dia: si la página es de una versión anterior de la plantilla, rehacerla con la actual.
+    plantilla_nueva: pasar un supuesto de la plantilla antigua a la nueva.
+    menu: {"clave": sección/grupo, "letra": círculo} para dar de alta uno que no está."""
+    destino = _en_proyecto(ruta)
+    antes = foto()
+    _entrada(datos)
+    estructura.ajustar(datos)
+    plantilla = _plantilla()
+    if plantilla and (plantilla_nueva or (al_dia and _abierto["modo"] == "json" and
+                                          dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla))):
+        _abierto.update(html=plantilla, modo="json")
+    anterior = RAIZ / _abierto["ruta"] if _abierto["ruta"] else None
+    _copiadas, _retiradas, faltan = imagenes.repartir(datos, destino, ruta_anterior=anterior, raiz=RAIZ)
+    _abierto["html"] = dh.escribir_html(destino, _abierto["html"], datos, _abierto["modo"], copia=False)
+    _abierto["ruta"] = ruta
+    try:
+        en_menu = _alta_en_menu(destino.stem, datos, menu)
+    except (OSError, ValueError) as err:
+        en_menu = "error: %s" % err
+    return _con_cambios(antes, dict(_abierto_como(ruta, datos), faltanImagenes=faltan, menu=en_menu))
+
+
+# ── publicar ────────────────────────────────────────────────────────
+@publica
+def version_siguiente(textos):
+    """El config/version.js que toca al publicar: el número más alto de los que hay, más uno."""
+    with tempfile.TemporaryDirectory() as carpeta:
+        raiz = Path(carpeta)
+        (raiz / "config").mkdir()
+        archivo = raiz / "config" / "version.js"
+
+        def numero(texto):
+            archivo.write_text(texto, encoding="utf-8")
+            v = publicar.version_actual(raiz)
+            return tuple(int(x) for x in v[1:].split(".")) if v else (-1, -1)
+
+        archivo.write_text(max(textos, key=numero), encoding="utf-8")
+        antes, despues = publicar.subir_version(raiz)
+        return {"antes": antes, "despues": despues, "texto": archivo.read_text(encoding="utf-8")}
