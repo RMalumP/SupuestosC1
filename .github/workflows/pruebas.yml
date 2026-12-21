@@ -29,6 +29,12 @@ jobs:
       - name: Pruebas de Python (menú, alta, lectura del HTML)
         run: python3 tests/test_py.py
 
+      - name: Prueba de lo que usa el editor de la web (Py/puente_web.py)
+        run: python3 tests/test_puente.py
+
+      - name: Prueba del servidor del editor (servidor/editor-worker.mjs)
+        run: node --test tests/test_servidor_editor.mjs
+
       # La ventana del editor con Tk de verdad, en una pantalla virtual: que se monte,
       # abra todos los supuestos y responda (formato, Ctrl+Z, buscar, vista previa).
       - name: Instalar Tk y pantalla virtual
@@ -47,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grupos: ['carga envios estilos', 'funciones menu', 'sync']
+        grupos: ['carga envios estilos', 'funciones menu', 'sync', 'editor']
     name: navegador (${{ matrix.grupos }})
     steps:
       - uses: actions/checkout@v5

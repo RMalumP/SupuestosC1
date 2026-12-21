@@ -143,6 +143,21 @@ class AbrirYGuardar(unittest.TestCase):
         _clave, lista, i = menu_datos.buscar(menu, "supuesto_1")
         self.assertEqual(lista[i]["titulo"], "Un título distinto")
 
+    def test_lo_retocado_en_el_menu_se_respeta(self):
+        import menu_datos
+        archivo, ruta = COPIA / "datos" / "supuestos-datos.js", "supuestos/supuesto_1.html"
+        ficha = lambda: (lambda m: m[1][m[2]])(menu_datos.buscar(menu_datos.leer_archivo(archivo)[1], "supuesto_1"))
+        d = llamar("abrir", ruta=ruta)["datos"]
+        d = llamar("guardar", datos=d, ruta=ruta)["datos"]
+        texto, menu = menu_datos.leer_archivo(archivo)
+        _c, lista, i = menu_datos.buscar(menu, "supuesto_1")
+        lista[i].update(titulo="Título del menú", ref="Ref. del menú")
+        import datos_html
+        datos_html.escribir_menu(archivo, texto, menu)
+        d["config"]["referencia"] = "REF NUEVA"
+        llamar("guardar", datos=d, ruta=ruta)
+        self.assertEqual((ficha()["titulo"], ficha()["ref"]), ("Título del menú", "REF NUEVA"))
+
     def test_supuesto_nuevo(self):
         d = llamar("nuevo")
         self.assertIsNone(d["ruta"])

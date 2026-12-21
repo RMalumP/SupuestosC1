@@ -13,7 +13,8 @@ export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ram
 const enPython = new Map();                                           // ruta → huella de lo que tiene Python en su copia
 const DE_TEXTO = r => /^supuestos\/[^/]+\.html$/.test(r) || /^datos\/[^/]+\.js$/.test(r) || r === 'config/version.js' || r === 'config/impugnaciones-config.js';
 const huellaGitHub = r => (p.arbol[r] || [null])[0];
-const huellaAqui = r => p.locales.has(r) ? p.locales.get(r).sha : huellaGitHub(r);
+/* Huella de lo que se ve aquí: lo guardado en este navegador o, si no, lo de GitHub */
+export const huellaAqui = r => p.locales.has(r) ? p.locales.get(r).sha : huellaGitHub(r);
 export const hoy = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 export const ramaDia = () => 'editor-' + hoy();
 
@@ -98,7 +99,7 @@ export function conImagenes(marcadas, lista) {
     const carpetas = marcadas.filter(r => /\.html$/.test(r)).map(r => 'supuestos/img/' + r.slice(10, -5) + '/');
     return marcadas.concat(lista.map(x => x.ruta).filter(r => !marcadas.includes(r) && carpetas.some(c => r.startsWith(c))));
 }
-const deBytes = b => new TextDecoder().decode(b);
+const deBytes = b => new TextDecoder('utf-8', { ignoreBOM: true }).decode(b);      // el menú empieza con una marca que hay que respetar
 const base64 = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 
 export async function publicar({ destino, rutas, mensaje, subirVersion, avance }) {

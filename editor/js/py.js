@@ -1,5 +1,5 @@
 /* Llamadas a Python (Py/puente_web.py), que corre en py-worker.js */
-let w = null, n = 0, alAvanzar = () => {}; const esperas = new Map();
+let w = null, n = 0, listo = null, alAvanzar = () => {}; const esperas = new Map();
 export class ErrorPy extends Error { constructor(m, tipo) { super(m); this.tipo = tipo; } }
 
 function pedir(accion, datos, mover) {
@@ -14,13 +14,14 @@ export function arrancar(avance) {
         if (e.data.mal !== undefined) x.mal(new ErrorPy(e.data.mal, 'fallo')); else x.ok(e.data.ok);
     };
     w.onerror = e => { const err = new ErrorPy('El motor del editor no ha arrancado' + (e.message ? ': ' + e.message : '.'), 'fallo'); esperas.forEach(x => x.mal(err)); esperas.clear(); };
-    return pedir('arrancar');
+    listo = pedir('arrancar'); return listo;
 }
 export async function llamar(nombre, args) {
-    const r = JSON.parse(await pedir('llamar', { nombre, args: JSON.stringify(args || {}) }));
+    await listo; const r = JSON.parse(await pedir('llamar', { nombre, args: JSON.stringify(args || {}) }));
     if (r.error !== undefined) throw new ErrorPy(r.error, r.tipo);
     return r.ok;
 }
-export const escribir = archivos => archivos.length ? pedir('escribir', { archivos }) : Promise.resolve();
-export const borrar = rutas => rutas.length ? pedir('borrar', { rutas }) : Promise.resolve();
-export const leer = ruta => pedir('leer', { ruta });
+/* Los archivos se pueden pedir mientras Python arranca: esperan a que esté */
+export const escribir = async archivos => { await listo; if (archivos.length) await pedir('escribir', { archivos }); };
+export const borrar = async rutas => { await listo; if (rutas.length) await pedir('borrar', { rutas }); };
+export const leer = async ruta => { await listo; return pedir('leer', { ruta }); };

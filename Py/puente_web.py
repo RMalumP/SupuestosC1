@@ -322,15 +322,26 @@ def antes_de_guardar(datos, ruta):
     }
 
 
-def _alta_en_menu(archivo, datos, menu_nuevo):
-    """Pone al día la tarjeta del supuesto en el menú de inicio, o lo da de alta donde se diga."""
+def _ficha_anterior(destino):
+    """La tarjeta que salía de los datos que había guardados, o {} si no había."""
+    try:
+        return dh.ficha_menu(destino.stem, dh.leer_html(destino)[0])
+    except (OSError, ValueError):
+        return {}
+
+
+def _alta_en_menu(archivo, datos, menu_nuevo, antes):
+    """Pone al día la tarjeta del supuesto en el menú de inicio, o lo da de alta donde se diga.
+
+    De la tarjeta solo se cambia lo que haya cambiado en el supuesto (`antes` es la que salía de
+    lo guardado): así un título o una referencia retocados en el menú no se pierden al guardar."""
     ruta, texto, menu = _menu()
     grupo = dh.grupo_en_menu(menu, archivo)
     if grupo:
         ficha = dh.ficha_menu(archivo, datos)
         for it in dh.lista_de_grupo(menu, grupo):
             if it.get("archivo") == archivo:
-                it.update({k: v for k, v in ficha.items() if k != "letra"})
+                it.update({k: v for k, v in ficha.items() if k != "letra" and (k not in it or v != antes.get(k))})
                 if "imagenes" not in ficha:
                     it.pop("imagenes", None)
         estado = "actualizado"
@@ -361,17 +372,24 @@ def guardar(datos, ruta, al_dia=True, plantilla_nueva=False, menu=None):
                                           dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla))):
         _abierto.update(html=plantilla, modo="json")
     anterior = RAIZ / _abierto["ruta"] if _abierto["ruta"] else None
+    ficha_antes = _ficha_anterior(destino)
     _copiadas, _retiradas, faltan = imagenes.repartir(datos, destino, ruta_anterior=anterior, raiz=RAIZ)
     _abierto["html"] = dh.escribir_html(destino, _abierto["html"], datos, _abierto["modo"], copia=False)
     _abierto["ruta"] = ruta
     try:
-        en_menu = _alta_en_menu(destino.stem, datos, menu)
+        en_menu = _alta_en_menu(destino.stem, datos, menu, ficha_antes)
     except (OSError, ValueError) as err:
         en_menu = "error: %s" % err
     return _con_cambios(antes, dict(_abierto_como(ruta, datos), faltanImagenes=faltan, menu=en_menu))
 
 
 # ── publicar ────────────────────────────────────────────────────────
+@publica
+def graves(ruta):
+    """Los errores que impiden publicar un supuesto ya guardado."""
+    return herr.errores_graves(dh.leer_html(_en_proyecto(ruta))[0])
+
+
 @publica
 def version_siguiente(textos):
     """El config/version.js que toca al publicar: el número más alto de los que hay, más uno."""

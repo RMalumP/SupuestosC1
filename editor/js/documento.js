@@ -6,7 +6,8 @@ import * as almacen from './almacen.js';
 import { terminar } from './texto.js';
 import { estado } from './ui.js';
 
-export const doc = { datos: null, ruta: null, modo: 'json', atrasado: false, sucio: false, sel: null };
+/* base: la huella del archivo cuando se abrió o se guardó (para saber si ha cambiado por otro lado) */
+export const doc = { datos: null, ruta: null, modo: 'json', atrasado: false, sucio: false, base: null, sel: null };
 export const def = {};                                              // textos y valores de serie (definiciones() de Python)
 const oyentes = new Set(), NUEVO = '(nuevo)', TOPE = 80;
 export const alCambiar = fn => { oyentes.add(fn); };
@@ -22,6 +23,11 @@ export function poner(d, sucio) {
     ultima = JSON.stringify(doc.datos); pasos = []; rehechos = []; clearTimeout(esperaPaso); clearTimeout(esperaBorrador);
     avisar('todo');
 }
+/* Tras guardar: mismos datos, ya ordenados y con sus imágenes repartidas. Se sigue donde se estaba. */
+export function guardado(r) {
+    doc.datos = r.datos; doc.ruta = r.ruta; doc.modo = r.modo; doc.atrasado = r.atrasado; doc.sucio = false; acotar(); anotar(); avisar('todo');
+}
+export function cerrar() { clearTimeout(esperaPaso); clearTimeout(esperaBorrador); doc.datos = null; doc.ruta = null; doc.sucio = false; pasos = []; rehechos = []; ultima = ''; avisar('todo'); }
 /* Se ha escrito en un campo */
 export function tocar() {
     if (!doc.sucio) { doc.sucio = true; avisar('estado'); }
@@ -66,10 +72,11 @@ export function operar(operacion, args) {
 }
 
 /* ───────── borradores: si se cierra sin guardar, no se pierde ───────── */
+let acompanan = () => []; export const conImagenes = fn => { acompanan = fn; };      // las imágenes aún sin guardar van con él
 export const clave = ruta => ruta || NUEVO;
 export async function borrador() {
     clearTimeout(esperaBorrador); if (!doc.datos || !doc.sucio) return;
-    try { await almacen.poner('borradores', { clave: clave(doc.ruta), ruta: doc.ruta, datos: JSON.parse(JSON.stringify(doc.datos)), t: Date.now() }); } catch (e) { estado('No se puede guardar el borrador en este navegador: ' + e.message, 'mal'); }
+    try { await almacen.poner('borradores', { clave: clave(doc.ruta), ruta: doc.ruta, base: doc.base, datos: JSON.parse(JSON.stringify(doc.datos)), imagenes: acompanan(doc.datos), t: Date.now() }); } catch (e) { estado('No se puede guardar el borrador en este navegador: ' + e.message, 'mal'); }
 }
 export async function sinBorrador(ruta) { clearTimeout(esperaBorrador); try { await almacen.quitar('borradores', clave(ruta)); } catch (e) { /* no había */ } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) borrador(); });

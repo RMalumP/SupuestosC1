@@ -118,13 +118,15 @@ export class Caja {
         return { lineas, sel: dentro ? M.ordenar({ a: puntos[0].en, b: puntos[1].en }) : { a: fin, b: fin } };
     }
     enfocar() { (this.enCrudo ? this.crudo : this.zona).focus(); if (!this.enCrudo) { const { lineas } = this.leer(), u = lineas.length - 1, p = { l: u, o: M.largo(lineas[u]) }; this.seleccionar({ a: p, b: p }); } }
+    /* Con el texto seleccionado: lo que se escriba sustituye al de ejemplo */
+    enfocarTodo() { this.enfocar(); if (this.enCrudo) this.crudo.select(); else { const { lineas } = this.leer(), u = lineas.length - 1; this.seleccionar({ a: { l: 0, o: 0 }, b: { l: u, o: M.largo(lineas[u]) } }); } }
     crecer() { const t = this.crudo; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; }
 
     /* ── deshacer dentro de la caja ── */
     foto() { return this.enCrudo ? { v: this.crudo.value, sel: { crudo: [this.crudo.selectionStart, this.crudo.selectionEnd] } } : (x => ({ v: M.escribir(x.lineas), sel: x.sel }))(this.leer()); }
-    paso(tipo) {
+    paso(tipo, nuevo) {
         const u = this.pasos[this.pasos.length - 1], t = Date.now();
-        if (tipo === 'teclear' && u && u.tipo === 'teclear' && t - u.t < 900) { u.t = t; return; }
+        if (tipo === 'teclear' && !nuevo && u && u.tipo === 'teclear' && t - u.t < 900) { u.t = t; return; }
         this.pasos.push(Object.assign(this.foto(), { tipo, t })); if (this.pasos.length > 200) this.pasos.shift(); this.rehechos = [];
     }
     deshacer(rehacer) {
@@ -138,9 +140,9 @@ export class Caja {
         this.avisar(M.escribir(lineas));
     }
     /* Aplica una función del modelo: fn(lineas, sel) → {lineas, sel} o {lineas, en} */
-    orden(fn) {
+    orden(fn, tipo) {
         const { lineas, sel } = this.leer(), r = fn(lineas, sel); if (!r) return;
-        this.paso('orden'); const nueva = r.sel || (r.en ? { a: r.en, b: r.en } : sel);
+        this.paso(tipo || 'orden', true); const nueva = r.sel || (r.en ? { a: r.en, b: r.en } : sel);
         this.zona.focus(); this.pintar(r.lineas, nueva); this.avisar(M.escribir(r.lineas)); refrescarBarras();
     }
 
@@ -187,17 +189,20 @@ export class Caja {
             x.addEventListener('blur', () => { this.proximo = null; this.nodo.classList.remove('activa'); this.salir(); });
         });
     }
-    salir() {
+    /* Limpia lo escrito. «forzar»: también si el cursor sigue dentro (al guardar con Ctrl+S) */
+    salir(forzar) {
         if (!this.tocada || !this.limpiar) return this.pendiente; this.tocada = false;
         const v = this.valor;
         this.pendiente = Promise.resolve(this.limpiar(v)).then(limpio => {
-            if (this.valor !== v || typeof limpio !== 'string') return;
-            if (limpio !== v) { const con = document.activeElement === this.zona || document.activeElement === this.crudo; if (con) return; this.poner(limpio); this.alCambiar(limpio); }
+            if (typeof limpio !== 'string' || limpio === v) return;
+            const dentro = document.activeElement === this.zona || document.activeElement === this.crudo;
+            if (this.valor !== v || (dentro && !forzar)) { this.tocada = true; return; }     // ha seguido escribiendo: se limpiará al salir
+            this.poner(limpio, dentro ? this.foto().sel : null); this.alCambiar(limpio);
         }, () => { /* si falla, se queda lo escrito tal cual */ });
         return this.pendiente;
     }
     antes(e) {
-        const t = e.inputType, propia = fn => { e.preventDefault(); this.orden(fn); };
+        const t = e.inputType, propia = (fn, tipo) => { e.preventDefault(); this.orden(fn, tipo); };
         if (t === 'insertParagraph') return propia((l, s) => { const x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s); return M.intro(x.lineas, x.en); });
         if (t === 'insertLineBreak') return propia((l, s) => { const x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s); return M.insertar(x.lineas, x.en, [{ cls: [], runs: [{ br: true, w: M.envoltura(x.lineas, x.en) }] }]); });
         if (t === 'historyUndo' || t === 'historyRedo') { e.preventDefault(); this.deshacer(t === 'historyRedo'); return; }
@@ -215,7 +220,7 @@ export class Caja {
                 const antes = w || (M.vacia(s) ? M.envoltura(l, s.a) : M.envoltura(l, { l: s.a.l, o: s.a.o + 1 })), x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s);
                 const vi = x.lineas[x.en.l].runs[0], tope = vi && !vi.br && vi.w.includes('<span class="vi">') ? vi.t.length : 0;
                 return M.insertar(x.lineas, { l: x.en.l, o: Math.max(tope, x.en.o) }, [{ cls: [], runs: [{ t: texto, w: antes }] }]);
-            });
+            }, 'teclear');
         }
         if (t.startsWith('delete')) {
             if (!M.vacia(sel)) return propia((l, s) => M.borrar(l, s));
@@ -265,8 +270,9 @@ export const marcasVisibles = () => verMarcas;
 export const cajaActiva = () => activa && activa.nodo.isConnected ? activa : null;
 /* Espera a que las cajas terminen de limpiar lo escrito (antes de guardar, ver o comprobar) */
 export async function terminar() {
-    const a = document.activeElement; if (a && a.closest && a.closest('.caja')) a.closest('.caja').caja.salir();
+    const a = document.activeElement; if (a && a.closest && a.closest('.caja')) a.closest('.caja').caja.salir(true);
     await Promise.all([...cajas].map(c => c.pendiente));
+    cajas.forEach(c => { if (!c.nodo.isConnected) cajas.delete(c); });
 }
 
 export function ampliar(caja) {

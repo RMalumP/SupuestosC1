@@ -8,8 +8,9 @@ const PROYECTO = '/proyecto/', FIJOS = ['Py/supuesto_plantilla_python.html'];
 let py = null, puente = null;
 
 const avance = texto => postMessage({ avance: texto });
+const entera = r => r.startsWith('/') ? r : PROYECTO + r;
 function escribir(ruta, bytes) {
-    const p = PROYECTO + ruta; py.FS.mkdirTree(p.slice(0, p.lastIndexOf('/'))); py.FS.writeFile(p, bytes);
+    const p = entera(ruta); py.FS.mkdirTree(p.slice(0, p.lastIndexOf('/'))); py.FS.writeFile(p, bytes);
 }
 async function bajar(ruta) {
     const r = await fetch(new URL('../../' + ruta, import.meta.url), { cache: 'no-cache' });
@@ -31,8 +32,8 @@ const acciones = {
         return py.runPython('sys.version.split()[0]');
     },
     escribir({ archivos }) { archivos.forEach(([r, b]) => escribir(r, b)); },
-    borrar({ rutas }) { rutas.forEach(r => { try { py.FS.unlink(PROYECTO + r); } catch (e) { /* ya no estaba */ } }); },
-    leer({ ruta }) { return py.FS.readFile(PROYECTO + ruta); },
+    borrar({ rutas }) { rutas.forEach(r => { try { py.FS.unlink(entera(r)); } catch (e) { /* ya no estaba */ } }); },
+    leer({ ruta }) { return py.FS.readFile(entera(ruta)); },
     llamar({ nombre, args }) { return puente.llamar(nombre, args); }
 };
 onmessage = async e => {

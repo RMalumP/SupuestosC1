@@ -199,6 +199,7 @@ export function parrafos(lineas, sel, accion) {
 export function borrar(lineas, sel) {
     const { a, b } = ordenar(sel);
     const junta = limpia({ cls: a.o === 0 && a.l !== b.l ? lineas[b.l].cls : lineas[a.l].cls, runs: cortar(lineas[a.l].runs, a.o)[0].concat(cortar(lineas[b.l].runs, b.o)[1]) });
+    if ((largoVi(lineas[a.l]) || largoVi(lineas[b.l])) && !largoVi(junta)) junta.cls = junta.cls.filter(c => c !== 'cg');       // sin su viñeta deja de ser una lista
     return { lineas: lineas.slice(0, a.l).concat(junta, lineas.slice(b.l + 1)), en: { l: a.l, o: a.o } };
 }
 /* Mete unas líneas en el cursor. La primera sigue en la línea del cursor y la última recoge lo que había detrás. */

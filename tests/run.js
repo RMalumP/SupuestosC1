@@ -6,13 +6,15 @@
      · estilos     el aspecto no cambia sin querer (huella de los estilos de las zonas clave)
      · funciones   progreso, continuar, falladas, marcas, notas, atajos, deslizar, «practicar»…
      · menu        el menú y «Mi estudio» se pintan bien
+     · editor      el editor de la web: entrar, editar, ver, guardar y publicar (GitHub es de mentira)
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
-   Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH. */
+   Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
+   PYODIDE_PATH (carpeta del paquete pyodide, para el grupo «editor»). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +32,7 @@ const PAGINAS = (process.argv.find(a => a.startsWith('--paginas=')) || '').slice
 const PARCIAL = ACTUALIZAR && PAGINAS.length > 0;
 const SOLO = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-               '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
+               '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2', '.py': 'text/plain; charset=utf-8' };
 
 const PUBLICADO = {};      // ruta → contenido: simula que se ha publicado otra cosa sin tocar los archivos
 function servidor() {
@@ -40,7 +42,7 @@ function servidor() {
             if (PUBLICADO[p] !== undefined) { res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] }); return res.end(PUBLICADO[p]); }
             const f = path.join(RAIZ, p);
             if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('no'); }
-            res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+            res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' }); fs.createReadStream(f).pipe(res);
         }).listen(0, '127.0.0.1', () => ok(s));
     });
 }
@@ -977,7 +979,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion };
+    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();
