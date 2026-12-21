@@ -28,8 +28,10 @@
      ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar y los intentos fallidos. Sin él solo entra la maestra
    Pasos completos en servidor/LEEME-EDITOR.md.
 
-   Rutas (todas menos «/» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
+   Rutas (todas menos «/», «/editor» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
      GET  /                            comprueba que está configurado (no enseña ningún valor)
+     POST /editor    {google}          → {editor: sí o no}   ¿la cuenta de Google conectada en la web es de un editor? Solo decide
+                                       si la web enseña el botón «Editar»; no abre ninguna sesión: para entrar sigue haciendo falta la contraseña
      POST /entrar    {correo, clave, recordar, google?} → {sesion, caduca, quien}   («google»: el acceso a Drive, a quien se le exige)
      POST /clave     {actual, nueva, recordar} → {sesion, caduca, quien}   (cambiar la propia)
      GET  /estado                      → {repo, principal, commit, ramas: [{nombre, commit}], quien}
@@ -55,6 +57,11 @@
    Las impugnaciones (la hoja de Google de config/impugnaciones-config.js):
      GET  /impugnaciones                          → {csv, estados: {clave: {estado, nota, fecha}}}
      POST /impugnaciones {claves, estado?, nota?} → lo mismo, solo de esas
+   Las notas de revisión de las preguntas (no salen en la web: van en el almacén):
+     GET  /notas?supuesto=NOMBRE       → {notas: {id: {q, n, nota, quien, fecha}}}
+     POST /notas     {supuesto, poner: [{id, q, n, nota}], quitar: [id]}  → {notas}   («q», el principio de la pregunta, y «n», su número: para reconocerla)
+   Las respuestas de los exámenes, pregunta a pregunta («hojaDetalle» de config/impugnaciones-config.js):
+     GET  /detalle                     → {csv}
 ════════════════════════════════════════════════════════════════ */
 const API = 'https://api.github.com';
 const SESION_CORTA = 12 * 3600, SESION_LARGA = 30 * 24 * 3600;      // segundos
@@ -225,6 +232,13 @@ async function cuentaDeGoogle(env, acceso) {           // → el correo, o null 
     if (!t || t.aud !== cliente || !(+t.expires_in > 0)) return null;
     const d = await preguntarAGoogle('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + acceso } });
     return d && d.user && typeof d.user.emailAddress === 'string' && CORREO.test(d.user.emailAddress) ? d.user.emailAddress : null;
+}
+/* ¿Es de un editor la cuenta de Google que hay conectada en la web? Solo se contesta de la propia: el correo
+   lo dice Google a partir del acceso, no quien pregunta, así que esto no sirve para averiguar quién es editor. */
+async function esEditor(env, b) {
+    const correo = await cuentaDeGoogle(env, b.google); if (!correo) return { editor: false };
+    const suyo = buzon(correo); if (suyo === buzon(maestra(env).correo)) return { editor: true };
+    return { editor: !!env.ALMACEN && (await todasLasCuentas(env)).some(c => c.activa && buzon(c.correo) === suyo) };
 }
 async function exigirGoogle(env, acceso, suya) {
     const no = (motivo, texto) => new Fallo(403, 'google', texto, { motivo });
@@ -424,15 +438,18 @@ async function estadosImpugnaciones(env) {
         if (l.list_complete || !l.cursor) return res; cursor = l.cursor;
     }
 }
-async function impugnaciones(env) {
+async function bajarHoja(env, clave, cual, siFalta) {
     const t = await (await github(env, '/contents/config/impugnaciones-config.js?ref=' + encodeURIComponent(await principal(env)), { crudo: true })).text();
-    const id = /sheetId:\s*"([\w-]+)"/.exec(t), hoja = /hojaImpugnaciones:\s*"([^"]+)"/.exec(t);
+    const id = /sheetId:\s*"([\w-]+)"/.exec(t), hoja = (new RegExp('\\b' + clave + ':\\s*"([^"]+)"').exec(t) || [])[1] || siFalta;
     if (!id) throw new Fallo(500, 'configuracion', 'No encuentro la hoja en config/impugnaciones-config.js.');
-    const r = await fetch('https://docs.google.com/spreadsheets/d/' + id[1] + '/gviz/tq?' + new URLSearchParams({ tqx: 'out:csv', sheet: hoja ? hoja[1] : 'Impugnaciones' }), { headers: { 'User-Agent': 'editor-web' } });
-    if (!r.ok || !/csv/.test(r.headers.get('content-type') || '')) throw new Fallo(502, 'google', 'Google no deja leer la hoja de impugnaciones. Tiene que estar compartida para «Cualquier persona con el enlace».');
-    const csv = await r.text(); if (csv.length > MAX_HOJA) throw new Fallo(502, 'google', 'La hoja de impugnaciones es demasiado grande.');
-    return { csv, estados: await estadosImpugnaciones(env) };
+    if (!hoja) throw new Fallo(501, 'sin_hoja', 'Falta decir en config/impugnaciones-config.js («' + clave + '») en qué pestaña de la hoja de Google está ' + cual + '.');
+    const r = await fetch('https://docs.google.com/spreadsheets/d/' + id[1] + '/gviz/tq?' + new URLSearchParams({ tqx: 'out:csv', sheet: hoja }), { headers: { 'User-Agent': 'editor-web' } });
+    if (!r.ok || !/csv/.test(r.headers.get('content-type') || '')) throw new Fallo(502, 'google', 'Google no deja leer la hoja con ' + cual + '. Tiene que estar compartida para «Cualquier persona con el enlace».');
+    const csv = await r.text(); if (csv.length > MAX_HOJA) throw new Fallo(502, 'google', 'La hoja con ' + cual + ' es demasiado grande.');
+    return csv;
 }
+const impugnaciones = async env => ({ csv: await bajarHoja(env, 'hojaImpugnaciones', 'las impugnaciones', 'Impugnaciones'), estados: await estadosImpugnaciones(env) });
+const detalle = async env => ({ csv: await bajarHoja(env, 'hojaDetalle', 'el detalle de los exámenes') });
 async function marcarImpugnaciones(env, b) {
     conAlmacen(env); const claves = Array.isArray(b.claves) ? [...new Set(b.claves)] : [];
     if (!claves.length || claves.length > 50 || !claves.every(k => typeof k === 'string' && /^[^\x00-\x1f]{1,80}$/.test(k))) throw new Fallo(400, 'clave', 'No se sabe de qué impugnaciones se trata.');
@@ -445,6 +462,30 @@ async function marcarImpugnaciones(env, b) {
         await env.ALMACEN.put('i:' + k, '', { metadata: x }); res[k] = x;
     }));
     return { estados: res };
+}
+
+/* ───────── notas de revisión de las preguntas ─────────
+   No van en el supuesto, que es público: van en el almacén, una ficha por nota (n:SUPUESTO:ID), y las
+   ven todos los que tienen cuenta. Así dos personas que anotan a la vez no se pisan. */
+const SUPUESTO = /^[A-Za-z0-9_-]{1,80}$/, ID_NOTA = /^[a-z0-9]{6,24}$/, MAX_NOTAS = 200;
+const recortar = (t, max) => { let s = String(t || '').replace(/[\x00-\x09\x0b-\x1f]/g, ' ').trim(); while (enc.encode(s).length > max) s = s.slice(0, -1); return s; };
+async function leerNotas(env, supuesto) {
+    conAlmacen(env); if (!SUPUESTO.test(supuesto || '')) throw new Fallo(400, 'supuesto', 'Falta decir de qué supuesto son las notas.');
+    const prefijo = 'n:' + supuesto + ':', notas = {};
+    for (let cursor; ;) {
+        const l = await env.ALMACEN.list({ prefix: prefijo, cursor }); l.keys.forEach(k => { if (k.metadata) notas[k.name.slice(prefijo.length)] = k.metadata; });
+        if (l.list_complete || !l.cursor) return { notas }; cursor = l.cursor;
+    }
+}
+async function ponerNotas(env, persona, b) {
+    const { notas } = await leerNotas(env, b.supuesto), poner = Array.isArray(b.poner) ? b.poner : [], quitar = Array.isArray(b.quitar) ? b.quitar : [];
+    if (poner.length + quitar.length > 50 || !poner.concat(quitar.map(id => ({ id }))).every(x => x && ID_NOTA.test(x.id || ''))) throw new Fallo(400, 'nota', 'No se entienden las notas.');
+    if (Object.keys(notas).length + poner.filter(x => !notas[x.id]).length > MAX_NOTAS) throw new Fallo(400, 'muchas', 'No caben más de ' + MAX_NOTAS + ' notas en un supuesto.');
+    await Promise.all(poner.map(async x => {
+        const antes = notas[x.id], nota = recortar(x.nota, 520), y = { q: recortar(x.q, 200), n: Math.max(0, Math.min(999, x.n | 0)), nota, quien: antes && antes.nota === nota ? antes.quien : persona.nombre || 'Maestra', fecha: antes && antes.nota === nota ? antes.fecha : Date.now() };
+        await env.ALMACEN.put('n:' + b.supuesto + ':' + x.id, '', { metadata: y }); notas[x.id] = y;
+    }).concat(quitar.map(async id => { await env.ALMACEN.delete('n:' + b.supuesto + ':' + id); delete notas[id]; })));
+    return { notas };
 }
 
 /* ───────── lo que mandan a revisar los editores que no suben a GitHub ─────────
@@ -525,6 +566,7 @@ async function atender(req, env, url, cors) {
     const falta = faltaConfiguracion(env);
     if (falta.length) throw new Fallo(500, 'configuracion', 'Al servidor del editor le falta: ' + falta.join(', ') + '.');
     if (metodo === 'POST' && ruta === '/entrar') return json(await entrar(req, env), 200, cors);
+    if (metodo === 'POST' && ruta === '/editor') return json(await esEditor(env, await leerJson(req, 8192)), 200, cors);
     const persona = await deQuien(env, req.headers.get('Authorization'));
     if (!persona) throw new Fallo(401, 'sesion', 'La sesión ha caducado. Vuelve a escribir la contraseña.');
     if (ruta.startsWith('/cuentas')) {
@@ -560,6 +602,9 @@ async function atender(req, env, url, cors) {
     }
     if (ruta === '/impugnaciones' && metodo === 'GET') return json(await impugnaciones(env), 200, cors);
     if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, await leerJson(req, 16384)), 200, cors);
+    if (ruta === '/notas' && metodo === 'GET') return json(await leerNotas(env, q.get('supuesto')), 200, cors);
+    if (ruta === '/notas' && metodo === 'POST') return json(await ponerNotas(env, persona, await leerJson(req, 65536)), 200, cors);
+    if (ruta === '/detalle' && metodo === 'GET') return json(await detalle(env), 200, cors);
     if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/blob') return json(await subirImagen(req, env), 200, cors);
     throw new Fallo(404, 'ruta', 'Esa dirección no existe.');

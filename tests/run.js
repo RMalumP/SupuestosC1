@@ -581,7 +581,8 @@ async function dispositivo(drive, sembrar, opciones) {
     opciones = opciones || {};
     const ctx = await contexto({ width: 1000, height: 900 }, sembrar);
     await ctx.route('**/sync-config.js', r => r.fulfill({ contentType: 'text/javascript', body: opciones.sinId ? 'window.SUPC1_SYNC={clientId:""};' :
-        'window.SUPC1_SYNC={clientId:"prueba.apps.googleusercontent.com",archivo:"supc1-sync.json"' + (opciones.servidor ? ',servidor:"https://srv.test/"' : '') + '};' }));
+        'window.SUPC1_SYNC={clientId:"prueba.apps.googleusercontent.com",archivo:"supc1-sync.json"' + (opciones.servidor ? ',servidor:"https://srv.test/"' : '') + (opciones.editor ? ',editor:"https://edi.test/"' : '') + '};' }));
+    if (opciones.editor) await ctx.route('https://edi.test/**', opciones.editor);
     if (opciones.servidor) await ctx.route('https://srv.test/**', opciones.servidor);
     await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body:
         'window.google={accounts:{oauth2:{initTokenClient:function(c){return{requestAccessToken:function(){setTimeout(function(){' +
@@ -664,6 +665,7 @@ async function sync() {
     };
     const pulsarSync = async pg => { await pg.click('#sync-boton'); };
     const hecho = async pg => { await pg.waitForSelector('.sync-proceso h3:has-text("Sincronizado")', { timeout: 8000 }); return pg.textContent('.sync-proceso .sync-estado'); };
+    const recargar2 = async pg => { await pg.reload(); await pg.waitForSelector('#sync-ahora'); await pg.waitForTimeout(600); };
     const recargar = async pg => { await pg.reload(); await pg.waitForSelector('#sync-boton'); };
 
     await caso('sin ID de cliente la opción no aparece en «Mi estudio»', async () => {
@@ -755,6 +757,19 @@ async function sync() {
         const salida = await a.evaluate(() => SupC1.get('sync-sesion', null));
         await ca.close(); await cb.close();
         return (sinBoton && icono === 1 && avisoOculto && avisoVisible && avisoVuelve && bTiene && !bSigue && salida === null) || JSON.stringify({ sinBoton, icono, avisoOculto, avisoVisible, avisoVuelve, bTiene, bSigue, salida });
+    });
+    await caso('botón «Editar»: solo para quien edita y está conectado; si el servidor no contesta no sale, y al cerrar sesión se quita', async () => {
+        const est = { editor: true, caido: false, n: 0, cuerpo: '' }, CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+        const manejar = r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS }); est.n++; est.cuerpo = r.request().postData(); return est.caido ? r.abort() : r.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ editor: est.editor }) }); };
+        const conectar = async p => { await pulsarSync(p); await p.click('.sync-explicacion .btn-primary'); await hecho(p); await p.waitForTimeout(400); };
+        const ca = await dispositivo(driveFalso(), SIEMBRA_A, { editor: manejar }), a = await abrir(ca, 'mi-estudio.html'), antes = await hay(a, '#btn-editar');
+        await conectar(a); const enlace = await a.getAttribute('#btn-editar', 'href'), cuerpo = est.cuerpo; await recargar2(a); const una = est.n === 1 && await hay(a, '#btn-editar') === 1;
+        const s = await abrir(ca, 'supuestos/supuesto_T2I.html'); await s.waitForSelector('#nav-header #btn-editar', { state: 'attached' });
+        const suelto = await s.evaluate(() => { const b = document.getElementById('btn-editar'); b.addEventListener('click', e => e.preventDefault()); b.click(); return [b.getAttribute('href'), b.target, questions[current].__ord + 1]; });
+        await a.click('#sync-salir'); await a.waitForSelector('#sync-boton'); const despues = await hay(a, '#btn-editar'); await ca.close();
+        est.editor = false; const cb = await dispositivo(driveFalso(), SIEMBRA_A, { editor: manejar }), b = await abrir(cb, 'mi-estudio.html'); await conectar(b); const otro = await hay(b, '#btn-editar'); await cb.close();
+        est.caido = true; const cc = await dispositivo(driveFalso(), SIEMBRA_A, { editor: manejar }), c = await abrir(cc, 'mi-estudio.html'); await conectar(c); const caido = await hay(c, '#btn-editar'), err = c.errores.join(); await cc.close();
+        return (antes === 0 && enlace === 'editor/' && JSON.parse(cuerpo).google === 'tok' && una && suelto[0] === '../editor/#supuesto_T2I:' + suelto[2] && suelto[1] === '_blank' && despues === 0 && otro === 0 && caido === 0 && !err) || JSON.stringify({ antes, enlace, cuerpo, una, n: est.n, suelto, despues, otro, caido, err });
     });
     await caso('durante un test la copia no se sube en cada respuesta, y al corregir se sube enseguida', async () => {
         const drive = driveFalso();
