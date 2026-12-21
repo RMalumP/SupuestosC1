@@ -77,6 +77,8 @@ async function olvidar(ruta) { p.locales.delete(ruta); await almacen.quitar('loc
 
 /* Las imágenes solo se bajan al abrir su supuesto */
 export const imagenesDe = nombre => llevar(rutasDe(r => r.startsWith('supuestos/img/' + nombre + '/')));
+/* Las que usan esos datos, aunque sean de otros supuestos (copias y simulacros sin guardar) */
+export async function imagenesDeDatos(datos) { for (const n of new Set([...JSON.stringify(datos).matchAll(/"src":"img\/([A-Za-z0-9_-]+)\//g)].map(m => m[1]))) await imagenesDe(n); }
 
 /* Python ha escrito en su copia: lo que cambia respecto a GitHub se guarda en este navegador */
 export async function recoger(cambios) {

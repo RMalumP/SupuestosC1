@@ -36,10 +36,12 @@ async function preparar(archivo) {
             if (r === null) return null; if (r === 'si') archivo = chica;
         }
     }
-    const bytes = new Uint8Array(await archivo.arrayBuffer()), limpio = archivo.name.replace(/[\\/]/g, '-');
-    const origen = '/proyecto/nuevas/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '/' + limpio;
-    await py.escribir([[origen, bytes]]); nuevas.set(origen, bytes);
-    return { src: '', pie: '', origen };
+    return { src: '', pie: '', origen: await guardarNueva(archivo.name, new Uint8Array(await archivo.arrayBuffer())) };
+}
+/* Deja una imagen que aún no es de ningún supuesto en la copia de Python → su «origen» */
+export async function guardarNueva(nombre_, bytes) {
+    const origen = '/proyecto/nuevas/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '/' + nombre_.replace(/[\\/]/g, '-');
+    await py.escribir([[origen, bytes]]); nuevas.set(origen, bytes); return origen;
 }
 
 /* lista() → las imágenes ahora mismo; poner(lista) las cambia en los datos */

@@ -12,7 +12,8 @@ Trabaja sobre una copia del proyecto con la misma forma que la del ordenador (la
 que contiene «Py», «supuestos» y «datos»). En el navegador esa copia está en memoria:
 nada llega a GitHub hasta que se pulsa «Publicar».
 
-Lo del menú de inicio, las normas y juntar cambios está en puente_menu.py, que se apoya en este.
+Se apoyan en este puente_menu.py (menú de inicio, normas y juntar cambios) y puente_herramientas.py
+(lo de los menús Edición y Herramientas del escritorio).
 No usa tkinter y se prueba sin navegador (tests/test_puente.py).
 """
 import hashlib

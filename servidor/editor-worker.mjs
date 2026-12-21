@@ -41,6 +41,9 @@
      POST /cuentas/borrar    {correo}
      GET  /comparar?rama=…             → qué trae una rama: {base, delante, commit, archivos, cambios}
      POST /subir con «unir»: rama      → además, deja esa rama como ya pasada a la web
+   Las impugnaciones (la hoja de Google de config/impugnaciones-config.js):
+     GET  /impugnaciones                          → {csv, estados: {clave: {estado, nota, fecha}}}
+     POST /impugnaciones {claves, estado?, nota?} → lo mismo, solo de esas
 ════════════════════════════════════════════════════════════════ */
 const API = 'https://api.github.com';
 const SESION_CORTA = 12 * 3600, SESION_LARGA = 30 * 24 * 3600;      // segundos
@@ -359,6 +362,41 @@ async function subir(req, env, persona) {
     return { commit: c.sha, rama, enlace };
 }
 
+/* ───────── impugnaciones ─────────
+   El navegador no puede leer la hoja de Google desde otra web: la baja el servidor, y siempre la que
+   dice config/impugnaciones-config.js, nunca otra dirección. El estado (pendiente, aceptada, rechazada)
+   y la nota de cada una van en el almacén, uno por uno (i:CLAVE), para que dos personas no se pisen. */
+const ESTADOS = ['pendiente', 'aceptada', 'rechazada'], MAX_NOTA = 700, MAX_HOJA = 5 * 1024 * 1024;      // la nota, en bytes: el almacén da 1024 por ficha
+async function estadosImpugnaciones(env) {
+    const res = {}; if (!env.ALMACEN) return null;
+    for (let cursor; ;) {
+        const l = await env.ALMACEN.list({ prefix: 'i:', cursor }); l.keys.forEach(k => { if (k.metadata) res[k.name.slice(2)] = k.metadata; });
+        if (l.list_complete || !l.cursor) return res; cursor = l.cursor;
+    }
+}
+async function impugnaciones(env) {
+    const t = await (await github(env, '/contents/config/impugnaciones-config.js?ref=' + encodeURIComponent(await principal(env)), { crudo: true })).text();
+    const id = /sheetId:\s*"([\w-]+)"/.exec(t), hoja = /hojaImpugnaciones:\s*"([^"]+)"/.exec(t);
+    if (!id) throw new Fallo(500, 'configuracion', 'No encuentro la hoja en config/impugnaciones-config.js.');
+    const r = await fetch('https://docs.google.com/spreadsheets/d/' + id[1] + '/gviz/tq?' + new URLSearchParams({ tqx: 'out:csv', sheet: hoja ? hoja[1] : 'Impugnaciones' }), { headers: { 'User-Agent': 'editor-web' } });
+    if (!r.ok || !/csv/.test(r.headers.get('content-type') || '')) throw new Fallo(502, 'google', 'Google no deja leer la hoja de impugnaciones. Tiene que estar compartida para «Cualquier persona con el enlace».');
+    const csv = await r.text(); if (csv.length > MAX_HOJA) throw new Fallo(502, 'google', 'La hoja de impugnaciones es demasiado grande.');
+    return { csv, estados: await estadosImpugnaciones(env) };
+}
+async function marcarImpugnaciones(env, b) {
+    conAlmacen(env); const claves = Array.isArray(b.claves) ? [...new Set(b.claves)] : [];
+    if (!claves.length || claves.length > 50 || !claves.every(k => typeof k === 'string' && /^[^\x00-\x1f]{1,80}$/.test(k))) throw new Fallo(400, 'clave', 'No se sabe de qué impugnaciones se trata.');
+    if (b.estado !== undefined && !ESTADOS.includes(b.estado)) throw new Fallo(400, 'estado', 'Ese estado no existe.');
+    if (b.nota !== undefined && (typeof b.nota !== 'string' || enc.encode(b.nota).length > MAX_NOTA)) throw new Fallo(400, 'nota', 'La nota es demasiado larga.');
+    const res = {};
+    await Promise.all(claves.map(async k => {
+        const { metadata } = await env.ALMACEN.getWithMetadata('i:' + k), x = Object.assign({ estado: 'pendiente', nota: '' }, metadata, { fecha: Date.now() });
+        if (b.estado !== undefined) x.estado = b.estado; if (b.nota !== undefined) x.nota = b.nota.trim();
+        await env.ALMACEN.put('i:' + k, '', { metadata: x }); res[k] = x;
+    }));
+    return { estados: res };
+}
+
 async function subirImagen(req, env) {
     const cuerpo = await req.arrayBuffer();
     if (cuerpo.byteLength > MAX_IMAGEN * 1.4) throw new Fallo(413, 'grande', 'La imagen pesa demasiado (máximo 8 MB).');
@@ -405,6 +443,8 @@ async function atender(req, env, url, cors) {
             return bytes(await github(env, '/contents/' + q.get('ruta') + '?ref=' + q.get('commit'), { crudo: true }), cors);
         }
     }
+    if (ruta === '/impugnaciones' && metodo === 'GET') return json(await impugnaciones(env), 200, cors);
+    if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, await leerJson(req, 16384)), 200, cors);
     if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/blob') return json(await subirImagen(req, env), 200, cors);
     throw new Fallo(404, 'ruta', 'Esa dirección no existe.');

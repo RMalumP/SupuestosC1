@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Pruebas del puente del editor web (Py/puente_web.py y puente_menu.py), sin navegador.
+"""Pruebas del puente del editor web (Py/puente_web.py, puente_menu.py y puente_herramientas.py), sin navegador.
 Se ejecutan con:  python3 tests/test_puente.py"""
 import ast
 import importlib
@@ -14,9 +14,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 
 
-def modulos_necesarios(inicio="puente_menu"):
+def modulos_necesarios(inicio=("puente_menu", "puente_herramientas")):
     """Los .py del proyecto que hacen falta para el puente, siguiendo los import."""
-    hechos, cola = set(), [inicio]
+    hechos, cola = set(), list(inicio)
     while cola:
         nombre = cola.pop()
         if nombre in hechos:
@@ -42,6 +42,7 @@ def setUpModule():
         shutil.copytree(RAIZ / c, COPIA / c)
     sys.path.insert(0, str(COPIA / "Py"))
     importlib.import_module("puente_menu")
+    importlib.import_module("puente_herramientas")
     puente = importlib.import_module("puente_web")
     assert puente.RAIZ == COPIA.resolve()
 
@@ -466,6 +467,141 @@ class Juntar(unittest.TestCase):
         r = llamar("juntar", ruta=ruta, base=base, suyo=suyo, mio=mio)
         self.assertEqual(r["choques"], [])
         self.assertTrue("BOE-A-1999-1" in r["texto"] and "BOE-A-1999-2" in r["texto"])
+
+
+def operar(datos, operacion, **args):
+    r = llamar("operar", datos=datos, operacion=operacion, **args)
+    return r["datos"], r["ir"]
+
+
+class Herramientas(unittest.TestCase):
+    """Los menús Edición y Herramientas del escritorio, desde la web."""
+    def setUp(self):
+        self.d = llamar("abrir", ruta="supuestos/supuesto_3.html")["datos"]
+        self.n = len(self.d["preguntas"])
+
+    def test_buscar_y_reemplazar(self):
+        self.d["preguntas"][2]["q"] = "Dispone de diez <b>días</b> y otros diez días"
+        r = llamar("buscar", datos=self.d, texto="DIEZ DÍAS")
+        mia = [x for x in r if x["ruta"] == ["preguntas", 2, "q"]]
+        self.assertIn("(×2)", mia[0]["donde"])
+        d, ir = operar(self.d, "reemplazar", texto="diez días", nuevo="un mes", solo=[["preguntas", 2, "q"]])
+        self.assertEqual((d["preguntas"][2]["q"], ir["cuantas"]), ("Dispone de un mes y otros un mes", 2))
+        self.assertIn("nada que reemplazar", fallo("operar", datos=self.d, operacion="reemplazar", texto="xyzxyz", nuevo=""))
+
+    def test_importar_texto_csv_y_word(self):
+        texto = "1) ¿Una?\na) no\nb) *sí\nc) quizá\nd) nunca\n\n2) ¿Dos?\na) x\nb) y\nc) z\nd) w\nCorrecta: b, c"
+        d, ir = operar(self.d, "importar", texto=texto, bloque=0)
+        self.assertEqual((ir["cuantas"], ir["marcadas"]), (2, [self.n, self.n + 1]))
+        self.assertEqual([p["correctas"] for p in d["preguntas"][-2:]], [[1], [1, 2]])
+        self.assertTrue(any("enunciado" in a for a in ir["avisos"]))
+        vuelta = llamar("exportar", datos=d, indices=[self.n, self.n + 1])
+        self.assertTrue(vuelta.startswith("\ufeffPregunta;A;B;C;D"))
+        d2, ir2 = operar(d, "importar", texto=vuelta, bloque=0, csv=True)
+        self.assertEqual([p["a"] for p in d2["preguntas"][-2:]], [p["a"] for p in d["preguntas"][-2:]])
+        self.assertIn("b) *sí", llamar("exportar", datos=d, indices=[self.n], csv=False))
+        self.assertIn("ninguna pregunta", fallo("operar", datos=self.d, operacion="importar", texto="hola", bloque=0))
+        import zipfile
+        w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        parrafo = lambda t, n="": "<w:p><w:r><w:rPr>%s</w:rPr><w:t>%s</w:t></w:r></w:p>" % (n, t)   # noqa: E731
+        (COPIA / "nuevas").mkdir(exist_ok=True)
+        with zipfile.ZipFile(COPIA / "nuevas" / "importar.docx", "w") as z:
+            z.writestr("word/document.xml", "<w:document %s><w:body>%s</w:body></w:document>" % (w, "".join(
+                [parrafo("1. ¿De Word?"), parrafo("a) una"), parrafo("b) dos", "<w:b/>"), parrafo("c) tres")])))
+        self.assertIn("b) *dos", llamar("leer_word"))
+        self.assertIn("b) <b>dos</b>", llamar("leer_word", negrita=False))
+
+    def test_plantillas_y_copiar_de_otro(self):
+        nombre = llamar("plantillas")[0]["nombre"]
+        d, ir = operar(self.d, "de_plantilla", plantilla=nombre, i=1)
+        self.assertEqual((ir["pregunta"], d["preguntas"][2]["a"]), (2, ["Verdadera", "Falsa"]))
+        otras = llamar("preguntas_de", ruta="supuestos/supuesto_1.html")
+        d, ir = operar(self.d, "copiar_de", ruta="supuestos/supuesto_1.html", indices=[0, 3], bloque=0)
+        self.assertEqual([d["preguntas"][i]["q"] for i in ir["marcadas"]], [otras[0]["texto"], otras[3]["texto"]])
+        self.assertTrue(all(d["preguntas"][i]["factIds"] == [] for i in ir["marcadas"]))
+        self.assertIn("Marca al menos", fallo("operar", datos=self.d, operacion="copiar_de",
+                                              ruta="supuestos/supuesto_1.html", indices=[], bloque=0))
+
+    def test_repetidas_y_estadisticas(self):
+        d, _ir = operar(self.d, "copiar_de", ruta="supuestos/supuesto_1.html", indices=[0], bloque=0)
+        r = llamar("repetidas", datos=d, ruta="supuestos/supuesto_3.html")
+        self.assertTrue(any(x["ruta"] == "supuestos/supuesto_1.html" and x["n"] == self.n and x["parecido"] == 100 for x in r))
+        self.assertFalse(any(x["ruta"] == "supuestos/supuesto_3.html" for x in r))
+        self.assertTrue(all(x["ruta"] is None for x in llamar("repetidas", datos=d, otros=False)))
+        self.assertIn("ESTADÍSTICAS", llamar("estadisticas", datos=d))
+
+    def test_versiones(self):
+        html = (COPIA / "supuestos" / "supuesto_3.html").read_text(encoding="utf-8")
+        self.assertEqual(llamar("leer_version", datos=self.d, html=html)["cambios"], [])
+        cambiado = json.loads(json.dumps(self.d))
+        cambiado["preguntas"].pop()
+        cambiado["config"]["titulo"] = "OTRO"
+        r = llamar("leer_version", datos=cambiado, html=html)
+        self.assertTrue(any("titulo" in c for c in r["cambios"]) and any("nueva" in c for c in r["cambios"]))
+        d, _ir = operar(cambiado, "poner_datos", nuevos=r["datos"], mensaje="Vale")
+        self.assertEqual(como_js(d), como_js(self.d))
+
+    def test_simulacro(self):
+        f = llamar("simulacro_fuentes")
+        self.assertEqual(len(f), len(list((RAIZ / "supuestos").glob("*.html"))))
+        rutas = [x["ruta"] for x in f]
+        hay = llamar("simulacro_contar", rutas=rutas)
+        self.assertLessEqual(hay["casos"], sum(x["casos"] for x in f))
+        r = llamar("simulacro_generar", rutas=rutas, teoria=0, casos=2, titulo="Prueba", semilla="7")
+        self.assertEqual(len(r["datos"]["enunciados"]), 2)
+        self.assertEqual(r, llamar("simulacro_generar", rutas=rutas, teoria=0, casos=2, titulo="Prueba", semilla="7"))
+        nuevo = llamar("nuevo", datos=r["datos"])
+        self.assertEqual((nuevo["ruta"], nuevo["datos"]["config"]["titulo"]), (None, "Prueba"))
+        self.assertIn("ninguna pregunta", fallo("simulacro_generar", rutas=rutas, teoria=0, casos=0))
+
+    def test_impugnaciones(self):
+        q, titulo = self.d["preguntas"][4]["q"], self.d["config"]["titulo"]
+        csv = 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n1/2/2026,I-7,"%s","9. %s ‖ a ‖ b","No, por esto"\n' % (
+            titulo.replace('"', '""'), q.replace('"', '""'))
+        r = llamar("impugnaciones", csv=csv)[0]
+        self.assertEqual((r["clave"], r["ruta"], r["n"], r["parecido"]), ("I-7", "supuestos/supuesto_3.html", 4, 100))
+        self.assertEqual((r["fecha"], r["texto"]), ("1/2/2026", "No, por esto"))
+
+    def test_poner_todo_al_dia(self):
+        import datos_html as dh
+        p = COPIA / "supuestos" / "supuesto_1.html"
+        bien, datos = p.read_text(encoding="utf-8"), dh.leer_html(p)[0]
+        try:
+            p.write_text(dh.RE_MOTOR.sub('<meta name="motor-plantilla" content="1"', bien, count=1), encoding="utf-8")
+            self.assertIn("supuestos/supuesto_1.html", llamar("atrasados"))
+            r = llamar("poner_al_dia")
+            self.assertIn("supuesto_1.html", r["hechos"])
+            self.assertIn("supuestos/supuesto_1.html", r["cambios"])
+            self.assertEqual(llamar("atrasados"), [])
+            self.assertEqual(dh.leer_html(p)[0], datos)
+        finally:
+            p.write_text(bien, encoding="utf-8")
+
+    def test_html_autonomo(self):
+        """Pide lo que le falta (y las fuentes de cada hoja de estilos) y lo mete todo dentro."""
+        ausentes, vueltas = [], 0
+        while True:
+            r = llamar("autonomo", datos=self.d, ausentes=ausentes)
+            if "html" in r:
+                break
+            vueltas += 1
+            self.assertLess(vueltas, 6)
+            for ruta in r["traer"]:
+                if (RAIZ / ruta).is_file():
+                    (COPIA / ruta).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(RAIZ / ruta, COPIA / ruta)
+                else:
+                    ausentes.append(ruta)
+        self.assertEqual((ausentes, r["faltan"]), ([], []))
+        self.assertNotRegex(r["html"], r'<script[^>]*\bsrc="\.\./|rel="stylesheet" href="\.\./')
+        self.assertIn("font/woff2;base64,", r["html"])
+
+    def test_ayuda(self):
+        texto = (RAIZ / "Py" / "INSTRUCCIONES.txt").read_text(encoding="utf-8")
+        r = llamar("ayuda", texto=texto, pestana=1)
+        self.assertIn("BLOQUES", r["secciones"][r["i"]]["titulo"])
+        r = llamar("ayuda", texto=texto, pestana=None)
+        self.assertIn("EN LA WEB", r["secciones"][r["i"]]["titulo"])
 
 
 class Resto(unittest.TestCase):

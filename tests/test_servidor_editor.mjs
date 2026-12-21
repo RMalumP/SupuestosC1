@@ -219,3 +219,15 @@ test('la maestra compara una rama y la pasa a la web, y deja de estar pendiente'
     assert.equal((await s.pedir('POST', '/subir', Object.assign({ cambios: mejor }, unir))).estado, 200); assert.equal(s.gh.leer(PRINCIPAL, 'supuestos/supuesto_1.html').toString(), HTML + ' de Ana'); assert.equal(s.gh.leer(PRINCIPAL, 'config/version.js').toString(), VERSION + '//');
     assert.equal((await s.pedir('GET', '/comparar?rama=' + SUYA)).j.delante, 0);
 });
+
+test('impugnaciones: baja la hoja que dice la configuración y guarda el estado de cada una', async () => {
+    const s = await conAna(); await s.comoAna(); const conf = 'window.X = { sheetId: "HOJA-1_a", hojaImpugnaciones: "Impug naciones" };'; s.gh.hoja = 'ID,Texto\nI-7,Está mal\n';
+    assert.equal((await s.pedir('GET', '/impugnaciones')).estado, 404); s.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf });
+    const r = await s.pedir('GET', '/impugnaciones?hoja=otra'); assert.deepEqual(r.j, { csv: s.gh.hoja, estados: {} }); assert.ok(s.gh.peticiones.some(p => p === 'GET https://docs.google.com/spreadsheets/d/HOJA-1_a/gviz/tq?tqx=out%3Acsv&sheet=Impug+naciones'));
+    assert.equal((await s.pedir('POST', '/impugnaciones', { claves: ['I-7', 'I-8'], estado: 'aceptada' })).j.estados['I-8'].estado, 'aceptada'); await s.pedir('POST', '/impugnaciones', { claves: ['I-7'], nota: ' Cambiar la B ' });
+    const e = (await s.pedir('GET', '/impugnaciones')).j.estados; assert.deepEqual([e['I-7'].estado, e['I-7'].nota, e['I-8'].nota], ['aceptada', 'Cambiar la B', '']);
+    for (const mala of [{ claves: [], estado: 'aceptada' }, { claves: ['I-7'], estado: 'quizá' }, { claves: ['I-7'], nota: 'ñ'.repeat(400) }, { claves: ['a\nb'], nota: 'x' }]) assert.equal((await s.pedir('POST', '/impugnaciones', mala)).estado, 400);
+    s.gh.hoja = '<html>Iniciar sesión'; assert.equal((await s.pedir('GET', '/impugnaciones')).j.error, 'google');
+    s.poner(''); assert.equal((await s.pedir('GET', '/impugnaciones')).estado, 401); assert.equal((await s.pedir('POST', '/impugnaciones', { claves: ['I-7'], estado: 'rechazada' })).estado, 401);
+    const sin = montar(); await sin.entrar(); sin.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf }); sin.gh.hoja = 'ID\n'; assert.equal((await sin.pedir('GET', '/impugnaciones')).j.estados, null); assert.equal((await sin.pedir('POST', '/impugnaciones', { claves: ['I-7'], nota: 'x' })).j.error, 'sin_almacen');
+});

@@ -51,6 +51,9 @@ export const historial = (ruta, ref, pagina) => pedir('/historial' + q({ ruta, r
 export const contenido = (ruta, commit) => pedir('/contenido' + q({ ruta, commit }), { bytes: true });
 export const subirImagen = base64 => pedir('/blob', { metodo: 'POST', cuerpo: { content: base64, encoding: 'base64' } });
 export const subir = datos => pedir('/subir', { metodo: 'POST', cuerpo: datos });
+/* La hoja de Google de las impugnaciones y lo que se ha decidido de cada una */
+export const impugnaciones = () => pedir('/impugnaciones');
+export const marcarImpugnaciones = datos => pedir('/impugnaciones', { metodo: 'POST', cuerpo: datos });
 /* Cuentas de otros editores (solo la maestra) */
 export const cuentas = () => pedir('/cuentas');
 export const cuenta = (que, datos) => pedir('/cuentas' + (que === 'crear' ? '' : '/' + que), { metodo: 'POST', cuerpo: datos });

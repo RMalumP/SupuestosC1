@@ -27,7 +27,7 @@ export async function lista(alElegir) {
     const sitio = h('div.supuestos'), conBorrador = new Set(borradores.map(b => b.clave)), nuevo = borradores.find(b => !b.ruta);
     const pintar = q => {
         const t = q.trim().toLowerCase().split(/\s+/).filter(Boolean), vale = x => t.every(p => (x.titulo + ' ' + x.ref + ' ' + x.desc + ' ' + x.archivo).toLowerCase().includes(p));
-        const grupos = new Map(); todos.filter(vale).forEach(x => { if (!grupos.has(x.grupo)) grupos.set(x.grupo, []); grupos.get(x.grupo).push(x); });
+        const grupos = new Map(), hace = t.length || todos.length < 9 ? [] : prefs.leer('recientes', []).map(r => todos.find(x => x.ruta === r)).filter(Boolean); if (hace.length) grupos.set('Abiertos hace poco', hace); todos.filter(vale).forEach(x => { if (!grupos.has(x.grupo)) grupos.set(x.grupo, []); grupos.get(x.grupo).push(x); });
         vaciar(sitio, nuevo && !t.length && h('section', h('h3', 'Sin guardar'), h('button.tarjeta', { type: 'button', onclick: () => alElegir(null, nuevo) }, h('b', nuevo.datos.config.titulo || 'Supuesto nuevo'), h('span.menudo', 'Borrador del ' + cuando(nuevo.t)))),
             [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
                 const e = proyecto.estadoDe(x.ruta);
@@ -54,7 +54,7 @@ export async function abrir(ruta, yaSoltado) {
             if (!r) return false; if (r === 'alli') await proyecto.descartar([ruta]);
         }
         const d = await ocupado('Abriendo…', async () => { await proyecto.imagenesDe(nombreDe(ruta)); return py.llamar('abrir', { ruta }); });
-        fotos.olvidar(); poner(d); doc.base = proyecto.huellaAqui(ruta); enDireccion();
+        fotos.olvidar(); poner(d); doc.base = proyecto.huellaAqui(ruta); enDireccion(); prefs.poner('recientes', [ruta].concat(prefs.leer('recientes', []).filter(r => r !== ruta)).slice(0, 4));
         estado('Abierto: ' + nombreDe(ruta) + ' (' + d.datos.enunciados.length + ' enunciados, ' + d.datos.preguntas.length + ' preguntas).');
         const b = await almacen.leer('borradores', clave(ruta)); if (b) await ofrecer(b);
         if (d.modo === 'js-sin-config') await avisar('Plantilla antigua', 'Este archivo usa la plantilla antigua: el título, la referencia, el ámbito y los minutos están escritos a mano dentro del HTML.\n\nLos enunciados y las preguntas se guardan bien, pero los cambios de la pestaña 1 no se aplicarán.');
@@ -65,17 +65,23 @@ async function ofrecer(b) {
     const cambiado = b.base && b.base !== doc.base ? '\n\nOjo: el archivo ha cambiado después de ese borrador. Si lo recuperas y guardas, se queda lo del borrador.' : '';
     const r = await elegir('Hay un borrador', 'La última vez se quedaron cambios sin guardar (' + cuando(b.t) + ').' + cambiado, [{ texto: 'Descartarlo', valor: 'no', clase: 'peligro' }, { texto: 'Recuperar', valor: 'si', clase: 'principal' }]);
     if (r === 'no') return sinBorrador(b.ruta);
-    if (r === 'si') { await fotos.recuperar(b.imagenes); poner({ datos: b.datos, ruta: doc.ruta, modo: doc.modo, atrasado: doc.atrasado }, true); estado('Borrador recuperado. Guárdalo para conservarlo.'); }
+    if (r === 'si') { await fotos.recuperar(b.imagenes); await proyecto.imagenesDeDatos(b.datos); poner({ datos: b.datos, ruta: doc.ruta, modo: doc.modo, atrasado: doc.atrasado }, true); estado('Borrador recuperado. Guárdalo para conservarlo.'); }
 }
 /* Un supuesto nuevo que se quedó sin guardar */
 export async function recuperar(b) {
-    try { const d = await py.llamar('nuevo', { datos: b.datos }); await fotos.recuperar(b.imagenes); fotos.olvidar(); poner(d, true); doc.base = null; enDireccion(); estado('Borrador recuperado. Guárdalo para ponerle nombre.'); } catch (e) { fallo('No se ha podido recuperar', e); }
+    try { const d = await py.llamar('nuevo', { datos: b.datos }); await fotos.recuperar(b.imagenes); await proyecto.imagenesDeDatos(b.datos); fotos.olvidar(); poner(d, true); doc.base = null; enDireccion(); estado('Borrador recuperado. Guárdalo para ponerle nombre.'); } catch (e) { fallo('No se ha podido recuperar', e); }
 }
 export async function nuevo(yaSoltado, datos, mensaje) {
     if (!yaSoltado && !await soltar()) return false;
     const b = await almacen.leer('borradores', clave(null));
     if (b && !await confirmar('Hay un supuesto nuevo sin guardar', '«' + (b.datos.config.titulo || 'Sin título') + '», del ' + cuando(b.t) + '. Si empiezas otro, ese borrador se pierde.', 'Empezar otro', true)) return false;
-    try { await sinBorrador(null); const d = await py.llamar('nuevo', datos ? { datos } : {}); fotos.olvidar(); poner(d, !!datos); doc.base = null; enDireccion(); if (datos) borrador(); estado(mensaje || 'Supuesto nuevo en blanco. Empieza por la pestaña 1.'); return true; } catch (e) { fallo('No se ha podido empezar', e); return false; }
+    try { await sinBorrador(null); const d = await py.llamar('nuevo', datos ? { datos } : {}); if (datos) await proyecto.imagenesDeDatos(datos); fotos.olvidar(); poner(d, !!datos); doc.base = null; enDireccion(); if (datos) borrador(); estado(mensaje || 'Supuesto nuevo en blanco. Empieza por la pestaña 1.'); return true; } catch (e) { fallo('No se ha podido empezar', e); return false; }
+}
+
+/* Empieza otro con lo mismo que el abierto */
+export async function duplicar() {
+    if (!await soltar()) return; const d = structuredClone(doc.datos); d.config.titulo = (d.config.titulo + ' (copia)').trim();
+    await nuevo(true, d, 'Copia sin guardar: cambia el título y la referencia, y guárdala con otro nombre.');
 }
 
 /* ───────── guardar (en este navegador) ───────── */

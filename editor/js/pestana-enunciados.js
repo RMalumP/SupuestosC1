@@ -9,6 +9,9 @@ import { doc, def, tocar, operar, avisar, enunciadoActual, limpiar } from './doc
 let vista = 'ficha', parte = 'hechos';
 const enCuantas = (e, h1) => doc.datos.preguntas.filter(q => q.statementId === e.id && (q.factIds || []).includes(h1.id)).length;
 
+/* Salta a un bloque de hechos o a un hito (viene de «Buscar») */
+export function irA(i, lista, k) { vista = 'ficha'; doc.sel.enunciado = i; doc.sel.hecho = doc.sel.hito = 0; if (lista === 'factBlocks') { parte = 'hechos'; doc.sel.hecho = k; } if (lista === 'timeline') { parte = 'hitos'; doc.sel.hito = k; } }
+
 export function pintar() {
     const d = doc.datos, i = doc.sel.enunciado, e = enunciadoActual();
     const ir = (j, seguir) => { doc.sel.enunciado = j; doc.sel.hecho = doc.sel.hito = 0; vista = seguir ? vista : 'ficha'; avisar('todo'); };

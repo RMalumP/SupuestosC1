@@ -6,6 +6,7 @@ import { doc, def, tocar, operar, avisar } from './documento.js';
 const MAS_COLORES = [['Verde', '#7fbf8f'], ['Lavanda', '#b9a6e0']];
 const num = (t, d) => { const v = parseFloat(String(t).replace(',', '.')); return isNaN(v) ? d : v; };
 let vista = 'ficha';
+export function irA(i) { vista = 'ficha'; doc.sel.bloque = i; }
 
 export function pintar() {
     const d = doc.datos, i = doc.sel.bloque, b = d.bloques[i], suyas = id => d.preguntas.filter(q => q.bloqueId === id).length;

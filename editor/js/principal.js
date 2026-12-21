@@ -17,6 +17,10 @@ import * as envio from './pestana-envio.js';
 import * as comprobar from './pestana-comprobar.js';
 import * as normas from './pestana-normas.js';
 import { menuInicio } from './menu-inicio.js';
+import * as util from './herramientas.js';
+import { versiones } from './versiones.js';
+import { simulacro } from './simulacro.js';
+import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
 
 const app = document.getElementById('app');
@@ -76,10 +80,20 @@ function montar() {
     const titulo = h('b.cab-titulo'), chip = h('span.chip'), rama = h('span.chip.rama');
     const bAbrir = boton('Abrir', archivo.ventanaAbrir, { title: 'Ctrl+O' }), bGuardar = boton('Guardar', () => archivo.guardar(), { title: 'Ctrl+S' }), bVer = boton('Ver', ver, { title: 'Vista previa  ·  F6' }), bPublicar = boton('Publicar', publicar, { clase: 'publicar' });
     const bDes = boton('↶', () => deshacer(), { clase: 'b-icono', title: 'Deshacer  ·  Ctrl+Z', 'aria-label': 'Deshacer' }), bRe = boton('↷', () => deshacer(true), { clase: 'b-icono', title: 'Rehacer  ·  Ctrl+Y', 'aria-label': 'Rehacer' });
+    const bHerr = conMenu('Herramientas ▾', () => {
+        const no = !doc.datos, nada = no || !doc.datos.preguntas.length;
+        return [
+            { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', apagado: no, al: () => util.buscar(irASitio) }, '-',
+            { texto: 'Importar preguntas (Word, CSV, texto)…', apagado: no, al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar },
+            { texto: 'Pregunta desde plantilla…', apagado: no, al: () => util.dePlantilla(aPreguntas) }, { texto: 'Copiar de otro supuesto…', apagado: no, al: () => util.copiarDe(aPreguntas) }, '-',
+            { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Estadísticas…', apagado: nada, al: util.estadisticas }, { texto: 'Versiones anteriores…', apagado: no || !doc.ruta, al: versiones }, '-',
+            { texto: 'Generar simulacro…', al: simulacro }, { texto: 'Impugnaciones recibidas…', al: () => impugnaciones(irAPregunta) }, { texto: 'Poner todo al día…', al: util.alDia }, { texto: 'Calculadora de plazos', al: util.calculadora }];
+    });
     const bMas = conMenu('Más ▾', () => {
         const hay = !!doc.datos, ayudas = document.body.classList.contains('con-tecnicas');
         return [
             { texto: 'Nuevo supuesto', al: () => archivo.nuevo() }, { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', apagado: !hay, al: () => archivo.guardar({ como: true }) },
+            { texto: 'Duplicar como supuesto nuevo…', apagado: !hay, al: archivo.duplicar }, { texto: 'Descargar en un solo archivo…', apagado: !hay, al: util.autonomo },
             { texto: 'Pasar a plantilla nueva…', apagado: !hay || doc.modo === 'json', al: () => archivo.guardar({ plantillaNueva: true }) },
             { texto: 'Descartar cambios y volver a GitHub…', apagado: !hay || !doc.ruta, al: archivo.descartar },
             { texto: 'Borrar este supuesto…', apagado: !hay || !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }, '-',
@@ -87,11 +101,11 @@ function montar() {
             { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(() => {}) }, '-',
             { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
             { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }, '-',
-            { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
+            { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
     });
     const barraPestanas = h('nav.pestanas', { role: 'tablist', 'aria-label': 'Partes del supuesto' }, PESTANAS.map(([k, n, t]) => boton([h('span.n', n), t], () => irA(k), { role: 'tab', id: 'tab-' + k, 'data-k': k, 'aria-controls': 'cuerpo' })));
     cuerpo = h('main', { id: 'cuerpo', role: 'tabpanel' });
-    vaciar(app, h('header.cabecera', h('div.cab-info', titulo, chip, rama), h('div.cab-botones', bDes, bRe, bAbrir, bGuardar, bVer, bPublicar, bMas)), barraPestanas, cuerpo);
+    vaciar(app, h('header.cabecera', h('div.cab-info', titulo, chip, rama), h('div.cab-botones', bDes, bRe, bAbrir, bGuardar, bVer, bPublicar, bHerr, bMas)), barraPestanas, cuerpo);
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
         const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos();
@@ -105,6 +119,13 @@ function montar() {
     repintar();
 }
 export function irA(k) { pestana = k; repintar(); const b = document.getElementById('tab-' + k); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+const aPreguntas = () => irA('preguntas'), irAPregunta = n => { preguntas.irA(n); irA('preguntas'); };
+/* Al sitio de un texto encontrado: ['preguntas', 3, 'a', 1], ['enunciados', 0, 'factBlocks', 2, …], ['bloques', 1, 'titulo'] */
+function irASitio(r) {
+    if (r[0] === 'preguntas') return irAPregunta(r[1]); if (r[0] === 'enunciados') { enunciados.irA(r[1], r[2], r[3]); return irA('enunciados'); }
+    if (r[0] === 'bloques') { bloques.irA(r[1]); return irA('bloques'); } irA('general');
+}
+const ayuda = () => util.ayuda(doc.datos ? PESTANAS.findIndex(p => p[0] === pestana) : null);
 const principalDe = { bloques: () => doc.sel.bloque, enunciados: () => doc.sel.enunciado, preguntas: () => doc.sel.pregunta };
 async function repintar() {
     if (!cuerpo) return; cab();
@@ -113,7 +134,7 @@ async function repintar() {
     ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e) donde[s] = e.scrollTop; }); const alto = scrollY;
     cuerpo.querySelectorAll('.lista').forEach(l => { donde[l.getAttribute('aria-label')] = l.scrollTop; });
     const a = document.activeElement, foco = a && a.classList.contains('lista') && cuerpo.contains(a) ? a.getAttribute('aria-label') : null;
-    cuerpo.replaceChildren(PESTANAS.find(p => p[0] === pestana)[3].pintar({ irAPregunta: n => { preguntas.irA(n); irA('preguntas'); } }));
+    cuerpo.replaceChildren(PESTANAS.find(p => p[0] === pestana)[3].pintar({ irAPregunta }));
     ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e && donde[s] !== undefined && (misma || s === '.izquierda')) e.scrollTop = donde[s]; });
     if (matchMedia('(max-width: 859px)').matches) scrollTo(0, misma ? alto : Math.min(alto, cuerpo.offsetTop - 50));
     cuerpo.querySelectorAll('.lista').forEach(l => { const k = l.getAttribute('aria-label'); if (donde[k] !== undefined) l.scrollTop = donde[k]; const e = l.querySelector('.actual, .elegida'); if (e && (e.offsetTop < l.scrollTop || e.offsetTop + e.offsetHeight > l.scrollTop + l.clientHeight)) l.scrollTop = e.offsetTop - l.clientHeight / 3; if (k === foco) l.focus({ preventScroll: true }); });
@@ -132,7 +153,9 @@ document.addEventListener('keydown', e => {
     const hacer = fn => { e.preventDefault(); if (!ventanaAbierta) fn(); };
     if (c && k === 's') return hacer(() => archivo.guardar(e.shiftKey ? { como: true } : null));
     if (c && k === 'o') return hacer(archivo.ventanaAbrir);
+    if (e.key === 'F1') return hacer(ayuda);
     if (!doc.datos || ventanaAbierta) return;
+    if (c && k === 'f') return hacer(() => util.buscar(irASitio));
     if (e.key === 'F6') return hacer(ver);
     if (c && e.shiftKey && k === 'm') return hacer(() => texto.ponerMarcas(!texto.marcasVisibles()));
     if (e.altKey && !c && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return hacer(() => moverActual(e.key === 'ArrowUp' ? -1 : 1));

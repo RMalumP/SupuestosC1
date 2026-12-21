@@ -44,6 +44,37 @@ def _css_en_linea(texto, carpeta):
     return _RE_URL.sub(cambia, texto)
 
 
+def por_traer(html, carpeta, raiz):
+    """Lo que enlaza la página y no está en el disco, como rutas desde «raiz». En el editor de la web los
+    estilos, el motor y las fuentes se bajan cuando hacen falta. Las fuentes de una hoja de estilos solo
+    se conocen cuando la hoja ya está: hay que volver a preguntar después de traerla."""
+    carpeta, raiz, res = Path(carpeta), Path(raiz).resolve(), []
+
+    def mirar(ref, desde):
+        ref = ref.strip().split("?")[0].split("#")[0]
+        if not ref or not _local(ref):
+            return None
+        ruta = (desde / ref).resolve()
+        if ruta.is_file():
+            return ruta
+        if raiz in ruta.parents and ruta.relative_to(raiz).as_posix() not in res:
+            res.append(ruta.relative_to(raiz).as_posix())
+        return None
+
+    for m in _RE_SCRIPT.finditer(html):
+        if not any(m.group(2).endswith(o) for o in OMITIR):
+            mirar(m.group(2), carpeta)
+    for m in _RE_LINK_CSS.finditer(html):
+        h = _RE_HREF.search(m.group(0))
+        ruta = mirar(h.group(1), carpeta) if h else None
+        if ruta:
+            for u in _RE_URL.finditer(ruta.read_text(encoding="utf-8")):
+                mirar(u.group(2), ruta.parent)
+    for m in _RE_IMG.finditer(html):
+        mirar(m.group(3), carpeta)
+    return res
+
+
 def exportar_html(html, carpeta):
     """Devuelve el HTML con todo lo enlazado metido dentro.
     carpeta: la del supuesto, desde la que se resuelven las rutas relativas."""

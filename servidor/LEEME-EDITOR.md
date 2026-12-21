@@ -88,6 +88,16 @@ pueden leer.
   publica en uno y trae lo último en el otro.
 - Lo guardado y sin publicar vive en ese navegador: si borras sus datos, se pierde.
 
+## Herramientas
+
+El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos cosas a saber:
+
+- **Impugnaciones recibidas** lee la hoja de Google de `config/impugnaciones-config.js`, la misma que
+  usa la web. El estado (aceptada, rechazada…) y la nota se guardan en el almacén del paso 2.5 y los ven
+  todos los editores; sin almacén, solo ese navegador. Los que tengas puestos en el editor del
+  ordenador siguen allí: no se pasan solos.
+- **Versiones anteriores** salen del historial de GitHub, así que solo están las publicadas.
+
 ## Seguridad
 
 - Cinco contraseñas mal puestas desde la misma conexión (o veinte contra la misma cuenta desde
@@ -109,6 +119,7 @@ pueden leer.
 | Esta web no puede usar el servidor del editor | Falta esa dirección en `ORIGENES` |
 | GitHub rechaza el permiso guardado | Ha caducado: repite el paso 1 y cambia `GITHUB_TOKEN` |
 | El permiso de GitHub no deja hacer esto | El permiso no es de este repositorio o no tiene «Contents: Read and write» |
+| Google no deja leer la hoja de impugnaciones | Compártela para «Cualquier persona con el enlace», como lector |
 | No se ha podido bajar Python | Sin conexión, o esa red no deja entrar en `cdn.jsdelivr.net` |
 
 Python sale de `cdn.jsdelivr.net` (Pyodide, versión fija en `editor/js/py-worker.js`). Pesa unos 13 MB

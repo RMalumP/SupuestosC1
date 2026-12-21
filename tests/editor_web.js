@@ -17,7 +17,7 @@ async function montar(navegador, BASE, opciones) {
     const o = opciones || {}, origen = new URL(BASE).origin, gh = o.gh || crearGitHub({ archivos: archivosDelProyecto(RAIZ) });
     const env = o.env || { EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(48), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: origen, ALMACEN: crearAlmacen() };
     const servidor = (await import(pathToFileURL(path.join(RAIZ, 'servidor', 'editor-worker.mjs')).href)).default;
-    globalThis.fetch = (u, op) => new URL(u.url || u).hostname === 'api.github.com' ? gh.fetch(u, op) : deVerdad(u, op);
+    globalThis.fetch = (u, op) => ['api.github.com', 'docs.google.com'].includes(new URL(u.url || u).hostname) ? gh.fetch(u, op) : deVerdad(u, op);
     const ctx = await navegador.newContext(Object.assign({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce', serviceWorkers: 'block' }, o.contexto));
     await ctx.route('**/*', async r => {
         const p = r.request(), u = new URL(p.url());

@@ -573,6 +573,9 @@ def comparar_versiones(antes, ahora):
     def plano(t):
         return " ".join(re.sub(r"<[^>]+>", " ", str(t or "")).split())
 
+    def distinto(x, y, k):
+        return (x.get(k) or None) != (y.get(k) or None)         # que falte y que esté vacío es lo mismo
+
     lineas = []
     ca, cb = antes.get("config") or {}, ahora.get("config") or {}
     for k in sorted(set(ca) | set(cb)):
@@ -583,6 +586,8 @@ def comparar_versiones(antes, ahora):
                     # La tabla de resultados agrupa los intentos por el título enviado
                     lineas.append("   Ojo: el ranking agrupa por título. Si el supuesto ya tiene resultados, "
                                   "añade el título antiguo a NOMBRES_ANTIGUOS en resultados/resultados.html.")
+        elif distinto(ca, cb, k):
+            lineas.append("Datos generales · %s: cambia" % k)
     ids_a = [b.get("id") for b in antes.get("bloques") or []]
     ids_b = [b.get("id") for b in ahora.get("bloques") or []]
     for i in ids_b:
@@ -591,6 +596,11 @@ def comparar_versiones(antes, ahora):
     for i in ids_a:
         if i not in ids_b:
             lineas.append("Bloque %s: quitado" % i)
+    ba = {b.get("id"): b for b in antes.get("bloques") or []}
+    for b in ahora.get("bloques") or []:
+        cambios = [k for k in sorted(set(b) | set(ba.get(b.get("id"), b))) if distinto(ba.get(b.get("id"), b), b, k)]
+        if cambios:
+            lineas.append("Bloque %s: cambia %s" % (b.get("id"), ", ".join(cambios)))
     ea = {e.get("id"): e for e in antes.get("enunciados") or []}
     eb = {e.get("id"): e for e in ahora.get("enunciados") or []}
     for i in eb:
@@ -608,7 +618,8 @@ def comparar_versiones(antes, ahora):
     usadas = set()
     nombres = {"q": "texto", "a": "opciones", "correctas": "correcta", "law": "motivación", "tip": "consejo",
                "bloqueId": "bloque", "statementId": "enunciado", "tag": "etiqueta", "multiple": "múltiple",
-               "factIds": "modo foco", "respuestas": "nº de respuestas"}
+               "factIds": "modo foco", "respuestas": "nº de respuestas", "imgs": "imágenes",
+               "imgsLaw": "imágenes de la motivación"}
     for n, p in enumerate(pb):
         q = plano(p.get("q"))
         # la misma pregunta: igual texto, o la que estaba en el mismo sitio
@@ -620,7 +631,8 @@ def comparar_versiones(antes, ahora):
             lineas.append("Pregunta %d: nueva · %s" % (n + 1, q[:70]))
             continue
         usadas.add(j)
-        cambios = [nombres.get(k, k) for k in nombres if pa[j].get(k) != p.get(k)]
+        otras = sorted((set(pa[j]) | set(p)) - set(nombres))
+        cambios = [nombres.get(k, k) for k in list(nombres) + otras if distinto(pa[j], p, k)]
         if cambios:
             lineas.append("Pregunta %d%s: cambia %s · %s" % (
                 n + 1, "" if j == n else " (antes %d)" % (j + 1), ", ".join(cambios), q[:60]))
@@ -629,6 +641,10 @@ def comparar_versiones(antes, ahora):
     for k, p in enumerate(pa):
         if k not in usadas:
             lineas.append("Pregunta %d (de antes): quitada · %s" % (k + 1, clave_a[k][:70]))
+    if not lineas and ids_a != ids_b:
+        lineas.append("Bloques: cambia el orden")
+    if not lineas and list(ea) != list(eb):
+        lineas.append("Enunciados: cambia el orden")
     return lineas
 
 

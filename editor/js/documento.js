@@ -56,8 +56,8 @@ export function acotar() {
     const e = d.enunciados[s.enunciado]; s.hecho = en(s.hecho, e ? e.factBlocks.length : 0); s.hito = en(s.hito, e ? e.timeline.length : 0);
     s.marcadas = s.marcadas.filter(i => i < d.preguntas.length); if (!s.marcadas.includes(s.pregunta) && d.preguntas.length) s.marcadas = [s.pregunta];
 }
-/* Pide a Python un cambio de estructura */
-export function operar(operacion, args) {
+/* Pide a Python un cambio de estructura. alFallar(texto): dónde se dice que no se ha podido (si no, abajo) */
+export function operar(operacion, args, alFallar) {
     const una = async () => {
         await terminar(); anotar();
         try {
@@ -67,7 +67,7 @@ export function operar(operacion, args) {
             if (ir.marcadas && ir.marcadas.length) doc.sel.marcadas = ir.marcadas; else if (ir.pregunta !== undefined) doc.sel.marcadas = [ir.pregunta];
             acotar(); anotar(); clearTimeout(esperaBorrador); esperaBorrador = setTimeout(borrador, 2500); avisar('todo'); if (ir.mensaje) estado(ir.mensaje);
             return ir;
-        } catch (e) { estado(e.message, e.tipo === 'aviso' ? '' : 'mal'); return null; }
+        } catch (e) { if (alFallar) alFallar(e.message); else estado(e.message, e.tipo === 'aviso' ? '' : 'mal'); return null; }
     };
     return enCola(una);
 }

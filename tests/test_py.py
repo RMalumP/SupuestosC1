@@ -909,6 +909,17 @@ class FuncionesNuevas(unittest.TestCase):
         self.assertTrue(any("Pregunta 2" in c and "motivación" in c for c in cambios))
         self.assertTrue(any("Pregunta 3: nueva" in c for c in cambios))
         self.assertEqual(hd.comparar_versiones(a, a), [])
+        # lo que no es texto también cuenta: imágenes, bloques y ajustes que son listas
+        c = json.loads(json.dumps(a))
+        c["preguntas"][0]["imgs"] = [{"src": "img/x/foto.png"}]
+        c["bloques"][0]["titulo"] = "Otro"
+        c["config"]["cosas"] = ["una"]
+        cambios = hd.comparar_versiones(a, c)
+        self.assertEqual(len(cambios), 3)
+        self.assertTrue(any("imágenes" in x for x in cambios) and any("Bloque" in x and "titulo" in x for x in cambios))
+        c = json.loads(json.dumps(a))
+        c["preguntas"][0].pop("imgs", None)                    # que falte y que esté vacío es lo mismo
+        self.assertEqual(hd.comparar_versiones(a, c), [])
 
     def test_f9_exportar_y_volver_a_importar(self):
         ps = [datos_html.pregunta_vacia(None, "B1") for _ in range(2)]

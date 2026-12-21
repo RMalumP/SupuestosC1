@@ -135,5 +135,9 @@ export async function ocupado(texto, trabajo) {
     const el = h('div.ocupado', { role: 'status' }, h('div.rueda'), h('p', texto)); (document.querySelector('dialog[open]:last-of-type') || document.body).append(el);
     try { return await trabajo(t => { el.lastChild.textContent = t; }); } finally { el.remove(); }
 }
+export function descargar(nombre, contenido, tipo) {
+    const u = URL.createObjectURL(new Blob([contenido], { type: tipo + ';charset=utf-8' })), a = h('a', { href: u, download: nombre, hidden: true });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
 export const resumen = (t, n) => { t = String(t || '').replace(/<[^<>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 export const numero = v => { const r = Math.round(v * 100) / 100; return String(r).replace('.', ','); };
