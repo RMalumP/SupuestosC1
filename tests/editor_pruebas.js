@@ -155,6 +155,15 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 40[139]|serviceWorker/.test(e)).length, pg.errores.filter(e => !/status of 40[139]|serviceWorker/.test(e)));
     await ctx.close();
 
+    /* ── justo después de publicar una versión nueva ── */
+    for (const [caso, viejo] of [['mezcla con un archivo de la versión anterior', 'export const nada = 1;'], ['le falta un archivo nuevo', null]]) await probar('el editor arranca solo aunque el navegador ' + caso, async () => {
+        const m = await montar(navegador, BASE); let veces = 0; await m.ctx.route('**/editor/js/google.js', r => ++veces > 1 ? r.fallback() : viejo ? r.fulfill({ contentType: 'text/javascript', body: viejo }) : r.fulfill({ status: 404, body: '' }));
+        const p = await m.ctx.newPage(); await p.goto(BASE + 'editor/#supuesto_3'); await p.waitForSelector('.entrar input[type=password]', { timeout: 8000 }); const h = new URL(p.url()).hash; await m.ctx.close(); return veces > 1 && h === '#supuesto_3' || [veces, h];
+    });
+    await probar('si sigue sin arrancar lo dice, y no se queda recargando sin parar', async () => {
+        const m = await montar(navegador, BASE); let paginas = 0; await m.ctx.route('**/editor/js/google.js', r => r.fulfill({ status: 404, body: '' })); const p = await m.ctx.newPage(); p.on('framenavigated', () => { paginas++; }); await p.goto(BASE + 'editor/'); await p.waitForSelector('text=no ha podido abrirse'); await p.waitForTimeout(800); await m.ctx.close(); return paginas === 2 || paginas;
+    });
+
     /* ── móvil ── (Playwright toca «serviceWorker» dentro de la vista previa: ese aviso no es de la página) */
     const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), pm = await pagina(m.ctx, BASE);
     await probar('en el móvil nada se sale de ancho y se va de la lista a la ficha', async () => {
