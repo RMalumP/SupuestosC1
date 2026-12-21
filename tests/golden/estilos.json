@@ -502,5 +502,101 @@
   ".btn-zone": "19iwtzw/9",
   ".progress-bar-wrap": "57t4e0/2",
   "#settings-panel": "qhrjk1/54"
+ },
+ "pc supuestos/supuesto_T8IT.html": {
+  "body": "1o4pvl/938",
+  "#nav-header": "tpg1ch/86",
+  "#timer": "15clbgl/3",
+  ".inst-header": "6m1xrx/9",
+  ".block-header": "y40ajq/5",
+  ".question-card.active": "oypqbe/44",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "oq3pqj/54"
+ },
+ "pc supuestos/supuesto_T8ITI.html": {
+  "body": "1hivi4n/846",
+  "#nav-header": "4fup94/104",
+  "#timer": "15clbgl/3",
+  ".inst-header": "6m1xrx/9",
+  ".block-header": "y40ajq/5",
+  ".question-card.active": "1kpehrl/37",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "1wnej6j/62"
+ },
+ "pc supuestos/supuesto_T8ITII.html": {
+  "body": "ufhsbr/806",
+  "#nav-header": "1b52sr/104",
+  "#timer": "15clbgl/3",
+  ".inst-header": "6m1xrx/9",
+  ".block-header": "y40ajq/5",
+  ".question-card.active": "1jvr6tp/39",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "1wnej6j/62"
+ },
+ "pc supuestos/supuesto_T8ITIII.html": {
+  "body": "1qgab75/795",
+  "#nav-header": "1kblt3d/104",
+  "#timer": "15clbgl/3",
+  ".inst-header": "6m1xrx/9",
+  ".block-header": "y40ajq/5",
+  ".question-card.active": "1wvi2v/40",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "1wnej6j/62"
+ },
+ "movil supuestos/supuesto_T8IT.html": {
+  "body": "1nc4bcy/938",
+  "#nav-header": "1hyledi/86",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "v3ngwv/9",
+  ".block-header": "1otloq4/5",
+  ".question-card.active": "1agcn07/44",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "oq3pqj/54"
+ },
+ "movil supuestos/supuesto_T8ITI.html": {
+  "body": "116wgjq/846",
+  "#nav-header": "1o4qblj/104",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "v3ngwv/9",
+  ".block-header": "1otloq4/5",
+  ".question-card.active": "jywgi1/37",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "1wnej6j/62"
+ },
+ "movil supuestos/supuesto_T8ITII.html": {
+  "body": "gcq6dy/806",
+  "#nav-header": "1lcgect/104",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "v3ngwv/9",
+  ".block-header": "1otloq4/5",
+  ".question-card.active": "t2wepr/39",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "1wnej6j/62"
+ },
+ "movil supuestos/supuesto_T8ITIII.html": {
+  "body": "1sp20p5/795",
+  "#nav-header": "v8hnxp/104",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "v3ngwv/9",
+  ".block-header": "1otloq4/5",
+  ".question-card.active": "vvcas4/40",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "1wnej6j/62"
  }
 }

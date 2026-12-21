@@ -868,5 +868,161 @@
     "entry.943386498=8"
    ]
   }
+ ],
+ "supuesto_T8IT.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 8 avanzado. Incapacidad temporal: el caso de Cristina",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: No necesita carencia; la baja y el alta se emiten en el mismo acto, con alta hasta 3 días naturales después de la baja, y el Hospital transmite sus datos por RED en 3 días hábiles.",
+    "entry.709874002=Correcta: Base reguladora de 80 €/día; el día 10, salario del Hospital; los días 11 y 12, 96 € a cargo de Mutua Mala Salud, que adelanta el Hospital (pago delegado).",
+    "entry.661924675=Correcta: Es un proceso nuevo que no computa para la duración máxima; el día 9 cobra salario del Hospital y del 10 al 12 de abril, 144 € a cargo de Mutua Mala Salud.",
+    "entry.1030651222=Correcta: Cumple, con 185 días computables gracias a los días-cuota; el contrato se suspende, sigue en alta y se mantiene la obligación de cotizar de empresa y trabajadora.",
+    "entry.200283712=Correcta: Primera revisión en 7 días naturales como máximo y partes siguientes cada 28 días como máximo; informe complementario con el segundo parte, actualizado cada dos partes; informe de control trimestral.",
+    "entry.134789499=Correcta: 80 €/día (base de mayo / 30), y no se recalcula, porque la subida, con efectos desde el 1 de junio, no altera la base de mayo.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 8 avanzado. Incapacidad temporal: el caso de Cristina",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_T8ITI.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Incapacidad temporal · Supuesto 1",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: No, porque falta el impedimento para trabajar, requisito que debe darse junto a los demás.",
+    "entry.709874002=Correcta: Sí, puede prorrogarse otros 180 días si es necesario para el estudio y diagnóstico.",
+    "entry.661924675=Correcta: No, porque sin días-cuota acredita 170 días y se exigen 180 en los cinco años anteriores.",
+    "entry.1030651222=Correcta: Sí, porque en los accidentes, laborales o no, no se exige cotización previa.",
+    "entry.200283712=Correcta: No: el contrato se suspende y no cobra salario, pero sigue la obligación de cotizar.",
+    "entry.134789499=Correcta: 60,00 €/día: base de marzo dividida entre 30.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Incapacidad temporal · Supuesto 1",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_T8ITII.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Incapacidad temporal · Supuesto 2",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: Denegar, anular o suspender el subsidio por trabajar por cuenta propia o ajena.",
+    "entry.709874002=Correcta: 10 días hábiles desde la fecha fijada para el reconocimiento.",
+    "entry.661924675=Correcta: No, la mutua solo puede formular una propuesta motivada de alta.",
+    "entry.1030651222=Correcta: Pedir la revisión al INSS en 10 días hábiles; el alta queda en suspenso y sigue cobrando la IT.",
+    "entry.200283712=Correcta: 11 días hábiles ante el INSS; el alta no se suspende y debe reincorporarse.",
+    "entry.134789499=Correcta: Solo la inspección médica del INSS, para dar el alta y para nuevas bajas por la misma patología en 180 días.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Incapacidad temporal · Supuesto 2",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_T8ITIII.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Incapacidad temporal · Supuesto 3",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: El complementario con el segundo parte de confirmación, actualizado cada dos partes; el de control, cada trimestre.",
+    "entry.709874002=Correcta: El SPS lo envía al INSS de inmediato o el primer día hábil siguiente; el INSS a la empresa, en un día hábil; y la empresa, por RED, en 3 días hábiles.",
+    "entry.661924675=Correcta: El SPS deja de emitir partes de confirmación, el control pasa al INSS y el SPS mantiene la asistencia.",
+    "entry.1030651222=Correcta: Sí, porque la IT es compatible con la incapacidad permanente total reconocida para otra profesión.",
+    "entry.200283712=Correcta: Ana, que estaba cobrando la prestación contributiva por desempleo total.",
+    "entry.134789499=Correcta: Sí, porque la IT es compatible con la prestación por nacimiento disfrutada a tiempo parcial.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Incapacidad temporal · Supuesto 3",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
  ]
 }

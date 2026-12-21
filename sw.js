@@ -37,23 +37,13 @@ const PRECACHE_BASE = [
   "js/app-supuesto.js",
   "js/motor-supuesto.js",
   "datos/supuestos-datos.js",
+  // Solo las fuentes que usan las páginas; las demás (cursivas, Caveat, Source Serif…)
+  // se guardan la primera vez que un texto las pide.
   "fuentes/fuentes.css",
-  "fuentes/caveat-normal-500-latin-ext.woff2",
-  "fuentes/caveat-normal-500-latin.woff2",
-  "fuentes/jetbrains-mono-normal-400-latin-ext.woff2",
   "fuentes/jetbrains-mono-normal-400-latin.woff2",
-  "fuentes/playfair-display-italic-400-latin-ext.woff2",
-  "fuentes/playfair-display-italic-400-latin.woff2",
-  "fuentes/playfair-display-normal-400-latin-ext.woff2",
   "fuentes/playfair-display-normal-400-latin.woff2",
-  "fuentes/source-serif-4-italic-300-latin-ext.woff2",
-  "fuentes/source-serif-4-italic-300-latin.woff2",
-  "fuentes/source-serif-4-normal-300-latin-ext.woff2",
-  "fuentes/source-serif-4-normal-300-latin.woff2",
   "fuentes/public-sans-latin-1.woff2",
   "fuentes/public-sans-latin-3.woff2",
-  "fuentes/public-sans-latin-ext-0.woff2",
-  "fuentes/public-sans-latin-ext-2.woff2",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "resultados/resultados.html"
@@ -64,6 +54,9 @@ const PRECACHE = PRECACHE_BASE.concat(LISTA.map(it => "supuestos/" + it.archivo 
 // también para verlas sin conexión, pero una que falte no impide instalar el resto.
 const IMAGENES = LISTA.reduce((todas, it) => todas.concat(Array.isArray(it.imagenes) ? it.imagenes : []), []);
 
+// Igual con la calculadora de plazos: sin conexión se abre aunque no se haya visitado antes.
+const OPCIONALES = IMAGENES.concat("calculadora/plazos/");
+
 self.addEventListener("install", e => {
   // Primera instalación: se activa ya. Si había una versión anterior, espera a
   // que la persona pulse «Actualizar» (ver pwa.js) para no cambiar nada a mitad de un examen.
@@ -72,7 +65,7 @@ self.addEventListener("install", e => {
   // después de publicar, la versión nueva podía guardar archivos de la vieja.
   const fresco = u => new Request(u, { cache: "reload" });
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE.map(fresco))
-    .then(() => Promise.all(IMAGENES.map(u => c.add(fresco(u)).catch(() => {}))))).then(() => {
+    .then(() => Promise.all(OPCIONALES.map(u => c.add(fresco(u)).catch(() => {}))))).then(() => {
     if (!self.registration.active) self.skipWaiting();
   }));
 });
@@ -89,22 +82,50 @@ self.addEventListener("activate", e => {
   );
 });
 
+/* ¿La web publicada sigue siendo la versión instalada? Si ya hay una nueva, no se guarda
+   nada suyo en la caché de esta: se mezclaban archivos de las dos (un supuesto viejo con el
+   motor nuevo) antes de pulsar «Actualizar». Lo que se publica SIN subir el número (textos
+   de un supuesto, el menú…) se sigue refrescando solo. La consulta sale siempre DESPUÉS de
+   recibir el archivo, y espera un momento para servir a todos los de la misma página. */
+let consulta = null;
+function mismaVersion() {
+  if (!consulta) {
+    consulta = new Promise(ok => setTimeout(ok, 400)).then(() => {
+      consulta = null;      // lo que llegue a partir de ahora necesita otra consulta
+      return fetch("config/version.js", { cache: "no-store" });
+    }).then(r => r.ok ? r.text() : "")
+      .then(t => (/SUPC1_VERSION\s*=\s*"([^"]+)"/.exec(t) || [])[1] === VERSION)
+      .catch(() => false);
+  }
+  return consulta;
+}
+// Los archivos propios se guardan sin lo que va tras «?»: «?practicar=falladas» dejaba otra copia del mismo supuesto.
+function claveCache(req) {
+  const u = new URL(req.url);
+  return u.origin === self.location.origin ? u.origin + u.pathname : req;
+}
+
 // Stale-while-revalidate: responde desde caché y actualiza en segundo plano.
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || !req.url.startsWith("http")) return;
+  const propio = new URL(req.url).origin === self.location.origin;
   // Datos en vivo de otros sitios (API de Google Drive, hoja de resultados…): siempre de la red,
   // nunca de la caché, para no servir copias antiguas. Solo se guardan las imágenes externas (logotipo).
-  if (new URL(req.url).origin !== self.location.origin && req.destination !== "image") return;
-  e.respondWith(
-    caches.open(CACHE).then(cache =>
-      cache.match(req, { ignoreSearch: true }).then(hit => {
-        const net = fetch(req).then(res => {
-          if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
-          return res;
-        }).catch(() => hit || (req.mode === "navigate" ? cache.match("index.html") : undefined));
-        return hit || net;
-      })
-    )
-  );
+  if (!propio && req.destination !== "image") return;
+  const cache = caches.open(CACHE);
+  const guardado = cache.then(c => c.match(req, { ignoreSearch: true }));
+  const red = fetch(req);
+  e.respondWith(guardado.then(hit => hit || red.catch(err => {
+    // Página sin guardar y sin conexión: se va al menú (por su dirección, para que cargue con su diseño)
+    if (req.mode === "navigate") return Response.redirect(self.registration.scope);
+    throw err;
+  })));
+  // Refresco en segundo plano: sigue aunque la página ya tenga su respuesta
+  e.waitUntil(red.then(res => {
+    if (!res || !(res.ok || res.type === "opaque")) return;
+    const copia = res.clone();
+    return (propio ? mismaVersion() : Promise.resolve(true))
+      .then(si => si && cache.then(c => c.put(claveCache(req), copia)));
+  }).catch(() => {}));
 });

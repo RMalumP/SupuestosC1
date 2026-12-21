@@ -353,11 +353,23 @@
         var quitar = function () { gestoArmado = false; ['click', 'keydown'].forEach(function (t) { doc.removeEventListener(t, h, true); }); };
         ['click', 'keydown'].forEach(function (t) { doc.addEventListener(t, h, true); });
     }
-    function programar() { if (reloj) clearTimeout(reloj); reloj = setTimeout(function () { reloj = null; auto(); }, 4000); }
+    /* Durante un test a medias, cada respuesta y cada «Siguiente» guardan algo: subir la copia entera
+       cada vez gastaba muchos datos. Con «calma» se sube como mucho cada 2 minutos; al corregir, al
+       salir de la página u ocultarla, y en el resto de páginas, se sincroniza enseguida como siempre. */
+    var PAUSA_EXAMEN = 2 * 60000, ultimaEnExamen = 0, relojCalma = false;
+    function enExamen() { return typeof evaluated !== 'undefined' && typeof questions !== 'undefined' && !evaluated; }
+    function programar(calma) {
+        calma = calma === true;
+        if (reloj) { if (calma && !relojCalma) return; clearTimeout(reloj); }      // lo urgente no se retrasa
+        relojCalma = calma;
+        reloj = setTimeout(function () {
+            reloj = null; if (enExamen()) ultimaEnExamen = Date.now(); auto();
+        }, calma ? Math.max(4000, ultimaEnExamen + PAUSA_EXAMEN - Date.now()) : 4000);
+    }
     function vigilar() {
         var set = S.set, del = S.del, claves = /^(banco$|prog:|curso:|cursoborr:)/;
-        S.set = function (k, v) { set.call(S, k, v); if (!aplicando && sesion() && claves.test(k)) programar(); };
-        S.del = function (k) { del.call(S, k); if (!aplicando && sesion() && claves.test(k)) programar(); };
+        S.set = function (k, v) { set.call(S, k, v); if (!aplicando && sesion() && claves.test(k)) programar(enExamen()); };
+        S.del = function (k) { del.call(S, k); if (!aplicando && sesion() && claves.test(k)) programar(enExamen()); };
         // el acceso es compartido entre pestañas: si otra lo renueva, esta vigila la nueva caducidad
         W.addEventListener('storage', function (e) {
             if (e.key === K_TOK && sesion()) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); }

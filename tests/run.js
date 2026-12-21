@@ -32,10 +32,12 @@ const SOLO = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
                '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
 
+const PUBLICADO = {};      // ruta → contenido: simula que se ha publicado otra cosa sin tocar los archivos
 function servidor() {
     return new Promise(ok => {
         const s = http.createServer((req, res) => {
             let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+            if (PUBLICADO[p] !== undefined) { res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] }); return res.end(PUBLICADO[p]); }
             const f = path.join(RAIZ, p);
             if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('no'); }
             res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
@@ -418,6 +420,39 @@ async function funciones() {
         const n = await pg.evaluate(() => { selectAnswer(0, 0); evaluateExam(true); return document.querySelectorAll('.sup-imgs, .sup-img').length; });
         await ctx.close(); return n === 0 || n + ' huecos';
     });
+    await caso('al corregir, la opción marcada sale en verde si se acierta y en rojo si se falla (claro y oscuro)', async () => {
+        const ctx = await contexto(); const pg = await abrir(ctx, T);
+        const r = await pg.evaluate(() => {
+            selectAnswer(0, correctasDe(0)[0]); selectAnswer(1, (correctasDe(1)[0] + 1) % 3); evaluateExam(true);
+            const color = s => getComputedStyle(document.querySelector(s)).backgroundColor.match(/[\d.]+/g).map(Number);
+            const ver = () => ({ ok: color('#qcard-0 .option.selected.correct'), ko: color('#qcard-1 .option.selected.wrong') });
+            const claro = ver(); SupC1.setTema(true); return { claro, oscuro: ver() };
+        });
+        await ctx.close();
+        const verde = c => c[1] > c[0], rojo = c => c[0] > c[1] && c[0] > c[2];
+        return (verde(r.claro.ok) && rojo(r.claro.ko) && verde(r.oscuro.ok) && rojo(r.oscuro.ko)) || JSON.stringify(r);
+    });
+    await caso('al corregir, el banco de falladas se guarda una sola vez y con todas las falladas', async () => {
+        const ctx = await contexto(); const pg = await abrir(ctx, T);
+        const r = await pg.evaluate(() => {
+            let n = 0; const poner = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (k, v) { if (k === 'supc1:banco') n++; return poner.call(this, k, v); };
+            const mal = i => { const c = correctasDe(i); let k = 0; while (c.includes(k)) k++; return k; };
+            questions.forEach((q, i) => { userAns[i] = [mal(i)]; }); evaluateExam(true);
+            return { n, falladas: Object.keys(SupC1.get('banco', {}).falladas).length, total: new Set(questions.map(q => SupC1.sup.clave(q))).size };
+        });
+        await ctx.close(); return (r.n === 1 && r.falladas === r.total) || JSON.stringify(r);
+    });
+    await caso('con las preguntas en otro orden, la etiqueta no lleva el número antiguo', async () => {
+        const ctx = await contexto(); const pg = await abrir(ctx, T);
+        const r = await pg.evaluate(() => {
+            QUESTIONS_BANK.forEach((q, i) => { q.tag = 'Pregunta ' + (i + 1) + ' · Tema'; });
+            const ver = () => document.querySelector('#qcard-0 .q-tag').textContent;
+            init('default'); const normal = ver();
+            init('answers', QUESTIONS_BANK.slice().reverse()); return { normal, otro: ver(), dato: questions[0].tag };
+        });
+        await ctx.close(); return (r.normal === 'Pregunta 1 · Tema' && r.otro === 'Tema' && /^Pregunta \d+ · Tema$/.test(r.dato)) || JSON.stringify(r);
+    });
 }
 
 /* ───────── 5. menú y «Mi estudio» ───────── */
@@ -459,6 +494,38 @@ async function menu() {
         await ctx.close();
         const faltan = r.esperados.filter(e => !r.guardados.includes(e));
         return (r.esperados.length > 0 && faltan.length === 0) || 'faltan ' + faltan.join();
+    });
+    await caso('con una versión nueva publicada, la app no mezcla archivos hasta pulsar «Actualizar»; sin subir versión, sí se refresca', async () => {
+        const ruta = '/supuestos/supuesto_T2I.html', html = fs.readFileSync(path.join(RAIZ, ruta), 'utf8'), version = fs.readFileSync(path.join(RAIZ, 'config/version.js'), 'utf8');
+        const ctx = await contexto(); const pg = await abrir(ctx, 'index.html');
+        await pg.evaluate(() => navigator.serviceWorker.ready); await pg.reload(); await pg.waitForTimeout(1200);
+        const enCache = () => pg.evaluate(async r => { for (const k of await caches.keys()) { const c = await caches.open(k), x = await c.match(r); if (x && !k.includes('v999')) return ((await x.text()).match(/marca-\w+/) || ['original'])[0]; } }, ruta);
+        const visitar = async () => { await pg.goto(BASE + ruta.slice(1) + '?practicar=falladas'); await pg.waitForTimeout(1500); };
+        try {
+            PUBLICADO[ruta] = html + '<!-- marca-texto -->'; await visitar(); const mismo = await enCache();
+            PUBLICADO[ruta] = html + '<!-- marca-nueva -->'; PUBLICADO['/config/version.js'] = version.replace(/"v[^"]+"/, '"v999.0"'); await visitar(); const nueva = await enCache();
+            const repes = await pg.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).filter(q => q.url.startsWith(location.origin) && q.url.includes('?')).length; return n; });
+            return (mismo === 'marca-texto' && nueva === 'marca-texto' && repes === 0) || JSON.stringify({ mismo, nueva, repes });
+        } finally { Object.keys(PUBLICADO).forEach(k => delete PUBLICADO[k]); await ctx.close(); }
+    });
+    await caso('resultados: la nota va junto al nombre, la fecha ordena por fecha, las medallas por puesto y salen 100 filas de golpe', async () => {
+        const ctx = await contexto({ width: 1366, height: 768 });
+        await ctx.route('https://docs.google.com/spreadsheets/**', r => {
+            const f = /responseHandler:(\w+)/.exec(decodeURIComponent(r.request().url()))[1], filas = [];
+            for (let i = 0; i < 130; i++) { const d = i % 28 + 1, m = i % 12, a = i % 16; filas.push({ c: [{ v: `Date(2026,${m},${d},10,0,0)`, f: `${String(d).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/2026 10:00:00` }].concat(['TEST DE TÍTULO MUY LARGO SOBRE AFILIACIÓN, ALTAS, BAJAS Y CONVENIO ESPECIAL', 'Persona ' + i, 15, a, 15 - a, 0, '30:00', '10:00'].map(v => ({ v }))) }); }
+            return r.fulfill({ contentType: 'text/javascript', body: f + '(' + JSON.stringify({ table: { rows: filas } }) + ')' });
+        });
+        const pg = await abrir(ctx, 'resultados/resultados.html'); await pg.waitForSelector('.results-table');
+        const r = await pg.evaluate(() => {
+            const caja = document.querySelector('.table-scroll').getBoundingClientRect(), n = () => document.querySelectorAll('.results-table tbody tr').length;
+            const notaVisible = document.querySelector('th[data-key=nota]').getBoundingClientRect().right <= caja.right, antes = n();
+            document.getElementById('ver-mas-btn').click(); const despues = n();
+            document.querySelector('th[data-key=marca]').click();
+            const fechas = [...document.querySelectorAll('.results-table tbody td:last-child')].map(x => x.textContent.slice(0, 10).split('/').reverse().join(''));
+            const oro = [...document.querySelectorAll('td.puesto-1')].every(x => x.textContent === '1');
+            return { notaVisible, antes, despues, orden: fechas.every((f, i) => !i || fechas[i - 1] >= f), oro };
+        });
+        await ctx.close(); return (r.notaVisible && r.antes === 100 && r.despues === 130 && r.orden && r.oro) || JSON.stringify(r);
     });
     await caso('«Información» abre los créditos con la versión y pulsar en cualquier parte los cierra', async () => {
         const ctx = await contexto(); const pg = await abrir(ctx, 'index.html');
@@ -684,6 +751,17 @@ async function sync() {
         const salida = await a.evaluate(() => SupC1.get('sync-sesion', null));
         await ca.close(); await cb.close();
         return (sinBoton && icono === 1 && avisoOculto && avisoVisible && avisoVuelve && bTiene && !bSigue && salida === null) || JSON.stringify({ sinBoton, icono, avisoOculto, avisoVisible, avisoVuelve, bTiene, bSigue, salida });
+    });
+    await caso('durante un test la copia no se sube en cada respuesta, y al corregir se sube enseguida', async () => {
+        const drive = driveFalso();
+        const ctx = await dispositivo(drive, () => { localStorage.setItem('supc1:sync-sesion', '{"ts":1}'); localStorage.setItem('supc1:sync-token', JSON.stringify({ t: 'tok', exp: Date.now() + 3e6 })); });
+        const pg = await abrir(ctx, 'supuestos/supuesto_T2I.html'); await pg.waitForTimeout(800);
+        const inicio = drive.est.subidas;
+        await pg.evaluate(() => selectAnswer(0, 0)); await pg.waitForTimeout(5000); const primera = drive.est.subidas;
+        await pg.evaluate(() => selectAnswer(1, 0)); await pg.waitForTimeout(5000); const segunda = drive.est.subidas;
+        await pg.evaluate(() => evaluateExam(true)); await pg.waitForTimeout(5000); const corregido = drive.est.subidas;
+        const prog = JSON.parse(drive.est.contenido).prog.supuesto_T2I; await ctx.close();
+        return (primera === inicio + 1 && segunda === primera && corregido === segunda + 1 && prog && prog.intentos === 1) || JSON.stringify({ inicio, primera, segunda, corregido, prog });
     });
     await caso('si se corta el acceso aparece el aviso, se reintenta con el siguiente toque y al reconectar desaparece', async () => {
         const drive = driveFalso();
