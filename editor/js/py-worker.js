@@ -3,7 +3,7 @@
    Este trabajador no conoce la sesión ni habla con el servidor: solo recibe archivos y datos. */
 const PYODIDE = 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/';
 /* tests/test_puente.py comprueba que no falta ni sobra ninguno */
-const MODULOS = ['archivos', 'datos_html', 'estructura', 'herramientas_datos', 'imagenes', 'informe', 'menu_datos', 'normas_enlaces', 'operaciones', 'publicar', 'puente_web', 'revision', 'texto_formato'];
+const MODULOS = ['archivos', 'datos_html', 'estructura', 'fusionar', 'herramientas_datos', 'imagenes', 'informe', 'menu_datos', 'normas_enlaces', 'operaciones', 'publicar', 'puente_menu', 'puente_web', 'revision', 'texto_formato'];
 const PROYECTO = '/proyecto/', FIJOS = ['Py/supuesto_plantilla_python.html'];
 let py = null, puente = null;
 
@@ -28,7 +28,7 @@ const acciones = {
         ['supuestos', 'datos', 'config'].forEach(d => py.FS.mkdirTree(PROYECTO + d));
         archivos.forEach(([r, b]) => escribir(r, b));
         py.runPython('import sys\nsys.path.insert(0, "' + PROYECTO + 'Py")');
-        puente = py.pyimport('puente_web');
+        py.pyimport('puente_menu'); puente = py.pyimport('puente_web');
         return py.runPython('sys.version.split()[0]');
     },
     escribir({ archivos }) { archivos.forEach(([r, b]) => escribir(r, b)); },

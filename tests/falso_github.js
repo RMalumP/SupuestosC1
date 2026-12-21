@@ -22,6 +22,7 @@ function crearGitHub(opciones) {
     g.archivos = rama => arboles.get(commits.get(refs.get(rama)).arbol);
     g.leer = (rama, ruta) => { const s = g.archivos(rama)[ruta]; return s && blobs.get(s); };
     /* Otra persona (u otro ordenador) sube algo por su cuenta */
+    const antecesores = s => { const v = new Set(), cola = [s]; while (cola.length) { const x = cola.shift(); if (!v.has(x)) { v.add(x); cola.push(...commits.get(x).padres); } } return v; };
     g.cambiar = (rama, cambios, mensaje) => {
         const antes = refs.get(rama) || refs.get(o.principal), a = Object.assign({}, arboles.get(commits.get(antes).arbol));
         Object.keys(cambios).forEach(r => { if (cambios[r] === null) delete a[r]; else a[r] = guardarBlob(cambios[r]); });
@@ -52,6 +53,11 @@ function crearGitHub(opciones) {
             if ((m = /^\/git\/trees\/(\w+)$/.exec(r))) { const a = arboles.get(commits.get(m[1]).arbol); return json({ tree: Object.keys(a).map(p => ({ path: p, type: 'blob', sha: a[p], size: blobs.get(a[p]).length })) }); }
             if ((m = /^\/git\/blobs\/(\w+)$/.exec(r))) return blobs.has(m[1]) && crudo ? new Response(blobs.get(m[1])) : json({}, 404);
             if ((m = /^\/contents\/(.+)$/.exec(r))) { const c = commits.get(u.searchParams.get('ref')), s = c && arboles.get(c.arbol)[m[1]]; return s && crudo ? new Response(blobs.get(s)) : json({}, 404); }
+            if ((m = /^\/compare\/(.+)\.\.\.(.+)$/.exec(r))) {
+                const [a, b] = [refs.get(m[1]), refs.get(m[2])], deA = antecesores(a), nuevos = [...antecesores(b)].filter(s => !deA.has(s)), base = [...antecesores(b)].find(s => deA.has(s));
+                const x = arboles.get(commits.get(base).arbol), y = arboles.get(commits.get(b).arbol), distintos = [...new Set(Object.keys(x).concat(Object.keys(y)))].filter(p => x[p] !== y[p]);
+                return json({ merge_base_commit: { sha: base }, ahead_by: nuevos.length, files: distintos.map(p => ({ filename: p })), commits: nuevos.reverse().map(s => ({ commit: { message: commits.get(s).mensaje, committer: { date: commits.get(s).fecha } } })) });
+            }
             if (r === '/commits') {
                 const lista = []; let s = refs.get(u.searchParams.get('sha')); const p = u.searchParams.get('path');
                 while (s) { const c = commits.get(s), padre = c.padres[0], antes = padre && arboles.get(commits.get(padre).arbol)[p]; if (arboles.get(c.arbol)[p] !== antes) lista.push({ sha: s, commit: { message: c.mensaje, committer: { date: c.fecha } } }); s = padre; }
@@ -79,6 +85,12 @@ function crearGitHub(opciones) {
     return g;
 }
 
+/* El almacén (KV de Cloudflare) de mentira */
+function crearAlmacen() {
+    const m = new Map();
+    return { m, get: async (k, tipo) => !m.has(k) ? null : tipo === 'json' ? JSON.parse(m.get(k)) : m.get(k), put: async (k, v) => { m.set(k, String(v)); }, delete: async k => { m.delete(k); }, list: async o => ({ keys: [...m.keys()].filter(k => k.startsWith(o.prefix)).sort().map(name => ({ name })), list_complete: true }) };
+}
+
 /* Los archivos del proyecto que ve el editor, más uno que NO debe ver */
 function archivosDelProyecto(raiz) {
     const res = { 'index.html': 'portada' };
@@ -88,4 +100,4 @@ function archivosDelProyecto(raiz) {
     ['supuestos', 'datos', 'config'].forEach(mirar);
     return res;
 }
-module.exports = { crearGitHub, archivosDelProyecto, huella };
+module.exports = { crearGitHub, crearAlmacen, archivosDelProyecto, huella };

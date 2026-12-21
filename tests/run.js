@@ -7,14 +7,15 @@
      · funciones   progreso, continuar, falladas, marcas, notas, atajos, deslizar, «practicar»…
      · menu        el menú y «Mi estudio» se pintan bien
      · editor      el editor de la web: entrar, editar, ver, guardar y publicar (GitHub es de mentira)
+     · proyecto    el editor de la web: menú de inicio, normas, cuentas de otros editores y juntar cambios
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
-   PYODIDE_PATH (carpeta del paquete pyodide, para el grupo «editor»). */
+   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor» y «proyecto»). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -979,7 +980,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }) };
+    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

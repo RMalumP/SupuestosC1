@@ -1,5 +1,5 @@
 /* ABRIR, GUARDAR Y EMPEZAR SUPUESTOS */
-import { h, ventana, elegir, confirmar, avisar, ocupado, estado, entrada, campo, opciones, vaciar } from './ui.js';
+import { h, ventana, elegir, confirmar, avisar, ocupado, estado, entrada, campo, opciones, vaciar, prefs } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import * as almacen from './almacen.js';
@@ -132,16 +132,21 @@ export async function descartar() {
     if (!proyecto.estadoDe(ruta) && !doc.sucio) return estado('Este supuesto está igual que en GitHub.');
     if (!await confirmar('Descartar los cambios', 'Se pierden los cambios de «' + nombreDe(ruta) + '» que hay en este navegador y se vuelve a lo que hay en GitHub (' + proyecto.p.rama + ').', 'Descartar', true)) return;
     try {
-        const suyas = [...proyecto.p.locales.keys()].filter(r => r === ruta || r.startsWith('supuestos/img/' + nombreDe(ruta) + '/'));
-        await sinBorrador(ruta); await proyecto.descartar(suyas); doc.sucio = false;
+        await sinBorrador(ruta); await proyecto.descartarSupuesto(ruta); doc.sucio = false;
         if (proyecto.huellaAqui(ruta)) await abrir(ruta, true); else { cerrar(); enDireccion(); estado('Descartado: ese supuesto aún no estaba en GitHub.'); }
     } catch (e) { fallo('No se ha podido descartar', e); }
+}
+/* El menú o las normas habían cambiado también en GitHub y se han juntado los dos cambios */
+export async function contarJuntados(l) {
+    const malos = l.filter(x => x.choques.length); if (!l.length) return;
+    if (!malos.length) return estado('El menú o las normas habían cambiado también en GitHub: se han juntado los dos cambios.');
+    await avisar('Cambiado en los dos sitios', 'Se han juntado los cambios, pero en esto habéis tocado lo mismo y se queda lo de este navegador. Revísalo antes de publicar:\n\n' + malos.flatMap(x => x.choques).slice(0, 12).map(x => '· ' + x).join('\n'));
 }
 export async function traer(rama) {
     try {
         await borrador(); const antes = proyecto.p.commit, ruta = doc.ruta;
-        await ocupado('Mirando qué hay en GitHub…', decir => proyecto.actualizar(rama, (n, t) => decir('Trayendo archivos… ' + n + ' de ' + t)));
-        estado(antes === proyecto.p.commit ? 'Ya tenías lo último.' : 'Traído lo último de «' + proyecto.p.rama + '».');
+        const juntados = await ocupado('Mirando qué hay en GitHub…', decir => proyecto.actualizar(rama, (n, t) => decir('Trayendo archivos… ' + n + ' de ' + t)));
+        estado(antes === proyecto.p.commit ? 'Ya tenías lo último.' : 'Traído lo último de «' + proyecto.p.rama + '».'); await contarJuntados(juntados);
         avisarDoc(doc.datos ? 'estado' : 'todo'); if (!ruta || doc.base === proyecto.huellaAqui(ruta)) return true;
         if (!proyecto.huellaAqui(ruta)) { await avisar('Ya no está', '«' + nombreDe(ruta) + '» no existe en «' + proyecto.p.rama + '». Si lo guardas, se volverá a crear.'); return true; }
         if (!doc.sucio) { await abrir(ruta, true); return true; }
@@ -153,6 +158,17 @@ export async function cambiarRama(alCambiar) {
     await traer(); const { ramas, principal, rama } = proyecto.p; let r = rama;
     const lista_ = [[principal, 'La publicada (' + principal + ')']].concat(ramas.filter(x => x.nombre !== principal).map(x => [x.nombre, x.nombre]));
     if (lista_.length === 1) return avisar('Rama de trabajo', 'Solo existe la rama publicada («' + principal + '»). Cuando publiques en una rama del día, podrás seguir trabajando sobre ella desde aquí.');
-    const ok = await ventana({ titulo: 'Rama de trabajo', cuerpo: [h('p', 'Elige de dónde se abren los supuestos. Si has publicado en una rama del día y aún no la has fusionado, elígela aquí para seguir con esos cambios desde otro ordenador.'), opciones('rama', lista_, rama, v => { r = v; })], botones: [{ texto: 'Cancelar', valor: false }, { texto: 'Usar esta rama', valor: true, clase: 'principal' }] }).cerrada;
-    if (ok && r !== rama && await traer(r)) alCambiar(r);
+    const ok = await ventana({ titulo: 'Rama de trabajo', cuerpo: [h('p', 'Elige de dónde se abren los supuestos. Si has publicado en una rama del día y aún no está en la web, elígela aquí para seguir con esos cambios desde otro ordenador.'), opciones('rama', lista_, rama, v => { r = v; })], botones: [{ texto: 'Cancelar', valor: false }, { texto: 'Usar esta rama', valor: true, clase: 'principal' }] }).cerrada;
+    if (ok && r !== rama && await cambiarA(r)) alCambiar(r);
+}
+export async function cambiarA(rama) { if (!await traer(rama)) return false; prefs.poner('rama', rama); avisarDoc('todo'); return true; }
+
+/* ───────── borrar el supuesto abierto ───────── */
+export async function borrarSupuesto() {
+    const ruta = doc.ruta, n = nombreDe(ruta); if (!ruta) return;
+    if (!await confirmar('Borrar el supuesto', '¿Borrar «' + (doc.datos.config.titulo || n) + '» (' + n + '), con sus imágenes y su tarjeta del menú?\n\nDe la web no desaparece hasta que publiques. Hasta entonces se puede recuperar desde «Publicar», descartando el borrado.', 'Borrar', true)) return;
+    try {
+        await proyecto.imagenesDe(n); const r = await py.llamar('borrar_supuesto', { ruta }); await proyecto.recoger(r.cambios); await sinBorrador(ruta); fotos.olvidar(); cerrar(); enDireccion();
+        estado(proyecto.estadoDe(ruta) ? 'Borrado en este navegador. Para que desaparezca de la web, pulsa «Publicar».' : 'Borrado: todavía no estaba en GitHub.');
+    } catch (e) { fallo('No se ha podido borrar', e); }
 }

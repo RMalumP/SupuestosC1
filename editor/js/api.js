@@ -11,11 +11,17 @@ function leer() {
 }
 let sesion = leer(), alCaducar = null, renovando = null;
 export const haySesion = () => !!sesion;
+/* Quién ha entrado: {maestra, correo, nombre, alias, directo} */
+export const quien = () => (sesion && sesion.quien) || { maestra: false, correo: '', nombre: '', alias: '', directo: false };
 export const siCaduca = fn => { alCaducar = fn; };
 export function salir() { sesion = null; try { sessionStorage.removeItem(K); localStorage.removeItem(K); } catch (e) { /* nada guardado */ } }
-export async function entrar(clave, recordar) {
-    const s = await pedir('/entrar', { metodo: 'POST', cuerpo: { clave, recordar: !!recordar }, sinSesion: true });
+function abrir(s, recordar) {
     sesion = s; try { sessionStorage.removeItem(K); localStorage.removeItem(K); (recordar ? localStorage : sessionStorage).setItem(K, JSON.stringify(s)); } catch (e) { /* vale mientras no se cierre */ }
+}
+export const entrar = async (correo, clave, recordar) => abrir(await pedir('/entrar', { metodo: 'POST', cuerpo: { correo, clave, recordar: !!recordar }, sinSesion: true }), recordar);
+export async function cambiarClave(actual, nueva) {
+    let recordar = false; try { recordar = !!localStorage.getItem(K); } catch (e) { /* no se recuerda */ }
+    abrir(await pedir('/clave', { metodo: 'POST', cuerpo: { actual, nueva, recordar } }), recordar);
 }
 
 async function pedir(ruta, o) {
@@ -38,8 +44,13 @@ async function pedir(ruta, o) {
 const q = o => '?' + new URLSearchParams(o);
 export const estado = () => pedir('/estado');
 export const arbol = rama => pedir('/arbol' + q({ ref: rama }));
+export const arbolDe = commit => pedir('/arbol' + q({ commit }));
+export const comparar = rama => pedir('/comparar' + q({ rama }));
 export const blob = sha => pedir('/blob' + q({ sha }), { bytes: true });
 export const historial = (ruta, ref, pagina) => pedir('/historial' + q({ ruta, ref, pagina: pagina || 1 }));
 export const contenido = (ruta, commit) => pedir('/contenido' + q({ ruta, commit }), { bytes: true });
 export const subirImagen = base64 => pedir('/blob', { metodo: 'POST', cuerpo: { content: base64, encoding: 'base64' } });
 export const subir = datos => pedir('/subir', { metodo: 'POST', cuerpo: datos });
+/* Cuentas de otros editores (solo la maestra) */
+export const cuentas = () => pedir('/cuentas');
+export const cuenta = (que, datos) => pedir('/cuentas' + (que === 'crear' ? '' : '/' + que), { metodo: 'POST', cuerpo: datos });

@@ -38,7 +38,7 @@ button.peligro:hover:not(:disabled) { background: #6f1414; }
 button.puesto { background: var(--tinta); color: #fff; }
 button.b-icono { padding: 6px 9px; }
 button.enlace { background: none; border: 0; padding: 4px; min-height: 0; color: #1c5a75; text-decoration: underline; }
-input[type=text], input[type=password], input[type=number], input[type=search], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea {
     font: inherit; color: inherit; background: #fff; border: 1px solid var(--linea2); border-radius: 6px; padding: 7px 10px; width: 100%; min-height: 38px;
 }
 select { padding-right: 6px; }
@@ -193,6 +193,30 @@ mark.mk-verde, .muestra-mk-verde span { background: #c9f0d2; } mark.mk-azul, .mu
 .previa-barra { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 4px; } .previa-barra b { padding: 0 8px; border-radius: 3px; }
 .previa-tarjeta, .previa-hechos { padding: 10px; border-radius: 4px; }
 
+/* ── botones y envío ── */
+.con-rotulo { display: grid; gap: 4px; font-size: .84rem; color: var(--suave); align-content: start; min-width: 0; } .con-rotulo input { color: var(--tinta); font-size: .95rem; }
+.opcion { gap: 0 22px; }
+.marcas-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 20px; }
+.boton-ui { padding-bottom: 14px; border-bottom: 1px solid var(--linea); } .boton-ui:last-child { border: 0; padding-bottom: 0; } .boton-ui .rejilla { margin-top: 4px; }
+.casillas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.bloque-envio, .dentro { display: grid; gap: 8px; margin-top: 12px; } .dentro { gap: 14px; }
+textarea { resize: vertical; display: block; } details > .menudo { margin-top: 8px; }
+
+/* ── menú de inicio, normas y editores ── */
+.menu-inicio .v-cuerpo { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); align-content: stretch; } .menu-inicio .buscador { margin: 0; }
+.menu-partes { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; min-height: 0; }
+.menu-lista { min-height: 0; } .menu-lista .lista { height: 100%; max-height: none; }
+.menu-acciones { display: grid; gap: 12px; align-content: start; overflow: auto; } .menu-acciones .botones button { flex: 1 1 120px; }
+.menu-lista .nivel-0 { font-weight: 700; background: var(--fondo2); } .menu-lista .nivel-1 { padding-left: 22px; font-weight: 600; } .menu-lista .nivel-2 { padding-left: 38px; }
+.menu-lista .fila-lista.elegida { background: var(--azul-claro); } .menu-lista .oculto .crece { color: var(--suave); }
+.circulo { flex: none; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 15px; display: grid; place-items: center; background: var(--tinta); color: #fff; font-size: .72rem; font-weight: 700; }
+.normas-partes { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.2fr); gap: 18px; margin-top: 12px; } .normas-partes > div { min-width: 0; }
+.normas-lista { margin-bottom: 10px; } .normas-lista .lista { max-height: 60vh; } .normas .titulo-ficha { margin-top: 0; }
+.con-normas .v-cuerpo { padding: 0; } .con-normas .una { height: auto; }
+.cuenta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); } .cuenta > div:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .cuenta > .fila { justify-content: flex-end; }
+.cuenta .chips { align-items: center; } .cuenta.apagada b { color: var(--suave); } .cuenta + .fila { margin-top: 12px; } .cambios { margin: 0; padding-left: 18px; font-size: .9rem; }
+.sin-corte { flex-wrap: nowrap; } .sin-corte button { flex: none; }
+
 /* ── comprobar ── */
 .veredicto { font-weight: 700; font-size: 1.05rem; margin-bottom: 12px; } .veredicto.bien { color: var(--verde); } .veredicto.mal { color: var(--rojo); }
 .hallazgos { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
@@ -248,6 +272,8 @@ summary { cursor: pointer; font-weight: 700; }
     button { min-height: 42px; } .b-ayuda { min-height: 0; width: 24px; height: 24px; }
     .respuesta { gap: 5px; padding-left: 4px; } .respuesta .b-icono { border-color: transparent; background: none; padding: 6px; }
     .izquierda .botones button { flex-basis: 30%; }
+    .marcas-dos, .normas-partes, .menu-partes { grid-template-columns: minmax(0, 1fr); }
+    .menu-partes { grid-template-rows: minmax(180px, 1fr) auto; } .menu-acciones { max-height: 38dvh; } .cuenta { flex-direction: column; align-items: stretch; } .cuenta > .fila { justify-content: flex-start; }
     .v-pie button { flex: 1 1 auto; } .ventana, .ventana.ancha, .ventana.grande, .ventana.entera { width: calc(100vw - 12px); max-width: none; max-height: calc(100dvh - 12px); }
     .ventana.entera, .ventana.grande { height: calc(100dvh - 12px); }
 }

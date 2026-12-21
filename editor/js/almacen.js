@@ -7,10 +7,11 @@ const CAJONES = { locales: 'ruta', borradores: 'clave', blobs: 'sha' };
 let base = null; const memoria = { locales: new Map(), borradores: new Map(), blobs: new Map() };
 export let soloMemoria = false;
 
-export async function abrir() {
+/* Cada cuenta tiene lo suyo, aunque compartan ordenador */
+export async function abrir(alias) {
     try {
         base = await new Promise((ok, mal) => {
-            const p = indexedDB.open('editor-supuestos', 1);
+            const p = indexedDB.open('editor-supuestos' + (alias ? '-' + alias : ''), 1);
             p.onupgradeneeded = () => Object.entries(CAJONES).forEach(([n, k]) => { if (!p.result.objectStoreNames.contains(n)) p.result.createObjectStore(n, { keyPath: k }); });
             p.onsuccess = () => ok(p.result); p.onerror = () => mal(p.error); p.onblocked = () => mal(new Error('bloqueada'));
         });

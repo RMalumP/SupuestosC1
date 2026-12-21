@@ -1,26 +1,14 @@
 /* PRUEBAS DEL EDITOR DE LA WEB (grupo «editor» de tests/run.js)
    Python, el servidor y la página son los de verdad; solo GitHub es de mentira (tests/falso_github.js). */
 'use strict';
-const { montar, pagina, entrar } = require('./editor_web.js');
+const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const datosDe = html => JSON.parse(/<script type="application\/json" id="datos-supuesto">([\s\S]*?)<\/script>/.exec(html)[1]);
 
 module.exports = async function ({ navegador, BASE, registrar }) {
-    let pg; const ver = (nombre, ok, detalle) => registrar('editor', nombre, !!ok, detalle === undefined ? '' : typeof detalle === 'string' ? detalle : JSON.stringify(detalle).slice(0, 700));
-    const probar = async (nombre, fn) => { try { const r = await fn(); ver(nombre, r === undefined || r === true, r); } catch (e) {
-        ver(nombre, false, String(e && e.stack || e).split('\n').slice(0, 5).join('\n') + '\n' + await pg.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => { const t = d.textContent.slice(0, 160); d.close(); return 'ventana abierta: ' + t; }).join('\n')).catch(() => ''));
-    } };
-    const doc = pg => pg.evaluate(async () => { const { doc } = await import('/editor/js/documento.js'); return { datos: doc.datos, sel: doc.sel, sucio: doc.sucio, ruta: doc.ruta }; });
-    const estado = pg => pg.textContent('#estado');
-    const abrir = async (pg, nombre) => { if (await pg.$('.dos, .una')) await pg.click('.cab-botones >> text=Abrir'); await pg.click('[data-ruta="supuestos/' + nombre + '.html"]'); await pg.waitForFunction(n => location.hash === '#' + n && document.querySelector('.dos, .una') && !document.querySelector('.ocupado'), nombre); };
-    const pestana = (pg, k) => pg.click('#tab-' + k);
-    const escribir = async (pg, i, texto) => { const z = pg.locator('.derecha .escribir').nth(i); await z.click(); await pg.keyboard.press('Control+A'); await pg.keyboard.type(texto); };
-    const ventana = (pg, boton) => pg.click('dialog[open] .v-pie button:has-text("' + boton + '")');
-    const guardado = pg => pg.waitForFunction(() => /^(Guardado|●)/.test(document.getElementById('estado').textContent) && !document.title.startsWith('●'));
-
+    const a = ayudas('editor', registrar), { ver, probar, doc, estado, abrir, pestana, escribir, ventana, guardado } = a; let pg;
     const { ctx, gh, env } = await montar(navegador, BASE), principal = gh.o.principal;
-    const antes = gh.leer(principal, 'supuestos/supuesto_3.html').toString(); pg = await pagina(ctx, BASE);
+    const antes = gh.leer(principal, 'supuestos/supuesto_3.html').toString(); pg = a.pg = await pagina(ctx, BASE);
 
     await probar('sin contraseña no se baja Python ni ningún supuesto', async () => {
         const urls = []; pg.on('request', r => urls.push(r.url())); await pg.reload(); await pg.waitForSelector('input[type=password]'); await pg.waitForTimeout(300);
@@ -93,6 +81,13 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pestana(pg, 'general'); await pg.fill('.una input >> nth=0', 'TÍTULO DE PRUEBA'); await pg.fill('.una input[type=number]', '45'); await pg.fill('.paleta .codigo >> nth=0', '#123456');
         const d = (await doc(pg)).datos; return d.config.titulo === 'TÍTULO DE PRUEBA' && d.config.minutos === 45 && Object.values(d.tema).includes('#123456') || d.config;
     });
+    await probar('botones y envío: ocultar, textos, casillas y dirección mal copiada', async () => {
+        await pestana(pg, 'envio'); await pg.click('text=Desactivar todas'); let d = (await doc(pg)).datos; if (Object.values(d.interfaz).some(o => o.visible) || d.config.corazon || d.config.panel.tema.visible || d.config.justificar.pregunta) return 'no se han desactivado todas';
+        await pg.click('text=Activar todas'); const b = pg.locator('.boton-ui', { hasText: 'Corregir el examen' }); await b.locator('input[type=checkbox]').first().uncheck(); await b.locator('input[type=text]').fill('Terminar');
+        await pg.getByRole('textbox', { name: 'Dirección a la que se envían' }).fill('https://docs.google.com/forms/d/e/XYZ/viewform?usp=sf_link'); await pg.keyboard.press('Tab'); d = (await doc(pg)).datos;
+        const r = [d.interfaz.btnCorregir, d.interfaz.btnAnterior.visible, d.envio.url]; await pg.click('text=Restablecer'); d = (await doc(pg)).datos; if (!d.interfaz.btnCorregir.visible || d.interfaz.btnCorregir.texto !== 'Terminar') return d.interfaz.btnCorregir;
+        return !r[0].visible && r[0].texto === 'Terminar' && r[1] && r[2] === 'https://docs.google.com/forms/d/e/XYZ/formResponse' || r;
+    });
     await probar('comprobar enseña el informe y lleva a la pregunta', async () => {
         await pestana(pg, 'preguntas'); await pg.locator('.izquierda .fila-lista').nth(1).click(); await pg.waitForFunction(() => /Pregunta 2/.test(document.querySelector('.titulo-ficha').textContent)); await escribir(pg, 0, 'a'); await pg.keyboard.press('Backspace');
         await pestana(pg, 'comprobar'); await pg.click('text=Revisar el supuesto'); await pg.click('.hallazgos >> text=Ir a la pregunta 2 >> nth=0'); await pg.waitForSelector('.dos'); if ((await doc(pg)).sel.pregunta !== 1) return false; await escribir(pg, 0, 'Segunda pregunta');
@@ -121,7 +116,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
 
     let rama = '';
     await probar('publicar en una rama aparte: archivos, versión y web intacta', async () => {
-        await pg.click('.publicar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Revisar y fusionar en GitHub'); await ventana(pg, 'Entendido');
+        await pg.click('.publicar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
         rama = [...gh.refs.keys()].find(r => /^editor-\d{4}-\d\d-\d\d$/.test(r)); const d = datosDe(gh.leer(rama, 'supuestos/supuesto_3.html').toString()), v = r => /"v([\d.]+)"/.exec(gh.leer(r, 'config/version.js').toString())[1];
         const menu = gh.leer(rama, 'datos/supuestos-datos.js').toString(), uno = Object.keys(gh.archivos(rama)).filter(r => gh.archivos(rama)[r] !== gh.archivos(principal)[r]);
         return d.config.titulo === 'TÍTULO DE PRUEBA' && d.config.minutos === 45 && d.preguntas[0].imgs.length === 1 && menu.includes('TÍTULO DE PRUEBA') && gh.leer(rama, 'supuestos/img/supuesto_3/nomina-de-marzo.png').equals(PIXEL) && v(rama) !== v(principal) && uno.length === 4 && menu.charCodeAt(0) === 0xFEFF && gh.leer(principal, 'supuestos/supuesto_3.html').toString() === antes || uno;
@@ -133,7 +128,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Se van a sustituir cambios'); await ventana(pg, 'Cancelar'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return gh.leer(rama, 'supuestos/supuesto_3.html').toString().includes('DE OTRA PERSONA');
     });
     await probar('fusionado en GitHub, deja de contar como pendiente', async () => {
-        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('dialog[open] >> text=Revisar y fusionar'); await ventana(pg, 'Entendido');
+        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
         gh.refs.set(principal, gh.refs.get(rama)); await pg.click('text=Más ▾'); await pg.click('text=Traer lo último de GitHub'); await pg.waitForFunction(() => /Igual que en GitHub/.test(document.querySelector('.cab-info').textContent)); return (await doc(pg)).datos.config.titulo === 'OTRO TÍTULO';
     });
     await probar('directo a la web pide confirmación y no crea otra rama', async () => {
@@ -148,7 +143,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pg.click('.cab-botones >> text=Abrir'); await pg.waitForSelector('dialog .tarjeta'); const esta = await pg.$('dialog [data-ruta="supuestos/' + sugerido + '.html"]'), grupo = esta && await esta.evaluate(e => e.closest('section').querySelector('h3').textContent); await pg.click('dialog[open] [aria-label=Cerrar]');
         return sugerido === 'regimen_de_autonomos_prueba' && !!grupo && !/Sin poner/.test(grupo) || [sugerido, grupo];
     });
-    await probar('descartar deja el proyecto como en GitHub', async () => { await pg.click('text=Más ▾'); await pg.click('text=/^Descartar cambios/'); await ventana(pg, 'Descartar'); await pg.waitForSelector('.inicio'); return !await pg.$('[data-ruta*=autonomos]'); });
+    await probar('descartar deja el proyecto como en GitHub, también su tarjeta del menú', async () => { await pg.click('text=Más ▾'); await pg.click('text=/^Descartar cambios/'); await ventana(pg, 'Descartar'); await pg.waitForSelector('.inicio'); return !await pg.$('[data-ruta*=autonomos]') && (await pg.textContent('.publicar')).trim() === 'Publicar'; });
 
     await probar('otra pestaña a la vez no puede editar, y se puede pasar a ella', async () => {
         const p2 = await pagina(ctx, BASE); await p2.fill('input[type=password]', env.EDITOR_CLAVE); await p2.click('form button[type=submit]'); await p2.click('text=Usarlo aquí'); await p2.waitForSelector('.tarjeta', { timeout: 60000 }); await pg.waitForSelector('text=se ha abierto en otra pestaña'); await p2.close(); await pg.reload(); await pg.waitForSelector('.tarjeta', { timeout: 60000 });
@@ -164,7 +159,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), pm = await pagina(m.ctx, BASE);
     await probar('en el móvil nada se sale de ancho y se va de la lista a la ficha', async () => {
         await entrar(pm); const malas = [], mira = async n => { const w = await pm.evaluate(() => document.documentElement.scrollWidth); if (w > 391) malas.push(n + ': ' + w); };
-        await mira('lista'); await abrir(pm, 'supuesto_3'); for (const k of ['general', 'bloques', 'enunciados', 'preguntas', 'comprobar']) { await pestana(pm, k); await pm.waitForTimeout(150); await mira(k); }
+        await mira('lista'); await abrir(pm, 'supuesto_3'); for (const k of ['general', 'bloques', 'enunciados', 'preguntas', 'envio', 'comprobar', 'normas']) { await pestana(pm, k); await pm.waitForTimeout(150); await mira(k); }
         await pestana(pm, 'preguntas'); await pm.click('.volver'); if (!await pm.isVisible('.izquierda')) return 'no se ve la lista'; await mira('lista de preguntas'); await pm.locator('.fila-lista').nth(3).click(); await pm.waitForFunction(() => /Pregunta 4/.test(document.querySelector('.titulo-ficha').textContent)); if (await pm.isVisible('.izquierda')) return 'sigue la lista';
         await pm.locator('.derecha .escribir').first().tap(); await pm.keyboard.type('Z'); return malas.length ? malas : (await doc(pm)).datos.preguntas[3].q.includes('Z');
     });

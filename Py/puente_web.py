@@ -12,7 +12,8 @@ Trabaja sobre una copia del proyecto con la misma forma que la del ordenador (la
 que contiene «Py», «supuestos» y «datos»). En el navegador esa copia está en memoria:
 nada llega a GitHub hasta que se pulsa «Publicar».
 
-No usa tkinter y se prueba sin navegador (tests/test_py.py).
+Lo del menú de inicio, las normas y juntar cambios está en puente_menu.py, que se apoya en este.
+No usa tkinter y se prueba sin navegador (tests/test_puente.py).
 """
 import hashlib
 import json
@@ -137,6 +138,11 @@ def definiciones():
         "minOpciones": dh.MIN_OPCIONES, "maxOpciones": dh.MAX_OPCIONES,
         "opcionesPorDefecto": dh.OPCIONES_POR_DEFECTO, "letras": dh.LETRAS,
         "resaltados": tf.RESALTADOS, "tamanos": tf.TAMANOS, "fuentes": tf.FUENTES,
+        "camposCabecera": dh.CAMPOS_CABECERA, "camposBotonera": dh.CAMPOS_BOTONERA,
+        "camposEstado": dh.CAMPOS_ESTADO, "interfazDefecto": dh.INTERFAZ_DEFECTO,
+        "panelDefecto": dh.PANEL_DEFECTO, "camposEnvio": dh.CAMPOS_ENVIO,
+        "camposEnvioBloque": dh.CAMPOS_ENVIO_BLOQUE, "camposEnvioDetalle": dh.CAMPOS_ENVIO_DETALLE,
+        "casillasDetalle": dh.ENTRADAS_PREGUNTA_DETALLE,
         "maxCrear": operaciones.MAX_CREAR, "plantilla": dh.PLANTILLA_BASE,
         "imagenes": {"maximo": imagenes.MAXIMO, "extensiones": imagenes.EXTENSIONES,
                      "pesoAviso": imagenes.PESO_AVISO},
@@ -388,6 +394,15 @@ def guardar(datos, ruta, al_dia=True, plantilla_nueva=False, menu=None):
 def graves(ruta):
     """Los errores que impiden publicar un supuesto ya guardado."""
     return herr.errores_graves(dh.leer_html(_en_proyecto(ruta))[0])
+
+
+@publica
+def graves_de(html):
+    """Lo mismo, de una página que viene de otra rama."""
+    with tempfile.TemporaryDirectory() as carpeta:
+        archivo = Path(carpeta) / "otro.html"
+        archivo.write_text(html, encoding="utf-8")
+        return herr.errores_graves(dh.leer_html(archivo)[0])
 
 
 @publica

@@ -35,16 +35,17 @@ Se tarda unos 15 minutos y solo se hace una vez.
 
    | Nombre         | Tipo   | Valor |
    |----------------|--------|-------|
-   | `EDITOR_CLAVE` | Secret | la contraseña para entrar: 14 caracteres o más. Mejor varias palabras sueltas |
-   | `FIRMA`        | Secret | 40 o más caracteres al azar (de un generador de contraseñas). No hay que recordarla |
+   | `EDITOR_CORREO`| Secret | tu correo: con él entras como **cuenta maestra** |
+   | `EDITOR_CLAVE` | Secret | tu contraseña: 14 caracteres o más. Mejor varias palabras sueltas |
+   | `FIRMA`        | Secret | 40 o más caracteres al azar (de un generador de contraseñas). No hay que recordarla, pero **no la cambies**: las contraseñas de los demás editores dejarían de valer |
    | `GITHUB_TOKEN` | Secret | el `github_pat_…` del paso 1 |
    | `REPO`         | Text   | `rmalump/supuestosc1` |
    | `ORIGENES`     | Text   | `https://supuestosc1.com,https://www.supuestosc1.com` |
 
 4. **Settings → Domains & Routes → + Add → Custom domain**: `editor-api.supuestosc1.com`.
-5. Recomendado, para que el límite de intentos fallidos valga en todos los servidores de Cloudflare a
-   la vez: **Storage & Databases → KV → Create** con el nombre `editor-intentos`; después, en el
-   servidor, **Settings → Bindings → Add → KV namespace**, variable `INTENTOS`.
+5. El almacén de cuentas: **Storage & Databases → KV → Create** con el nombre `editor-cuentas`;
+   después, en el servidor, **Settings → Bindings → Add → KV namespace**, variable `ALMACEN`, y elige
+   `editor-cuentas`. Sin esto solo puedes entrar tú.
 6. Comprueba: abre `https://editor-api.supuestosc1.com`. Tiene que decir «Servidor del editor:
    funciona». Si falta algo, dice qué (nunca enseña los valores).
 
@@ -58,22 +59,41 @@ baja la rama, ejecuta `python -m http.server 8000` en su carpeta y abre
 
 ---
 
+## Otros editores
+
+Tu cuenta es la **maestra** y solo ella ve **Editores** (en la portada del editor y en «Más»). Desde
+ahí:
+
+- **Añadir editor**: nombre, correo y contraseña (el editor inventa una). Mándale tú los datos: el
+  servidor no envía correos. Después puede cambiar la contraseña en «Más → Cambiar mi contraseña».
+- **Cada editor publica en su rama** (`editor-NOMBRE-AÑO-MES-DÍA`), que no cambia la web. Si marcas
+  «Puede publicar directo en la web», también puede hacerlo sin pasar por ti.
+- **Pasar a la web**: ves lo que ha publicado cada uno, eliges qué entra y listo. Si el menú ha cambiado
+  en los dos sitios, se juntan los cambios; si ha cambiado el mismo supuesto, se te pregunta.
+- **Desactivar, cambiar la contraseña o borrar** una cuenta cierra su sesión (tarda un minuto como mucho).
+
+El nombre de cada editor queda en el historial de GitHub, que es público. Los correos y las
+contraseñas, no: están en el almacén de Cloudflare, y las contraseñas mezcladas de forma que no se
+pueden leer.
+
 ## Cómo se trabaja
 
 - **Guardar** lo deja en ese navegador. La web no cambia. Si cierras sin guardar, queda un borrador.
 - **Publicar** lo lleva a GitHub, a elegir:
-  - una **rama aparte** (`editor-AÑO-MES-DÍA`), que fusionas tú cuando quieras;
+  - una **rama aparte** (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras desde «Editores»;
   - **directo a la web**, que se actualiza en uno o dos minutos.
-- Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo.
+- Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio y las
+  normas se juntan solos.
 - Con el editor del ordenador se puede seguir trabajando igual. Antes de cambiar de uno a otro,
   publica en uno y trae lo último en el otro.
 - Lo guardado y sin publicar vive en ese navegador: si borras sus datos, se pierde.
 
 ## Seguridad
 
-- Cinco contraseñas mal puestas desde la misma conexión: hay que esperar 15 minutos.
+- Cinco contraseñas mal puestas desde la misma conexión (o veinte contra la misma cuenta desde
+  cualquier sitio): hay que esperar 15 minutos.
 - La sesión dura 12 horas, o 30 días si marcas «Recordar en este dispositivo».
-- **Cambiar la contraseña** (`EDITOR_CLAVE`) cierra todas las sesiones abiertas. Hazlo si pierdes un
+- **Cambiar tu contraseña** (`EDITOR_CLAVE`) cierra todas tus sesiones abiertas. Hazlo si pierdes un
   dispositivo.
 - Aunque alguien entrara, el servidor solo deja escribir en `supuestos/`, en los datos del menú y de
   las normas y en el número de versión; nunca en el código de la web, en otro repositorio ni borrando
@@ -85,6 +105,7 @@ baja la rama, ejecuta `python -m http.server 8000` en su carpeta y abre
 | Qué dice | Qué hacer |
 |---|---|
 | No se puede conectar con el servidor del editor | Revisa el paso 2.4 y que la dirección de `editor/index.html` (dos sitios: `editor-api` y `connect-src`) sea la misma |
+| Para tener otros editores falta conectar el almacén | Paso 2.5 |
 | Esta web no puede usar el servidor del editor | Falta esa dirección en `ORIGENES` |
 | GitHub rechaza el permiso guardado | Ha caducado: repite el paso 1 y cambia `GITHUB_TOKEN` |
 | El permiso de GitHub no deja hacer esto | El permiso no es de este repositorio o no tiene «Contents: Read and write» |

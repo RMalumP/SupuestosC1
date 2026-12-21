@@ -13,6 +13,8 @@ Qué comprueban (todo en un navegador real, sin enviar nada a Google):
   menu       el menú, el buscador y «Mi estudio»
   editor     el editor de la web, de punta a punta: entrar, escribir, guardar, vista previa,
              publicar, conflictos, borradores e imágenes (GitHub es de mentira: falso_github.js)
+  proyecto   lo del editor de la web que es de todos los supuestos: menú de inicio, normas, borrar,
+             juntar lo cambiado en dos sitios y las cuentas de otros editores
 
 Cómo se ejecutan
 
@@ -47,6 +49,6 @@ Pruebas del editor de Python
   python3 tests/test_py.py                 la lógica (sin ventana; usa un tkinter de mentira)
   xvfb-run -a python3 tests/test_ventana.py   la ventana de verdad en una pantalla virtual
                                               (en un ordenador con pantalla, sin xvfb-run)
-  python3 tests/test_puente.py             lo que usa el editor de la web (Py/puente_web.py)
-  node --test tests/test_servidor_editor.mjs  su servidor (contraseña, permisos y subidas)
+  python3 tests/test_puente.py             lo que usa el editor de la web (Py/puente_*.py)
+  node --test tests/test_servidor_editor.mjs  su servidor (cuentas, permisos y subidas)
   En GitHub se ejecutan todas en el trabajo «python».

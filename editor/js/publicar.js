@@ -3,21 +3,24 @@ import { h, ventana, confirmar, estado, entrada, campo, boton, vaciar, prefs, oc
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import { doc, avisar as avisarDoc } from './documento.js';
+import * as api from './api.js';
 import { guardar, nombreDe, abrir } from './archivo.js';
 
 const TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
-const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Lista de normas' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? 'Supuesto ' + nombreDe(r) : r;
+export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Normas' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
 export const cuantos = () => [...proyecto.p.locales.keys()].filter(r => proyecto.estadoDe(r) === 'pendiente').length;
 function sugerir(l) {
     const n = t => l.filter(x => x.tipo === t).length; if (l.length === 1 && l[0].tipo !== 'borrado') return 'Actualizo ' + l[0].ruta.split('/').pop();
     return 'Actualizo ' + l.length + ' archivos (' + n('nuevo') + ' nuevos, ' + n('modificado') + ' modificados, ' + n('borrado') + ' borrados)';
 }
 
+const maestra = api.quien().maestra, LUEGO = maestra ? 'La web no cambia hasta que la pases tú, en «Más → Editores».' : 'La web no cambia hasta que lo revise quien la lleva.';
+
 export async function publicar() {
     if (doc.sucio) { if (!await confirmar('Publicar', 'Hay cambios sin guardar en el supuesto abierto. Se guardan antes de publicar.', 'Guardar y seguir')) return; if (!await guardar()) return; }
     if (!proyecto.p.locales.size) return estado('No hay nada que publicar: todo coincide con GitHub.');
     const destinos = proyecto.destinos(), prefe = prefs.leer('destino', 'dia'); let clave = destinos.some(d => d.clave === prefe) ? prefe : 'dia', destino = null, filas = [], marcadas = new Set(), tocado = false, turno = 0;
-    const TEXTO = { dia: r => ['En una rama aparte (' + r + ')', 'La web no cambia hasta que la fusiones en GitHub.'], actual: r => ['En la rama con la que trabajas (' + r + ')', 'La web no cambia hasta que la fusiones en GitHub.'], principal: r => ['Directo a la web (' + r + ')', 'Se ve en uno o dos minutos.'] };
+    const TEXTO = { dia: r => [maestra ? 'En una rama aparte (' + r + ')' : 'En tu rama (' + r + ')', LUEGO], actual: r => ['En la rama con la que trabajas (' + r + ')', LUEGO], principal: r => ['Directo a la web (' + r + ')', 'Se ve en uno o dos minutos.'] };
     const lista = h('div.archivos'), aviso = h('p.menudo', { role: 'status' }), mensaje = entrada('', () => { tocado = true; }, { maxlength: 200 });
     const version = casilla('Subir el número de versión (quien tenga la web instalada verá el aviso de «Actualizar»)', prefs.leer('subirVersion', true), v => prefs.poner('subirVersion', v));
     const radios = h('div.opciones', { role: 'radiogroup', 'aria-label': 'Dónde publicar' }, destinos.map(d => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'destino', checked: d.clave === clave, onchange: () => { clave = d.clave; mirar(); } }), h('span', h('b', TEXTO[d.clave](d.rama)[0]), h('small', TEXTO[d.clave](d.rama)[1])))));
@@ -34,7 +37,7 @@ export async function publicar() {
     const fallar = t => { aviso.textContent = t; aviso.className = 'error'; bPublicar.disabled = false; };
     function pintar() {
         vaciar(lista, filas.map(f => h('div.archivo', { clase: f.choca ? 'choca' : f.ya ? 'ya' : '' },
-            h('label.casilla', h('input', { type: 'checkbox', checked: marcadas.has(f.ruta), disabled: f.ya, onchange: e => { if (e.target.checked) marcadas.add(f.ruta); else marcadas.delete(f.ruta); resumir(); } }), h('span', h('b', nombre(f.ruta)), h('small', f.ya ? 'ya está en esa rama' : TIPOS[f.tipo], f.choca && ' · también ha cambiado en esa rama: si lo marcas, se queda lo tuyo'))),
+            h('label.casilla', h('input', { type: 'checkbox', checked: marcadas.has(f.ruta), disabled: f.ya, onchange: e => { if (e.target.checked) marcadas.add(f.ruta); else marcadas.delete(f.ruta); resumir(); } }), h('span', h('b', nombre(f.ruta)), h('small', f.ya ? 'ya está en esa rama' : TIPOS[f.tipo], f.junta && !f.choca && !f.ya && ' · se junta con lo que ha cambiado en esa rama', f.choca && (f.junta ? ' · cambiado en los dos sitios (' + f.choques.join('; ') + '): si lo marcas, en eso se queda lo tuyo' : ' · también ha cambiado en esa rama: si lo marcas, se queda lo tuyo')))),
             boton('Descartar', () => descartar(f.ruta), { clase: 'enlace', title: 'Tirar este cambio y volver a lo que hay en GitHub' })))); resumir();
     }
     function resumir() {
@@ -43,7 +46,7 @@ export async function publicar() {
     }
     async function descartar(ruta) {
         if (!await confirmar('Descartar', 'Se pierde el cambio de «' + nombre(ruta) + '» y se vuelve a lo que hay en GitHub.', 'Descartar', true)) return;
-        try { await proyecto.descartar([ruta]); avisarDoc('estado'); if (doc.ruta === ruta && proyecto.huellaAqui(ruta)) await abrir(ruta, true); await mirar(); } catch (e) { fallar(e.message); }
+        try { await (/\.html$/.test(ruta) ? proyecto.descartarSupuesto(ruta) : proyecto.descartar([ruta])); avisarDoc('estado'); if (doc.ruta === ruta && proyecto.huellaAqui(ruta)) await abrir(ruta, true); await mirar(); } catch (e) { fallar(e.message); }
     }
     async function subir(repetido) {
         let rutas = filas.filter(f => marcadas.has(f.ruta)).map(f => f.ruta); if (!rutas.length) return;
@@ -71,5 +74,5 @@ export async function publicar() {
 function hecho(r, clave) {
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const web = clave === 'principal', n = r.version ? ' Versión ' + r.version.despues + '.' : '';
-    ventana({ titulo: 'Publicado', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Guardado en la rama «' + r.rama + '».' + n + ' La web no cambia hasta que la fusiones.'), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, web ? 'Ver el cambio en GitHub' : 'Revisar y fusionar en GitHub'))], botones: [{ texto: 'Entendido', valor: true, clase: 'principal' }] });
+    ventana({ titulo: 'Publicado', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Guardado en la rama «' + r.rama + '».' + n + ' ' + LUEGO), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub'))], botones: [{ texto: 'Entendido', valor: true, clase: 'principal' }] });
 }

@@ -13,24 +13,28 @@ import * as general from './pestana-general.js';
 import * as bloques from './pestana-bloques.js';
 import * as enunciados from './pestana-enunciados.js';
 import * as preguntas from './pestana-preguntas.js';
+import * as envio from './pestana-envio.js';
 import * as comprobar from './pestana-comprobar.js';
+import * as normas from './pestana-normas.js';
+import { menuInicio } from './menu-inicio.js';
+import { editores, miClave } from './cuentas.js';
 
 const app = document.getElementById('app');
-const PESTANAS = [['general', '1', 'Datos generales', general], ['bloques', '2', 'Bloques', bloques], ['enunciados', '3', 'Enunciados', enunciados], ['preguntas', '4', 'Preguntas', preguntas], ['comprobar', '6', 'Comprobar', comprobar]];
+const PESTANAS = [['general', '1', 'Datos generales', general], ['bloques', '2', 'Bloques', bloques], ['enunciados', '3', 'Enunciados', enunciados], ['preguntas', '4', 'Preguntas', preguntas], ['envio', '5', 'Botones y envío', envio], ['comprobar', '6', 'Comprobar', comprobar], ['normas', '7', 'Normas', normas]];
 let pestana = 'general', cuerpo = null, cab = null, clavePintada = '';
 
 /* ───────── entrar ───────── */
 function formularioEntrada(alEntrar) {
-    const usuario = h('input', { type: 'text', name: 'username', value: 'editor', autocomplete: 'username', hidden: true, readonly: true });
-    const clave = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true, autofocus: true, 'aria-label': 'Contraseña' });
+    const correo = h('input', { type: 'email', name: 'username', autocomplete: 'username', autofocus: true, autocapitalize: 'off' });
+    const clave = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
     const recordar = casilla('Recordar en este dispositivo durante 30 días', false, () => {}), mal = h('p.error', { role: 'alert', hidden: true }), b = h('button.principal', { type: 'submit' }, 'Entrar');
     return h('form.entrar', { onsubmit: async e => {
         e.preventDefault(); if (!clave.value) return; b.disabled = true; mal.hidden = true; b.textContent = 'Comprobando…';
-        try { await api.entrar(clave.value, recordar.firstChild.checked); clave.value = ''; alEntrar(); } catch (err) { const q = err.datos && err.datos.quedan; mal.textContent = err.message + (q > 0 && q < 4 ? (q === 1 ? ' Queda 1 intento.' : ' Quedan ' + q + ' intentos.') : ''); mal.hidden = false; clave.select(); } finally { b.disabled = false; b.textContent = 'Entrar'; }
-    } }, usuario, campo({ titulo: 'Contraseña', control: clave }), recordar, mal, b);
+        try { await api.entrar(correo.value, clave.value, recordar.firstChild.checked); clave.value = ''; alEntrar(); } catch (err) { const q = err.datos && err.datos.quedan; mal.textContent = err.message + (q > 0 && q < 4 ? (q === 1 ? ' Queda 1 intento.' : ' Quedan ' + q + ' intentos.') : ''); mal.hidden = false; clave.select(); } finally { b.disabled = false; b.textContent = 'Entrar'; }
+    } }, campo({ titulo: 'Correo', control: correo }), campo({ titulo: 'Contraseña', control: clave }), recordar, mal, b);
 }
 const portada = (...x) => { vaciar(app, h('main.portada', h('div.portada-caja', h('p.portada-marca', 'Supuestos C1'), h('h1', 'Editor de supuestos'), ...x, h('p.menudo', h('a', { href: '../' }, 'Volver a la web'))))); const f = app.querySelector('[autofocus]'); if (f) f.focus(); };
-api.siCaduca(() => new Promise(ok => { const v = ventana({ titulo: 'La sesión ha caducado', cuerpo: [h('p', 'Vuelve a escribir la contraseña para seguir. No se pierde nada de lo que tienes abierto.'), formularioEntrada(() => v.cerrar(true))] }); v.cerrada.then(ok); }));
+api.siCaduca(() => new Promise(ok => { const era = api.quien().alias, v = ventana({ titulo: 'La sesión ha caducado', cuerpo: [h('p', 'Vuelve a escribir la contraseña para seguir. No se pierde nada de lo que tienes abierto.'), formularioEntrada(() => v.cerrar(true))] }); v.cerrada.then(si => { if (si && api.quien().alias !== era) { doc.sucio = false; location.reload(); } else ok(); }); }));
 
 /* Dos pestañas a la vez se pisarían lo guardado: solo una edita */
 let soltarTurno = null;
@@ -48,11 +52,11 @@ async function empezar() {
 }
 async function cargar(quitar) {
     if (!await pedirTurno(quitar === true)) { portada(h('p', 'El editor ya está abierto en otra pestaña de este navegador. Solo puede editar una a la vez, para que no se pisen los cambios.'), boton('Usarlo aquí', () => cargar(true), { clase: 'principal' })); return; }
-    const l1 = h('li', 'Python'), l2 = h('li', 'Supuestos'), lista = h('ul.pasos', l1, l2); portada(h('div', { role: 'status' }, h('div.rueda'), lista));
+    let juntados = []; const l1 = h('li', 'Python'), l2 = h('li', 'Supuestos'), lista = h('ul.pasos', l1, l2); portada(h('div', { role: 'status' }, h('div.rueda'), lista));
     try {
-        await almacen.abrir();
+        await almacen.abrir(api.quien().alias);
         const motor = py.arrancar(t => { l1.textContent = t; }).then(v => { l1.textContent = 'Python ' + v + ' listo'; l1.classList.add('hecho'); });
-        const datos = proyecto.iniciar(prefs.leer('rama', null), (n, t) => { l2.textContent = 'Supuestos: ' + n + ' de ' + t; }).then(() => { l2.textContent = 'Supuestos listos'; l2.classList.add('hecho'); });
+        const datos = proyecto.iniciar(prefs.leer('rama', null), (n, t) => { l2.textContent = 'Supuestos: ' + n + ' de ' + t; }).then(j => { juntados = j; l2.textContent = 'Supuestos listos'; l2.classList.add('hecho'); });
         await Promise.all([motor, datos]);
         Object.assign(def, await py.llamar('definiciones')); texto.configurar(def);
     } catch (e) {
@@ -62,6 +66,7 @@ async function cargar(quitar) {
     montar();
     if (almacen.soloMemoria) avisarVentana('Este navegador no deja guardar', 'Parece una ventana privada: lo que guardes aquí se pierde al cerrarla. Publica antes de salir.');
     const pedido = decodeURIComponent(location.hash.slice(1)); if (/^[A-Za-z0-9_-]+$/.test(pedido) && proyecto.huellaAqui('supuestos/' + pedido + '.html')) await archivo.abrir('supuestos/' + pedido + '.html', true);
+    await archivo.contarJuntados(juntados);
 }
 async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.sucio = false; api.salir(); location.reload(); }
 
@@ -76,11 +81,13 @@ function montar() {
         return [
             { texto: 'Nuevo supuesto', al: () => archivo.nuevo() }, { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', apagado: !hay, al: () => archivo.guardar({ como: true }) },
             { texto: 'Pasar a plantilla nueva…', apagado: !hay || doc.modo === 'json', al: () => archivo.guardar({ plantillaNueva: true }) },
-            { texto: 'Descartar cambios y volver a GitHub…', apagado: !hay || !doc.ruta, al: archivo.descartar }, '-',
-            { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(r => { prefs.poner('rama', r); avisar('todo'); }) }, '-',
+            { texto: 'Descartar cambios y volver a GitHub…', apagado: !hay || !doc.ruta, al: archivo.descartar },
+            { texto: 'Borrar este supuesto…', apagado: !hay || !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }, '-',
+            { texto: 'Menú de inicio…', al: menuInicio }, { texto: 'Normas que se enlazan al BOE…', al: normas.enVentana }, api.quien().maestra ? { texto: 'Editores…', al: editores } : { texto: 'Cambiar mi contraseña…', al: miClave }, '-',
+            { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(() => {}) }, '-',
             { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
             { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }, '-',
-            { texto: 'Cerrar sesión', al: salir }];
+            { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
     });
     const barraPestanas = h('nav.pestanas', { role: 'tablist', 'aria-label': 'Partes del supuesto' }, PESTANAS.map(([k, n, t]) => boton([h('span.n', n), t], () => irA(k), { role: 'tab', id: 'tab-' + k, 'data-k': k, 'aria-controls': 'cuerpo' })));
     cuerpo = h('main', { id: 'cuerpo', role: 'tabpanel' });
@@ -101,7 +108,7 @@ export function irA(k) { pestana = k; repintar(); const b = document.getElementB
 const principalDe = { bloques: () => doc.sel.bloque, enunciados: () => doc.sel.enunciado, preguntas: () => doc.sel.pregunta };
 async function repintar() {
     if (!cuerpo) return; cab();
-    if (!doc.datos) { clavePintada = ''; vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' })), await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }).catch(e => h('p.error', e.message)))); return; }
+    if (!doc.datos) { clavePintada = ''; vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), h('div.fila', boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' }), boton('Menú de inicio', menuInicio), boton('Normas', normas.enVentana), api.quien().maestra && boton('Editores', editores))), await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }).catch(e => h('p.error', e.message)))); return; }
     const clave = pestana + ':' + (doc.ruta || '') + ':' + (principalDe[pestana] ? principalDe[pestana]() : ''), misma = clave === clavePintada, donde = {};
     ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e) donde[s] = e.scrollTop; }); const alto = scrollY;
     cuerpo.querySelectorAll('.lista').forEach(l => { donde[l.getAttribute('aria-label')] = l.scrollTop; });

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import servidor from '../servidor/editor-worker.mjs';
-const { crearGitHub } = createRequire(import.meta.url)('./falso_github.js');
+const { crearGitHub, crearAlmacen } = createRequire(import.meta.url)('./falso_github.js');
 
 const ORIGEN = 'https://web.test', CLAVE = 'una clave bien larga', VERSION = 'self.SUPC1_VERSION = "v1.1";\n';
 const HTML = '<!doctype html><p>un supuesto de prueba</p>';
@@ -57,9 +57,9 @@ test('al cambiar la contraseña las sesiones abiertas dejan de valer', async () 
 });
 
 test('cinco fallos seguidos bloquean esa dirección, aunque luego se acierte', async () => {
-    const kv = new Map(), s = montar({ INTENTOS: { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, put: async (k, v) => { kv.set(k, v); }, delete: async k => { kv.delete(k); } } });
+    const s = montar({ ALMACEN: crearAlmacen() });
     for (let i = 4; i >= 0; i--) assert.equal((await s.entrar('mal ' + i)).j.quedan, i);
-    const x = await s.entrar(); assert.equal(x.estado, 429); assert.equal(x.j.minutos, 15); assert.equal(kv.size, 1);
+    const x = await s.entrar(); assert.equal(x.estado, 429); assert.equal(x.j.minutos, 15); assert.equal(s.env.ALMACEN.m.size, 1);
     assert.equal((await s.entrar(CLAVE, { cab: { 'CF-Connecting-IP': '10.9.9.9' } })).estado, 200);
     const ahora = Date.now; Date.now = () => ahora() + 16 * 60000;
     try { assert.equal((await s.entrar()).estado, 200); } finally { Date.now = ahora; }
@@ -136,4 +136,86 @@ test('explica los fallos de GitHub', async () => {
     assert.equal((await probar(401)).error, 'github_permiso'); assert.equal((await probar(403)).error, 'github_permiso');
     assert.equal((await probar(403, { 'x-ratelimit-remaining': '0' })).error, 'github_limite'); assert.equal((await probar(500)).error, 'github');
     const m = await probar(401); assert.doesNotMatch(JSON.stringify(m), /permiso-de-prueba/);
+});
+
+/* ───────── cuentas de otros editores ───────── */
+const ANA = { correo: ' Ana@Correo.test ', nombre: 'Ana Pérez', clave: 'la clave de ana' }, SUYA = 'editor-anaperez-2026-12-21';
+async function conAna(extra) {
+    const s = montar(Object.assign({ ALMACEN: crearAlmacen(), EDITOR_CORREO: 'Jefa@correo.test' }, extra)); s.correo = 'jefa@correo.test';
+    const maestra = (await s.pedir('POST', '/entrar', { correo: 'JEFA@correo.test', clave: CLAVE })).j; s.poner(maestra.sesion); s.maestra = maestra.sesion;
+    const c = await s.pedir('POST', '/cuentas', ANA); assert.equal(c.estado, 200, JSON.stringify(c.j)); s.ana = c.j;
+    s.comoAna = async clave => { const r = await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: clave || ANA.clave }); if (r.j.sesion) s.poner(r.j.sesion); return r; };
+    return s;
+}
+
+test('la cuenta maestra da de alta a otra persona, que entra con su correo', async () => {
+    const s = await conAna();
+    assert.deepEqual([s.ana.correo, s.ana.nombre, s.ana.alias, s.ana.directo, s.ana.activa], ['ana@correo.test', 'Ana Pérez', 'anaperez', false, true]);
+    assert.doesNotMatch(JSON.stringify([...s.env.ALMACEN.m]), /la clave de ana/);
+    const e = await s.comoAna(); assert.deepEqual(e.j.quien, { maestra: false, correo: 'ana@correo.test', nombre: 'Ana Pérez', alias: 'anaperez', directo: false });
+    assert.equal((await s.pedir('GET', '/estado')).j.quien.alias, 'anaperez');
+    s.poner(s.maestra); const l = (await s.pedir('GET', '/cuentas')).j; assert.equal(l.length, 1); assert.ok(l[0].ultimo > Date.now() - 5000); assert.equal(l[0].clave, undefined);
+});
+
+test('quien no es la maestra no toca las cuentas, y sin sesión tampoco', async () => {
+    const s = await conAna(); await s.comoAna();
+    for (const [m, r] of [['GET', '/cuentas'], ['POST', '/cuentas'], ['POST', '/cuentas/cambiar'], ['POST', '/cuentas/borrar']]) assert.equal((await s.pedir(m, r, m === 'POST' ? { correo: 'ana@correo.test', directo: true } : undefined)).j.error, 'permiso', r);
+    s.poner(''); assert.equal((await s.pedir('GET', '/cuentas')).estado, 401);
+    assert.equal((await s.pedir('POST', '/cuentas', ANA)).estado, 401);
+});
+
+test('correos y contraseñas mal puestos dan el mismo aviso y se cuentan', async () => {
+    const s = await conAna(); s.poner('');
+    const a = await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: 'no' }), b = await s.pedir('POST', '/entrar', { correo: 'nadie@correo.test', clave: 'no' }), c = await s.pedir('POST', '/entrar', { correo: '', clave: CLAVE }), d = await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: CLAVE });
+    for (const x of [a, b, c, d]) { assert.equal(x.estado, 401); assert.equal(x.j.mensaje, a.j.mensaje); } assert.equal(d.j.quedan, 1);
+    /* desde muchos sitios a la vez contra la misma cuenta */
+    await s.env.ALMACEN.put('f:cuenta ana@correo.test', JSON.stringify({ n: 20, t: Date.now() + 60000 }));
+    assert.equal((await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: ANA.clave }, { cab: { 'CF-Connecting-IP': '10.8.8.8' } })).estado, 429);
+    assert.equal((await s.pedir('POST', '/entrar', { correo: 'jefa@correo.test', clave: CLAVE }, { cab: { 'CF-Connecting-IP': '10.8.8.8' } })).estado, 200);
+});
+
+test('datos de alta que no valen', async () => {
+    const s = await conAna(), alta = x => s.pedir('POST', '/cuentas', Object.assign({ correo: 'b@b.es', nombre: 'Be', clave: 'una clave buena' }, x));
+    assert.equal((await alta({ correo: 'ANA@correo.test' })).j.error, 'ya_existe'); assert.equal((await alta({ correo: 'jefa@correo.test' })).j.error, 'ya_existe');
+    assert.equal((await alta({ correo: 'sin arroba' })).j.error, 'correo'); assert.equal((await alta({ clave: 'corta' })).j.error, 'clave_corta'); assert.equal((await alta({ nombre: ' ' })).j.error, 'nombre');
+    assert.equal((await alta({ nombre: 'Ana Perez' })).j.alias, 'anaperez2');
+    const sin = montar(); await sin.entrar(); assert.equal((await sin.pedir('GET', '/cuentas')).j.error, 'sin_almacen');
+});
+
+test('cada editor publica en su rama; directo en la web, solo con permiso', async () => {
+    const s = await conAna(), padre = cabeza(s), cambios = [{ ruta: 'supuestos/supuesto_1.html', texto: HTML + ' de Ana' }]; s.gh.cambiar(DIA, { 'config/version.js': VERSION + ' ' });
+    s.gh.cambiar('editor-anaperez2-2026-12-21', { 'config/version.js': VERSION + '  ' }); await s.comoAna();
+    const subir = rama => s.pedir('POST', '/subir', { rama, padre, mensaje: 'Cambio', cambios });
+    assert.equal((await subir(PRINCIPAL)).j.error, 'permiso'); assert.equal((await subir(DIA)).j.error, 'rama'); assert.equal((await subir('editor-anaperez2-2026-12-21')).j.error, 'rama');
+    const r = await subir(SUYA); assert.equal(r.estado, 200, JSON.stringify(r.j)); assert.equal(s.gh.commits.get(cabeza(s, SUYA)).mensaje, 'Cambio\n\nEditor: Ana Pérez');
+    assert.deepEqual((await s.pedir('GET', '/estado')).j.ramas.map(x => x.nombre), [SUYA]); assert.equal((await s.pedir('GET', '/arbol?ref=' + DIA)).j.error, 'rama'); assert.equal((await s.pedir('GET', '/arbol?ref=' + PRINCIPAL)).estado, 200);
+    const ana = s.sesion(); s.poner(s.maestra); assert.equal((await s.pedir('GET', '/estado')).j.ramas.length, 3); assert.equal((await s.pedir('GET', '/arbol?ref=' + SUYA)).estado, 200);
+    assert.equal((await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', directo: true })).j.directo, true);
+    s.poner(ana); assert.equal((await subir(PRINCIPAL)).estado, 200);
+});
+
+test('desactivar, cambiar la contraseña y borrar cierran sus sesiones', async () => {
+    const s = await conAna(), cambiar = async x => { s.poner(s.maestra); return s.pedir('POST', '/cuentas/cambiar', Object.assign({ correo: 'ana@correo.test' }, x)); }, vale = async t => { s.poner(t); return (await s.pedir('GET', '/estado')).estado; };
+    await s.comoAna(); let ana = s.sesion(); await cambiar({ activa: false }); assert.equal(await vale(ana), 401); assert.equal((await s.comoAna()).j.error, 'apagada');
+    await cambiar({ activa: true }); assert.equal(await vale(ana), 200);
+    await cambiar({ clave: 'otra clave para ana' }); assert.equal(await vale(ana), 401); assert.equal((await s.comoAna()).estado, 401); await s.comoAna('otra clave para ana'); ana = s.sesion();
+    assert.equal((await s.pedir('POST', '/clave', { actual: 'mal', nueva: 'la elegida por ana' })).estado, 401); assert.equal((await s.pedir('POST', '/clave', { actual: 'otra clave para ana', nueva: 'corta' })).j.error, 'clave_corta');
+    const n = await s.pedir('POST', '/clave', { actual: 'otra clave para ana', nueva: 'la elegida por ana' }); assert.equal(n.estado, 200); assert.equal(await vale(ana), 401); assert.equal(await vale(n.j.sesion), 200);
+    s.poner(s.maestra); assert.equal((await s.pedir('POST', '/clave', { actual: CLAVE, nueva: 'x'.repeat(20) })).j.error, 'maestra');
+    await s.pedir('POST', '/cuentas/borrar', { correo: 'ana@correo.test' }); assert.equal(await vale(n.j.sesion), 401); s.poner(s.maestra); assert.deepEqual((await s.pedir('GET', '/cuentas')).j, []); assert.equal([...s.env.ALMACEN.m.keys()].filter(k => /^[cku]:/.test(k)).length, 0);
+});
+
+test('cambiar la contraseña maestra no echa a los demás', async () => {
+    const s = await conAna(); await s.comoAna(); s.env.EDITOR_CLAVE = 'otra contraseña larga'; assert.equal((await s.pedir('GET', '/estado')).estado, 200); s.poner(s.maestra); assert.equal((await s.pedir('GET', '/estado')).estado, 401);
+});
+
+test('la maestra compara una rama y la pasa a la web, y deja de estar pendiente', async () => {
+    const s = await conAna(), mejor = [{ ruta: 'supuestos/supuesto_1.html', texto: HTML + ' de Ana' }]; await s.comoAna(); await s.pedir('POST', '/subir', { rama: SUYA, padre: cabeza(s), mensaje: 'Mejoro el 1', cambios: mejor });
+    s.gh.cambiar(PRINCIPAL, { 'config/version.js': VERSION + '//' }); const unir = { rama: PRINCIPAL, padre: cabeza(s), mensaje: 'Paso lo de Ana', unir: SUYA, unirCommit: cabeza(s, SUYA) };
+    assert.equal((await s.pedir('POST', '/subir', Object.assign({ cambios: mejor }, unir))).j.error, 'permiso'); s.poner(s.maestra);
+    const c = (await s.pedir('GET', '/comparar?rama=' + SUYA)).j; assert.deepEqual([c.delante, c.archivos, c.fuera, c.cambios[0].mensaje], [1, ['supuestos/supuesto_1.html'], [], 'Mejoro el 1\n\nEditor: Ana Pérez']);
+    const v = (await s.pedir('GET', '/arbol?commit=' + c.base)).j; assert.equal((await s.pedir('GET', '/blob?sha=' + v.archivos['supuestos/supuesto_1.html'][0])).j, HTML);
+    assert.equal((await s.pedir('POST', '/subir', Object.assign({ cambios: mejor }, unir, { unirCommit: 'a'.repeat(40) }))).estado, 409);
+    assert.equal((await s.pedir('POST', '/subir', Object.assign({ cambios: mejor }, unir))).estado, 200); assert.equal(s.gh.leer(PRINCIPAL, 'supuestos/supuesto_1.html').toString(), HTML + ' de Ana'); assert.equal(s.gh.leer(PRINCIPAL, 'config/version.js').toString(), VERSION + '//');
+    assert.equal((await s.pedir('GET', '/comparar?rama=' + SUYA)).j.delante, 0);
 });
