@@ -41,12 +41,14 @@ export function anotar() {
     const s = JSON.stringify(doc.datos); if (s === ultima) return;
     pasos.push(ultima); if (pasos.length > TOPE) pasos.shift(); ultima = s; rehechos = [];
 }
-export async function deshacer(rehacer) {
+let enCurso = Promise.resolve();
+const enCola = una => { enCurso = enCurso.then(una, una); return enCurso; };        // de uno en uno, aunque se pulse deprisa
+export const deshacer = rehacer => enCola(async () => {
     await terminar(); anotar(); const de = rehacer ? rehechos : pasos, a = rehacer ? pasos : rehechos;
     if (!de.length) { estado(rehacer ? 'No hay nada que rehacer.' : 'No hay nada que deshacer.'); return; }
     a.push(ultima); ultima = de.pop(); doc.datos = JSON.parse(ultima); doc.sucio = true; acotar(); esperaBorrador = setTimeout(borrador, 2500);
     avisar('todo'); estado(rehacer ? 'Rehecho.' : 'Deshecho.');
-}
+});
 /* La selección no puede apuntar a algo que ya no existe */
 export function acotar() {
     const d = doc.datos, s = doc.sel, en = (i, n) => Math.max(0, Math.min(i, n - 1));
@@ -54,8 +56,7 @@ export function acotar() {
     const e = d.enunciados[s.enunciado]; s.hecho = en(s.hecho, e ? e.factBlocks.length : 0); s.hito = en(s.hito, e ? e.timeline.length : 0);
     s.marcadas = s.marcadas.filter(i => i < d.preguntas.length); if (!s.marcadas.includes(s.pregunta) && d.preguntas.length) s.marcadas = [s.pregunta];
 }
-let enCurso = Promise.resolve();
-/* Pide a Python un cambio de estructura. Van de uno en uno, aunque se pulse deprisa. */
+/* Pide a Python un cambio de estructura */
 export function operar(operacion, args) {
     const una = async () => {
         await terminar(); anotar();
@@ -68,7 +69,7 @@ export function operar(operacion, args) {
             return ir;
         } catch (e) { estado(e.message, e.tipo === 'aviso' ? '' : 'mal'); return null; }
     };
-    enCurso = enCurso.then(una, una); return enCurso;
+    return enCola(una);
 }
 
 /* ───────── borradores: si se cierra sin guardar, no se pierde ───────── */

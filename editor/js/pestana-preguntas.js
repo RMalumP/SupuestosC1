@@ -45,8 +45,9 @@ export function pintar() {
         }, varias && h('span.marca', s.marcadas.includes(f.n) ? '☑' : '☐'), h('b', String(f.num).padStart(2, '0')), h('span.donde', f.bloque, f.enunciado !== '—' && ' · ' + f.enunciado), h('span.crece', resumen(f.texto, 90) || h('i', 'sin texto')), (f.marcas || f.nivel) && h('span.marcas', f.marcas, f.nivel && h('span.' + f.nivel, f.nivel === 'error' ? '✗' : '!')))));
         cuenta.textContent = s.marcadas.length > 1 ? s.marcadas.length + ' preguntas marcadas.' : info.filas.length === info.total ? info.total + ' preguntas.' : 'Se ven ' + info.filas.length + ' de ' + info.total + '.';
     }
+    clearTimeout(esperaLista);                                       // un repaso pendiente de la lista anterior anularía el de esta
     async function cargar() {
-        const yo = ++turno;
+        if (!caja.isConnected) return; const yo = ++turno;
         try {
             const r = await py.llamar('lista_preguntas', { datos: doc.datos, filtro: s.filtro, texto: s.buscar });
             if (yo !== turno || !caja.isConnected || doc.datos !== d) return; info = r; s.filtro = r.filtro; const y = caja.scrollTop; pintarFilas(); caja.scrollTop = y; pintarProblemas();
