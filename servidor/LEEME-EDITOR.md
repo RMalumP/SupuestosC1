@@ -1,0 +1,146 @@
+# El editor de supuestos en la web
+
+En `https://supuestosc1.com/editor/` está el mismo editor de `Py/editor_supuestos.py`, con
+contraseña y sin instalar nada. Usa los mismos `.py`: Python se baja al navegador **solo
+después de entrar**, así que a quien estudia no le afecta en nada.
+
+Para guardar en GitHub hace falta un permiso, y no puede ir en la página porque lo vería todo el
+mundo. Lo tiene este servidor (`servidor/editor-worker.mjs`), que solo lo usa para quien ha entrado
+con la contraseña.
+
+- **Coste:** 0 € (plan gratuito de Cloudflare Workers).
+- **Es otro servidor**, distinto del de Google Drive (`worker.mjs`). No se toca nada del otro.
+- **Hasta que hagas estos pasos**, la página del editor existe pero no deja entrar.
+
+Se tarda unos 15 minutos y solo se hace una vez.
+
+---
+
+## 1. El permiso de GitHub
+
+1. Entra en <https://github.com/settings/personal-access-tokens/new> («Fine-grained token»).
+2. **Token name:** `editor web`. **Expiration:** la más larga que quieras (cuando caduque, el editor
+   lo dirá y habrá que poner otro).
+3. **Repository access → Only select repositories** y elige **solo** este repositorio.
+4. **Permissions → Repository permissions → Contents: Read and write.** Nada más («Metadata:
+   Read-only» se marca solo).
+5. **Generate token** y copia el texto que empieza por `github_pat_`. Solo se ve una vez.
+
+## 2. El servidor en Cloudflare
+
+1. En <https://dash.cloudflare.com>: **Compute (Workers) → Workers & Pages → Create → Start with
+   Hello World!** Ponle de nombre `supuestosc1-editor` y pulsa **Deploy**.
+2. **Edit code**: borra lo que haya, pega todo `servidor/editor-worker.mjs` y pulsa **Deploy**.
+3. **Settings → Variables and Secrets → Add**, una a una (deja marcado **Production**):
+
+   | Nombre         | Tipo   | Valor |
+   |----------------|--------|-------|
+   | `EDITOR_CORREO`| Secret | el correo de **tu cuenta de Google**: con él entras como **cuenta maestra**, y solo si estás en Google con esa misma cuenta |
+   | `EDITOR_CLAVE` | Secret | tu contraseña: 14 caracteres o más. Mejor varias palabras sueltas |
+   | `FIRMA`        | Secret | 40 o más caracteres al azar (de un generador de contraseñas). No hay que recordarla, pero **no la cambies**: las contraseñas de los demás editores dejarían de valer |
+   | `GITHUB_TOKEN` | Secret | el `github_pat_…` del paso 1 |
+   | `REPO`         | Text   | `rmalump/supuestosc1` |
+   | `ORIGENES`     | Text   | `https://supuestosc1.com,https://www.supuestosc1.com` |
+
+4. **Settings → Domains & Routes → + Add → Custom domain**: `editor-api.supuestosc1.com`.
+5. El almacén de cuentas: **Storage & Databases → KV → Create** con el nombre `editor-cuentas`;
+   después, en el servidor, **Settings → Bindings → Add → KV namespace**, variable `ALMACEN`, y elige
+   `editor-cuentas`. Sin esto solo puedes entrar tú.
+6. Comprueba: abre `https://editor-api.supuestosc1.com`. Tiene que decir «Servidor del editor:
+   funciona». Si falta algo, dice qué (nunca enseña los valores).
+
+## 3. Entrar
+
+Abre `https://supuestosc1.com/editor/`. No sale en el menú de la web ni en los buscadores.
+
+Escribe tu correo y tu contraseña. Como es la cuenta maestra, el servidor comprueba además que estás
+conectado a Google Drive con ese mismo correo:
+
+- **Si en ese navegador la web ya sincroniza con esa cuenta** («Mi estudio → Sincronizar»), entras sin
+  notar nada.
+- **Si no**, sale el botón **Entrar con Google**. Eliges tu cuenta, das el permiso (el mismo de la
+  sincronización: solo la carpeta oculta de la web) y, al volver, escribes otra vez la contraseña.
+
+No hay que configurar nada en Google: usa el identificador y el servidor de sesión que ya tiene la web.
+
+**Para probarlo antes de fusionar la rama:** añade `,http://localhost:8000` al final de `ORIGENES`, en
+este servidor y también en el de la sincronización con Drive (`servidor/LEEME.md`). Baja la rama, ejecuta `python -m http.server 8000` en su carpeta y abre
+`http://localhost:8000/editor/`. Quita después esa dirección de los dos `ORIGENES`.
+
+---
+
+## Otros editores
+
+Tu cuenta es la **maestra** y solo ella ve **Editores** (en la portada del editor y en «Más»). Desde
+ahí:
+
+- **Añadir editor**: nombre, correo y contraseña (el editor inventa una). Mándale tú los datos: el
+  servidor no envía correos. Después puede cambiar la contraseña en «Más → Cambiar mi contraseña».
+- **Cada editor publica en su rama** (`editor-NOMBRE-AÑO-MES-DÍA`), que no cambia la web. Si marcas
+  «Puede publicar directo en la web», también puede hacerlo sin pasar por ti.
+- **Pasar a la web**: ves lo que ha publicado cada uno, eliges qué entra y listo. Si el menú ha cambiado
+  en los dos sitios, se juntan los cambios; si ha cambiado el mismo supuesto, se te pregunta.
+- **Desactivar, cambiar la contraseña o borrar** una cuenta cierra su sesión (tarda un minuto como mucho).
+
+El nombre de cada editor queda en el historial de GitHub, que es público. Los correos y las
+contraseñas, no: están en el almacén de Cloudflare, y las contraseñas mezcladas de forma que no se
+pueden leer.
+
+## Cómo se trabaja
+
+- **Guardar** lo deja en ese navegador. La web no cambia. Si cierras sin guardar, queda un borrador.
+- **Publicar** lo lleva a GitHub, a elegir:
+  - una **rama aparte** (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras desde «Editores»;
+  - **directo a la web**, que se actualiza en uno o dos minutos.
+- Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio y las
+  normas se juntan solos.
+- Con el editor del ordenador se puede seguir trabajando igual. Antes de cambiar de uno a otro,
+  publica en uno y trae lo último en el otro.
+- Lo guardado y sin publicar vive en ese navegador: si borras sus datos, se pierde.
+
+## Herramientas
+
+El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos cosas a saber:
+
+- **Impugnaciones recibidas** lee la hoja de Google de `config/impugnaciones-config.js`, la misma que
+  usa la web. El estado (aceptada, rechazada…) y la nota se guardan en el almacén del paso 2.5 y los ven
+  todos los editores; sin almacén, solo ese navegador. Los que tengas puestos en el editor del
+  ordenador siguen allí: no se pasan solos.
+- **Versiones anteriores** salen del historial de GitHub, así que solo están las publicadas.
+
+## Seguridad
+
+- **La cuenta maestra pide dos cosas**: la contraseña y estar en Google con el correo de `EDITOR_CORREO`.
+  Con solo una no se entra. Se lo pregunta a Google el servidor, no la página, y solo acepta permisos
+  dados a esta web. Se comprueba al entrar; después vale lo que dure la sesión.
+- **Protege esa cuenta de Google** con la verificación en dos pasos. Si la pierdes, cambia
+  `EDITOR_CORREO` en Cloudflare: se cierran las sesiones abiertas y desde entonces vale la nueva.
+- A los demás editores no se les pide Google: entran con su correo y su contraseña.
+
+- Cinco contraseñas mal puestas desde la misma conexión (o veinte contra la misma cuenta desde
+  cualquier sitio): hay que esperar 15 minutos.
+- La sesión dura 12 horas, o 30 días si marcas «Recordar en este dispositivo».
+- **Cambiar tu contraseña** (`EDITOR_CLAVE`) cierra todas tus sesiones abiertas. Hazlo si pierdes un
+  dispositivo.
+- Aunque alguien entrara, el servidor solo deja escribir en `supuestos/`, en los datos del menú y de
+  las normas y en el número de versión; nunca en el código de la web, en otro repositorio ni borrando
+  el historial. Todo se puede deshacer desde GitHub.
+- La lista de lo que puede tocar es `PERMITIDAS`, en `editor-worker.mjs`.
+
+## Si algo falla
+
+| Qué dice | Qué hacer |
+|---|---|
+| No se puede conectar con el servidor del editor | Revisa el paso 2.4 y que la dirección de `editor/index.html` (dos sitios: `editor-api` y `connect-src`) sea la misma |
+| Para tener otros editores falta conectar el almacén | Paso 2.5 |
+| Estás en Google con otra cuenta | Pulsa «Entrar con Google» y elige la de `EDITOR_CORREO` |
+| Google no contesta | Es pasajero: espera un minuto. Mientras, el editor del ordenador funciona igual |
+| Al pulsar «Entrar con Google» sale «Dirección de vuelta no permitida» | Falta esa web en `ORIGENES` del servidor de la sincronización (`servidor/LEEME.md`) |
+| Esta web no puede usar el servidor del editor | Falta esa dirección en `ORIGENES` |
+| GitHub rechaza el permiso guardado | Ha caducado: repite el paso 1 y cambia `GITHUB_TOKEN` |
+| El permiso de GitHub no deja hacer esto | El permiso no es de este repositorio o no tiene «Contents: Read and write» |
+| Google no deja leer la hoja de impugnaciones | Compártela para «Cualquier persona con el enlace», como lector |
+| No se ha podido bajar Python | Sin conexión, o esa red no deja entrar en `cdn.jsdelivr.net` |
+
+Python sale de `cdn.jsdelivr.net` (Pyodide, versión fija en `editor/js/py-worker.js`). Pesa unos 13 MB
+y el navegador lo guarda para las siguientes veces.

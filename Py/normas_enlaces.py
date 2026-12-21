@@ -54,7 +54,10 @@ def leer(ruta=ARCHIVO):
     ruta = Path(ruta)
     if not ruta.is_file():
         return _CABECERA_POR_DEFECTO, []
-    texto = ruta.read_text(encoding="utf-8")
+    return leer_texto(ruta.read_text(encoding="utf-8"))
+
+
+def leer_texto(texto):
     corte = texto.find("window.NORMAS")
     cabecera = texto[:corte] if corte > 0 else _CABECERA_POR_DEFECTO
     normas = []
@@ -67,7 +70,29 @@ def leer(ruta=ARCHIVO):
     return cabecera, normas
 
 
-def escribir(normas, cabecera=_CABECERA_POR_DEFECTO, ruta=ARCHIVO):
+def poner(normas, i, siglas, boe, nota=""):
+    """Añade una norma (i = None) o cambia la que está en `i`, a partir de lo escrito en los
+    cuadros. Devuelve su posición; si algo no vale, ValueError con la explicación."""
+    lista, codigo = partir_siglas(siglas), extraer_boe(boe)
+    if not lista:
+        raise ValueError("Escribe al menos un apodo (p. ej. RD 84/1996).")
+    if not codigo:
+        raise ValueError("No encuentro un código «BOE-A-…» en lo que has pegado.\n"
+                         "Pega la dirección de la norma en boe.es o el código.")
+    usados = {sg.lower() for k, n in enumerate(normas) if k != i for sg in n["siglas"]}
+    repetidos = [sg for sg in lista if sg.lower() in usados]
+    if repetidos:
+        raise ValueError("Estos apodos ya los usa otra norma: %s" % ", ".join(repetidos))
+    ficha = {"siglas": lista, "boe": codigo, "nota": str(nota or "").strip()}
+    if i is None:
+        normas.append(ficha)
+        return len(normas) - 1
+    normas[i] = ficha
+    return i
+
+
+def componer(normas, cabecera=_CABECERA_POR_DEFECTO):
+    """El texto completo de normas-datos.js."""
     lineas = []
     for i, n in enumerate(normas):
         sig = ", ".join('"%s"' % s.replace('"', "'") for s in n["siglas"])
@@ -75,5 +100,8 @@ def escribir(normas, cabecera=_CABECERA_POR_DEFECTO, ruta=ARCHIVO):
         coma = "," if i < len(normas) - 1 else ""
         nota = ("   // " + n["nota"]) if n.get("nota") else ""
         lineas.append("    " + cuerpo + coma + nota)
-    texto = "%swindow.NORMAS = [\n%s\n];\n" % (cabecera, "\n".join(lineas))
-    escribir_seguro(ruta, texto)
+    return "%swindow.NORMAS = [\n%s\n];\n" % (cabecera, "\n".join(lineas))
+
+
+def escribir(normas, cabecera=_CABECERA_POR_DEFECTO, ruta=ARCHIVO):
+    escribir_seguro(ruta, componer(normas, cabecera))

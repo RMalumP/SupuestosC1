@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Vista previa</title>
+<script>
+/* Marco de la vista previa del editor. Solo funciona encerrado («sandbox») y con lo que le mande
+   la propia web: así una página ajena no puede usarlo para ejecutar código como supuestosc1.com. */
+(function () {
+    if (self.origin !== 'null' || parent === self) return;
+    addEventListener('message', function recibir(e) {
+        if (e.source !== parent || e.origin !== location.origin || typeof (e.data || {}).html !== 'string') return;
+        removeEventListener('message', recibir);
+        document.open(); document.write(e.data.html); document.close();
+    });
+    parent.postMessage('vista-lista', location.origin);
+})();
+</script>
+</head>
+<body></body>
+</html>

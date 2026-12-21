@@ -99,32 +99,15 @@ class PestanaNormas:
             v.set("")
 
     def _norma_guardar_fila(self):
-        siglas = normas_enlaces.partir_siglas(self.var_norma_siglas.get())
-        boe = normas_enlaces.extraer_boe(self.var_norma_boe.get())
-        if not siglas:
-            messagebox.showwarning("Normas", "Escribe al menos un apodo (p. ej. RD 84/1996).", parent=self)
+        try:
+            self._norma_sel = normas_enlaces.poner(
+                self._normas, self._norma_sel, self.var_norma_siglas.get(),
+                self.var_norma_boe.get(), self.var_norma_nota.get())
+        except ValueError as e:
+            messagebox.showwarning("Normas", str(e), parent=self)
             return
-        if not boe:
-            messagebox.showwarning("Normas", "No encuentro un código «BOE-A-…» en lo que has pegado.\n"
-                                   "Pega la dirección de la norma en boe.es o el código.", parent=self)
-            return
-        usados = {}
-        for i, n in enumerate(self._normas):
-            if i != self._norma_sel:
-                for sg in n["siglas"]:
-                    usados[sg.lower()] = i
-        repetidos = [sg for sg in siglas if sg.lower() in usados]
-        if repetidos:
-            messagebox.showwarning("Normas", "Estos apodos ya los usa otra norma: %s" % ", ".join(repetidos), parent=self)
-            return
-        ficha = {"siglas": siglas, "boe": boe, "nota": self.var_norma_nota.get().strip()}
-        if self._norma_sel is None:
-            self._normas.append(ficha)
-            self._norma_sel = len(self._normas) - 1
-        else:
-            self._normas[self._norma_sel] = ficha
         self._normas_sucio = True
-        self.var_norma_boe.set(boe)
+        self.var_norma_boe.set(self._normas[self._norma_sel]["boe"])
         self._norma_pintar(self._norma_sel)
 
     def _norma_quitar(self):

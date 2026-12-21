@@ -1,0 +1,88 @@
+/* PRUEBAS DEL EDITOR DE LA WEB: el menú Herramientas (grupo «herramientas» de tests/run.js)
+   Buscar, importar, exportar, copiar, versiones, simulacros, impugnaciones, archivo suelto… */
+'use strict';
+const fs = require('fs');
+const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
+
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+/* «1. ¿De Word?» con tres opciones y la b) en negrita */
+const WORD = Buffer.from('UEsDBBQAAAAIADSxlV2+uMQnogAAAFcBAAARAAAAd29yZC9kb2N1bWVudC54bWyVkE0KwjAQha8SuuumU124CLVuPEB3rtMktoUmE5Ip0dMJnsy0KiII6uY9hsc3f1XkCuVktCV2MqMNPG6znshxgCB7bUQo0GmbsiN6IyiVvoOIXjmPUocw2M6MsC7LDRgx2KyuIm9RnWd3s/hFmmTw8MipXhXsetlrdkiddnNC93xR9wUWOZus+IVKu8A72+ZMYfh3oswZef0Jg+e58HplfQNQSwECFAMUAAAACAA0sZVdvrjEJ6IAAABXAQAAEQAAAAAAAAAAAAAAgAEAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAA0QAAAAAA', 'base64');
+
+module.exports = async function ({ navegador, BASE, registrar }) {
+    const a = ayudas('herramientas', registrar), { ver, probar, doc, abrir, pestana, ventana, guardado } = a;
+    const { ctx, gh, env } = await montar(navegador, BASE, { contexto: { acceptDownloads: true } }), principal = gh.o.principal, S3 = 'supuestos/supuesto_3.html', S1 = 'supuestos/supuesto_1.html';
+    /* Al supuesto 1 se le pone una imagen, para ver que viaja con la pregunta */
+    const s1 = gh.leer(principal, S1).toString(), con = datosDe(s1); con.preguntas[0].imgs = [{ src: 'img/supuesto_1/nomina.png' }];
+    gh.cambiar(principal, { [S1]: s1.replace(/(id="datos-supuesto">)[\s\S]*?(<\/script>)/, (m, x, y) => x + JSON.stringify(con).replace(/</g, '\\u003c') + y), 'supuestos/img/supuesto_1/nomina.png': PIXEL });
+    const pg = a.pg = await pagina(ctx, BASE); await entrar(pg);
+    const usar = async (texto, menu) => { await pg.click('.cabecera >> text=' + (menu || 'Herramientas ▾')); await pg.click('.menu >> text=' + texto); }, preguntas = async () => (await doc(pg)).datos.preguntas;
+    const cuantas = n => pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n), bajar = async fn => { const [d] = await Promise.all([pg.waitForEvent('download'), fn()]); return { nombre: d.suggestedFilename(), texto: fs.readFileSync(await d.path(), 'utf8') }; };
+    const deshacer = async n => { await pg.click('[aria-label=Deshacer]'); await cuantas(n); };
+
+    await probar('buscar y reemplazar solo en lo marcado, ir al sitio y deshacer', async () => {
+        await abrir(pg, 'supuesto_3'); await pestana(pg, 'preguntas'); const antes = JSON.stringify((await doc(pg)).datos); await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'PLAZO'); await pg.waitForSelector('.resultados .fila-lista:nth-child(3)'); const n = (await pg.$$('.resultados .fila-lista')).length;
+        await pg.fill('dialog input >> nth=1', 'término'); await pg.locator('.resultados input').first().check(); await ventana(pg, 'Reemplazar en los marcados'); await pg.click('dialog[open]:last-of-type .v-pie .principal'); await pg.waitForFunction(k => document.querySelectorAll('.resultados .fila-lista').length === k, n - 1);
+        await pg.locator('.resultados .fila-lista', { hasText: 'E5 · H5' }).locator('text=Ir').click(); await pg.waitForSelector('#tab-enunciados[aria-selected=true]'); const s = (await doc(pg)).sel; if (s.enunciado !== 4 || s.hecho !== 0) return s;                 // en este supuesto cada enunciado tiene un solo hecho: H5 es el primero de E5
+        if (JSON.stringify((await doc(pg)).datos) === antes) return 'no ha cambiado nada'; await pg.click('[aria-label=Deshacer]'); await pg.waitForFunction(() => /Deshecho/.test(document.getElementById('estado').textContent)); return JSON.stringify((await doc(pg)).datos) === antes;
+    });
+    await probar('importar pegando, de un CSV de Excel y de un Word', async () => {
+        await pestana(pg, 'preguntas'); const n = (await preguntas()).length; await usar('Importar'); await ventana(pg, 'Importar'); await pg.waitForSelector('dialog .error:not([hidden])'); await pg.fill('dialog textarea', 'hola'); await ventana(pg, 'Importar'); await pg.waitForSelector('dialog .error >> text=ninguna pregunta');
+        await pg.fill('dialog textarea', '1) ¿Una?\na) no\nb) *sí\nc) quizá\n\n2) ¿Dos?\na) x\nb) y\nc) z\nCorrecta: b, c'); await ventana(pg, 'Importar'); await pg.waitForSelector('dialog >> text=Se han colgado del enunciado'); await ventana(pg, 'Entendido'); await cuantas(n + 2);
+        const archivo = async f => { await usar('Importar'); await pg.setInputFiles('dialog input[type=file]', f); await pg.waitForFunction(() => document.querySelector('dialog textarea').value); const t = await pg.inputValue('dialog textarea'); await ventana(pg, 'Importar'); await pg.waitForSelector('dialog >> text=Se han colgado'); await ventana(pg, 'Entendido'); return t; };
+        await archivo({ name: 'mias.csv', mimeType: 'text/csv', buffer: Buffer.from('Pregunta;A;B;C;Correcta;Motivación\r\n¿Señal?;uno;dos;tres;C;Artículo 1\r\n', 'latin1') }); await cuantas(n + 3);
+        const t = await archivo({ name: 'examen.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: WORD }); await cuantas(n + 4); const l = (await preguntas()).slice(n);
+        return /b\) \*dos/.test(t) && l.map(q => q.q + q.correctas).join() === '¿Una?1,¿Dos?1,2,¿Señal?2,¿De Word?1' && l[2].law === 'Artículo 1' || l;
+    });
+    await probar('exportar las marcadas a CSV y todas a texto', async () => {
+        const n = (await preguntas()).length; await pg.locator('.izquierda .fila-lista').nth(n - 2).click(); await pg.waitForFunction(k => document.querySelector('.titulo-ficha').textContent.startsWith('Pregunta ' + k + ' '), n - 1); await pg.locator('.izquierda .fila-lista').nth(n - 1).click({ modifiers: ['Control'] });
+        await usar('Exportar'); const x = await bajar(() => ventana(pg, 'Descargar')); await usar('Exportar'); await pg.click('dialog >> text=/^Todas/'); await pg.click('dialog >> text=/^Texto/'); const y = await bajar(() => ventana(pg, 'Descargar'));
+        return x.nombre === 'supuesto_3_marcadas.csv' && x.texto.charCodeAt(0) === 0xFEFF && x.texto.trim().split('\r\n').length === 3 && y.nombre === 'supuesto_3.txt' && y.texto.includes(n + ') ¿De Word?') || [x, y.nombre];
+    });
+    await probar('plantilla, copiar de otro supuesto con su imagen, y repetidas', async () => {
+        const n = (await preguntas()).length; await usar('Pregunta desde plantilla'); await pg.click('dialog >> text=Plazo (días)'); await ventana(pg, 'Crear'); await cuantas(n + 1); if (!(await preguntas()).some(q => q.a[0] === '10 días hábiles')) return 'sin la de plantilla';
+        await usar('Copiar de otro'); await ventana(pg, 'Copiar'); await pg.waitForSelector('dialog .error:not([hidden])'); await pg.selectOption('dialog select >> nth=0', S1); await pg.locator('.resultados input').first().check(); await ventana(pg, 'Copiar'); await cuantas(n + 2); await pg.waitForSelector('.img img:not([hidden])');
+        await usar('Preguntas repetidas'); await pg.waitForSelector('.resultados .fila-lista:has-text("100 %")', { timeout: 30000 }); await pg.click('.resultados .fila-lista:has-text("100 %")'); await pg.waitForFunction(() => !document.querySelector('dialog[open]')); const { sel, datos } = await doc(pg); if (datos.preguntas[sel.pregunta].q !== con.preguntas[0].q) return sel;
+        await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open], #estado:has-text("Guardado")'); if (await pg.$('dialog[open]')) await ventana(pg, 'Guardar de todas formas'); await guardado(pg); return (await preguntas())[sel.pregunta].imgs[0].src === 'img/supuesto_3/nomina.png' || (await preguntas())[sel.pregunta].imgs;
+    });
+    await probar('versiones anteriores: comparar, cargar una y deshacer', async () => {
+        gh.cambiar(principal, { [S3]: gh.leer(principal, S3).toString().replace('"minutos": ', '"minutos": 1') }, 'Más minutos'); const n = (await preguntas()).length; await usar('Versiones anteriores'); await pg.waitForSelector('.version li >> text=quitada'); const filas = await pg.$$eval('.versiones .fila-lista', l => l.map(x => x.textContent)); if (filas.length !== 2 || !/Más minutos/.test(filas[0])) return filas;
+        await pg.locator('.versiones .fila-lista').nth(1).click(); await pg.waitForFunction(() => document.querySelectorAll('.version li').length && !/minutos/.test(document.querySelector('.version').textContent)); await ventana(pg, 'Cargar esta versión'); await ventana(pg, 'Cargarla'); await cuantas(15); const c = (await doc(pg)).datos.config.minutos; await deshacer(n); return c === 30 || c;
+    });
+    await probar('una versión con una imagen que ya se borró la trae de vuelta', async () => {
+        const S2 = 'supuestos/supuesto_2.html', foto = 'supuestos/img/supuesto_2/vieja.png', sin = gh.leer(principal, S2).toString(), d = datosDe(sin); d.preguntas[0].imgs = [{ src: 'img/supuesto_2/vieja.png' }];
+        gh.cambiar(principal, { [S2]: sin.replace(/(id="datos-supuesto">)[\s\S]*?(<\/script>)/, (m, x, y) => x + JSON.stringify(d).replace(/</g, '\\u003c') + y), [foto]: PIXEL }, 'Con foto'); gh.cambiar(principal, { [S2]: sin, [foto]: null }, 'Sin foto');
+        await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open], #estado:has-text("Guardado")'); if (await pg.$('dialog[open]')) await ventana(pg, 'Guardar de todas formas'); await guardado(pg);
+        await usar('Traer lo último de GitHub', 'Más ▾'); await pg.waitForFunction(() => !document.querySelector('dialog[open]') && /^(Traído|Abierto)/.test(document.getElementById('estado').textContent)); await abrir(pg, 'supuesto_2'); await pestana(pg, 'preguntas'); await usar('Versiones anteriores'); await pg.click('.versiones .fila-lista >> text=Con foto'); await pg.waitForSelector('.version h3'); await pg.waitForFunction(() => document.querySelectorAll('.version li').length);
+        await ventana(pg, 'Cargar esta versión'); await ventana(pg, 'Cargarla'); await pg.waitForSelector('.img img:not([hidden])'); await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open], #estado:has-text("Guardado")'); if (await pg.$('dialog[open]')) await ventana(pg, 'Guardar de todas formas'); await guardado(pg);
+        const im = (await preguntas())[0].imgs[0]; return im.src === 'img/supuesto_2/vieja.png' && !im.origen && await pg.$eval('.img img', i => i.naturalWidth) === 1 || im;
+    });
+    await probar('estadísticas y ayuda', async () => {
+        await usar('Estadísticas'); await pg.waitForSelector('dialog pre >> text=Letra de la respuesta correcta'); await ventana(pg, 'Cerrar'); await pestana(pg, 'bloques'); await pg.keyboard.press('F1'); await pg.waitForSelector('dialog pre >> text=/bloque/i'); const t = await pg.$eval('dialog select', s => s.selectedOptions[0].textContent); await pg.selectOption('dialog select', { label: 'EL MISMO EDITOR, EN LA WEB' }); await pg.waitForSelector('dialog pre >> text=EN QUÉ SE DIFERENCIA'); await ventana(pg, 'Cerrar'); return /BLOQUES/.test(t) || t;
+    });
+    await probar('el archivo suelto funciona sin la web', async () => {
+        await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open], #estado:has-text("Guardado")'); if (await pg.$('dialog[open]')) await ventana(pg, 'Guardar de todas formas'); await guardado(pg); await abrir(pg, 'supuesto_1'); const f = await bajar(() => usar('Descargar en un solo archivo', 'Más ▾')), p2 = await ctx.newPage(), pide = [], errores = []; p2.on('request', r => { if (!/^(data|blob|about):/.test(r.url())) pide.push(r.url()); }); p2.on('pageerror', e => errores.push(e.message));
+        await p2.setContent(f.texto); await p2.waitForSelector('.question-card'); const v = await p2.evaluate(() => ({ n: document.querySelectorAll('.question-card').length, radio: getComputedStyle(document.querySelector('.question-card')).borderRadius, letra: document.fonts.size > 0 })); await p2.close();
+        const sobra = pide.filter(u => !/academia\.ecap\.es/.test(u)); return f.nombre === 'supuesto_1_autonomo.html' && v.n === con.preguntas.length && v.radio === '14px' && v.letra && !sobra.length && !errores.filter(e => !/storage/i.test(e)).length || [f.nombre, v, sobra, errores];
+    });
+    await probar('duplicar: supuesto nuevo con lo mismo y sus imágenes', async () => {
+        await usar('Duplicar', 'Más ▾'); await pg.waitForFunction(() => /\(copia\)/.test(document.querySelector('.cab-titulo').textContent)); const d = await doc(pg); if (d.ruta || !d.sucio || d.datos.preguntas.length !== con.preguntas.length) return d.ruta; await pg.keyboard.press('Control+S'); await pg.fill('dialog input', 'copia_1'); await ventana(pg, 'Guardar'); await ventana(pg, 'Ahora no'); await guardado(pg);
+        const e = await doc(pg); return e.ruta === 'supuestos/copia_1.html' && e.datos.preguntas[0].imgs[0].src === 'img/copia_1/nomina.png' || [e.ruta, e.datos.preguntas[0].imgs];
+    });
+    await probar('simulacro: casos enteros, teoría suelta y sin guardar todavía', async () => {
+        await usar('Generar simulacro'); await pg.waitForSelector('dialog .dato >> text=sortear'); await pg.click('dialog >> text=Ninguno'); await ventana(pg, 'Generar'); await pg.waitForSelector('dialog .error:not([hidden])'); await pg.click('dialog >> text=/^Todos$/'); await pg.fill('dialog input[type=number] >> nth=0', '6'); await pg.fill('dialog input[type=number] >> nth=1', '1'); await ventana(pg, 'Generar');
+        await pg.waitForFunction(() => /^Simulacro/.test(document.querySelector('.cab-titulo').textContent)); const { datos: d, ruta, sucio } = await doc(pg); return !ruta && sucio && d.enunciados.length === 1 && d.preguntas.filter(q => !q.statementId).length === 6 && d.preguntas.some(q => q.statementId === 'E1') || [ruta, d.enunciados.length, d.preguntas.length];
+    });
+    await probar('impugnaciones: estado, nota y salto a la pregunta exacta', async () => {
+        const d = datosDe(gh.leer(principal, S1).toString()); gh.hoja = 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n1/2/2026 10:00:00,I-7,"' + d.config.titulo.replace(/"/g, '""') + '","9. ' + d.preguntas[4].q.replace(/<[^>]*>/g, '').replace(/"/g, '""') + ' ‖ a ‖ b",Es la B\n2/2/2026 10:00:00,I-8,No existe,"1. Nada",Otra cosa\n';
+        await usar('Impugnaciones'); await pg.waitForSelector('.impug >> text=Es la B'); await pg.click('.impug >> text=Es la B'); await pg.click('.impug-ficha >> text=✔ Aceptada'); await pg.waitForSelector('.impug-ficha .chip >> text=aceptada'); await pg.click('.impug-ficha >> text=Poner nota…'); await pg.fill('dialog[open]:last-of-type input', 'Cambiar la B'); await ventana(pg, 'Aceptar'); await pg.waitForSelector('.impug-ficha >> text=Cambiar la B');
+        await pg.selectOption('.impug-arriba select', 'aceptada'); if ((await pg.$$('.impug')).length !== 1) return 'no filtra'; await pg.click('.impug-ficha >> text=Ir a la pregunta'); await ventana(pg, 'No guardar'); await pg.waitForFunction(() => location.hash === '#supuesto_1' && /^Pregunta 5 /.test((document.querySelector('.titulo-ficha') || {}).textContent)); const f = env.ALMACEN.fichas.get('i:I-7'); return f.estado === 'aceptada' && f.nota === 'Cambiar la B' || f;
+    });
+    await probar('poner todo al día: rehace las páginas de una plantilla anterior', async () => {
+        await usar('Poner todo al día'); await pg.waitForSelector('dialog >> text=/Todas las páginas|versión anterior/'); const limpio = !!await pg.$('dialog >> text=Todas las páginas'); if (!limpio) return 'había atrasados'; await ventana(pg, 'Entendido');
+        gh.cambiar(principal, { [S1]: gh.leer(principal, S1).toString().replace(/(name="motor-plantilla" content=")\d+/, '$11') }); await usar('Traer lo último de GitHub', 'Más ▾'); await pg.waitForFunction(() => !document.querySelector('dialog[open]') && /^(Traído|Abierto)/.test(document.getElementById('estado').textContent)); await usar('Poner todo al día'); await pg.waitForSelector('dialog >> text=supuesto_1'); await ventana(pg, 'Ponerlas al día'); await pg.waitForSelector('dialog >> text=1 página rehecha'); await ventana(pg, 'Entendido');
+        return /Guardado, sin publicar|Sin guardar/.test(await pg.textContent('.cab-info')) && (await doc(pg)).datos.preguntas.length === con.preguntas.length;
+    });
+
+    ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 4/.test(e)).length, pg.errores);
+    await ctx.close();
+};

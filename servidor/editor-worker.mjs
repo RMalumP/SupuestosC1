@@ -1,0 +1,508 @@
+/* ════════════════════════════════════════════════════════════════
+   SERVIDOR DEL EDITOR WEB  ·  Cloudflare Worker (gratis)
+   ────────────────────────────────────────────────────────────────
+   El editor de supuestos de la web (carpeta «editor/») no puede guardar en GitHub por sí
+   solo: haría falta poner el permiso de GitHub en la página, y lo vería todo el mundo. Este
+   servidor lo tiene guardado y solo lo usa para quien ha entrado con su contraseña.
+
+   Hay una cuenta maestra (la de EDITOR_CLAVE) y las de otros editores, que da de alta la
+   maestra desde el propio editor. Para entrar en la maestra no basta la contraseña: además hay
+   que estar conectado a Google Drive con la cuenta de EDITOR_CORREO (ver «exigirGoogle»). Los otros editores publican en su rama
+   («editor-NOMBRE-AAAA-MM-DD») y, solo si la maestra lo permite, directo en la web.
+
+   Qué NO se puede hacer aunque alguien consiga entrar: tocar otro repositorio, otra carpeta
+   que no sean los supuestos y sus datos (lista PERMITIDAS), otra rama que no sea la
+   publicada o las «editor-…», ni borrar el historial.
+
+   Configuración (en Cloudflare → el Worker → Settings → Variables and Secrets):
+     EDITOR_CLAVE   (secreto) la contraseña de la cuenta maestra (14 caracteres o más)
+     EDITOR_CORREO  (secreto) el correo de la cuenta maestra: el de la cuenta de Google que se le exige
+     FIRMA          (secreto) 40 o más caracteres al azar; firma las sesiones y protege las contraseñas
+     GITHUB_TOKEN   (secreto) permiso de GitHub limitado a este repositorio («Contents: read and write»)
+     REPO           (texto)   usuario/repositorio
+     ORIGENES       (texto)   webs desde las que se puede usar, separadas por comas
+     GOOGLE_CLIENT_ID (texto, opcional) solo si cambia el «clientId» de config/sync-config.js
+     ALMACEN        (KV) las cuentas de los otros editores y los intentos fallidos. Sin él solo entra la maestra
+   Pasos completos en servidor/LEEME-EDITOR.md.
+
+   Rutas (todas menos «/» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
+     GET  /                            comprueba que está configurado (no enseña ningún valor)
+     POST /entrar    {correo, clave, recordar, google?} → {sesion, caduca, quien}   («google»: el acceso a Drive, solo la maestra)
+     POST /clave     {actual, nueva, recordar} → {sesion, caduca, quien}   (cambiar la propia)
+     GET  /estado                      → {repo, principal, commit, ramas: [{nombre, commit}], quien}
+     GET  /arbol?ref=rama  (o ?commit=…)  → {commit, archivos: {ruta: [huella, tamaño]}}
+     GET  /blob?sha=…                  → el archivo con esa huella
+     POST /blob      {content, encoding:"base64"}  → {sha}     (imágenes)
+     GET  /historial?ruta=…&ref=…&pagina=1  → [{commit, fecha, mensaje}]
+     GET  /contenido?ruta=…&commit=…   → el archivo tal como estaba en ese momento
+     POST /subir     {rama, padre, mensaje, cambios: [{ruta, texto | sha | borrar}]}  → {commit, enlace}
+   Solo la cuenta maestra:
+     GET  /cuentas                     → [{correo, nombre, alias, directo, activa, creada, ultimo}]
+     POST /cuentas           {correo, nombre, clave, directo}            → la cuenta nueva
+     POST /cuentas/cambiar   {correo, nombre?, directo?, activa?, clave?} → la cuenta cambiada
+     POST /cuentas/borrar    {correo}
+     GET  /comparar?rama=…             → qué trae una rama: {base, delante, commit, archivos, cambios}
+     POST /subir con «unir»: rama      → además, deja esa rama como ya pasada a la web
+   Las impugnaciones (la hoja de Google de config/impugnaciones-config.js):
+     GET  /impugnaciones                          → {csv, estados: {clave: {estado, nota, fecha}}}
+     POST /impugnaciones {claves, estado?, nota?} → lo mismo, solo de esas
+════════════════════════════════════════════════════════════════ */
+const API = 'https://api.github.com';
+const SESION_CORTA = 12 * 3600, SESION_LARGA = 30 * 24 * 3600;      // segundos
+const MAX_FALLOS = 5, MAX_FALLOS_CUENTA = 20, BLOQUEO = 15 * 60;    // 5 fallos desde un sitio (o 20 contra una cuenta) → 15 minutos de espera
+const MAX_IMAGEN = 8 * 1024 * 1024, MAX_TEXTO = 3 * 1024 * 1024, MAX_CAMBIOS = 200;
+
+const RAMA_DIA = /^editor-(?:([a-z0-9]{1,20})-)?\d{4}-\d{2}-\d{2}$/;    // editor-FECHA (maestra) o editor-NOMBRE-FECHA
+const MIN_CLAVE = 10, MAX_CLAVE = 200, MAX_CUENTAS = 50;
+const HUELLA = /^[0-9a-f]{40}$/, CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/* Lo único que se puede leer y escribir */
+const VISIBLES = /^(supuestos\/|datos\/|config\/)/;
+const PERMITIDAS = [
+    /^supuestos\/[A-Za-z0-9_-]+\.html$/,
+    /^supuestos\/img\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)$/i,
+    /^datos\/(supuestos|normas)-datos\.js$/,
+    /^config\/version\.js$/
+];
+const permitida = ruta => typeof ruta === 'string' && PERMITIDAS.some(p => p.test(ruta));
+
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+class Fallo extends Error {
+    constructor(estado, codigo, mensaje, extra) { super(mensaje || codigo); this.estado = estado; this.codigo = codigo; this.extra = extra || {}; }
+}
+
+/* ───────── configuración ───────── */
+function faltaConfiguracion(env) {
+    const f = [];
+    if (!CORREO.test(maestra(env).correo)) f.push('EDITOR_CORREO (el correo de tu cuenta de Google)');
+    if (String(env.EDITOR_CLAVE || '').length < 14) f.push('EDITOR_CLAVE (14 caracteres o más)');
+    if (String(env.FIRMA || '').length < 40) f.push('FIRMA (40 caracteres o más)');
+    if (!env.GITHUB_TOKEN) f.push('GITHUB_TOKEN');
+    if (!/^[\w.-]+\/[\w.-]+$/.test(String(env.REPO || '').trim())) f.push('REPO (usuario/repositorio)');
+    if (!origenes(env).length) f.push('ORIGENES');
+    return f;
+}
+const origenes = env => String(env.ORIGENES || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
+
+/* ───────── sesión ─────────
+   La sesión es una ficha firmada: hasta cuándo vale, de quién es y con qué contraseña se abrió.
+   Al cambiar una contraseña (o el correo de la maestra), las sesiones de antes dejan de valer. */
+async function hmac(env, para, texto) {
+    const h = await crypto.subtle.digest('SHA-256', enc.encode(env.FIRMA + '\n' + para));
+    const k = await crypto.subtle.importKey('raw', h, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(texto)));
+}
+const marcaMaestra = async env => b64u((await hmac(env, 'maestra', env.EDITOR_CLAVE + '\n' + buzon(env.EDITOR_CORREO))).slice(0, 12));
+const alAzar = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
+
+async function crearSesion(env, persona, marca, recordar) {
+    const caduca = Math.floor(Date.now() / 1000) + (recordar === true ? SESION_LARGA : SESION_CORTA);
+    const cuerpo = b64u(enc.encode(JSON.stringify({ e: caduca, c: persona.maestra ? null : persona.correo, v: marca, n: alAzar(9) })));
+    return { sesion: cuerpo + '.' + b64u(await hmac(env, 'sesion', cuerpo)), caduca, quien: persona };
+}
+/* De quién es la sesión, o null si no vale (caducada, falsa, cuenta quitada o contraseña cambiada) */
+async function deQuien(env, cabecera) {
+    const m = /^Bearer ([\w-]{10,900})\.([\w-]{40,60})$/.exec(cabecera || '');
+    if (!m || !await mismaClave(m[2], b64u(await hmac(env, 'sesion', m[1])))) return null;
+    const s = JSON.parse(dec.decode(deb64u(m[1])));
+    if (!(s.e > Date.now() / 1000)) return null;
+    if (!s.c) return s.v === await marcaMaestra(env) ? maestra(env) : null;
+    if (!env.ALMACEN) return null;
+    const [c, k] = await Promise.all([leerCuenta(env, s.c), env.ALMACEN.get('k:' + s.c, 'json')]);
+    return c && c.activa && k && k.v === s.v ? comoPersona(c) : null;
+}
+/* Compara las contraseñas sin que el tiempo que tarda diga cuántas letras coinciden */
+async function mismaClave(a, b) {
+    const k = await crypto.subtle.importKey('raw', crypto.getRandomValues(new Uint8Array(32)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const [x, y] = await Promise.all([a, b].map(async t => new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(String(t))))));
+    let distinto = 0; for (let i = 0; i < x.length; i++) distinto |= x[i] ^ y[i];
+    return distinto === 0;
+}
+
+/* ───────── cuentas ─────────
+   En el almacén, por cada correo:  c: sus datos (solo los escribe la maestra) · k: su contraseña,
+   mezclada con FIRMA y una sal, nunca tal cual · u: cuándo entró por última vez. Van separados para
+   que entrar o cambiar la contraseña no pueda deshacer lo que la maestra acaba de decidir. */
+const correoLimpio = t => String(t || '').trim().toLowerCase();
+const maestra = env => ({ maestra: true, correo: correoLimpio(env.EDITOR_CORREO), nombre: '', alias: '', directo: true });
+const comoPersona = c => ({ maestra: false, correo: c.correo, nombre: c.nombre, alias: c.alias, directo: c.directo === true });
+const leerCuenta = (env, correo) => env.ALMACEN.get('c:' + correo, 'json');
+const VUELTAS = 20000;                  // sin FIRMA, que no está en el almacén, no hay nada que adivinar
+async function mezclar(env, clave, sal, vueltas) {
+    const k = await crypto.subtle.importKey('raw', await hmac(env, 'claves', clave), 'PBKDF2', false, ['deriveBits']);
+    return b64u(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: deb64u(sal), iterations: vueltas }, k, 256));
+}
+async function ponerClave(env, correo, clave) {
+    const sal = alAzar(16), k = { sal, vueltas: VUELTAS, clave: await mezclar(env, clave, sal, VUELTAS), v: alAzar(9) };
+    await env.ALMACEN.put('k:' + correo, JSON.stringify(k)); return k.v;
+}
+async function claveDe(env, correo, clave) {           // → la marca de la contraseña si coincide; tarda lo mismo si el correo no existe
+    const k = await env.ALMACEN.get('k:' + correo, 'json'), h = await mezclar(env, clave, k ? k.sal : 'AAAAAAAAAAAAAAAAAAAAAA', k ? k.vueltas : VUELTAS);
+    return await mismaClave(h, k ? k.clave : '') && k ? k.v : null;
+}
+function claveNueva(clave) {
+    if (typeof clave !== 'string' || clave.trim().length < MIN_CLAVE || clave.length > MAX_CLAVE) throw new Fallo(400, 'clave_corta', 'La contraseña tiene que tener ' + MIN_CLAVE + ' caracteres o más.');
+    return clave;
+}
+function nombreNuevo(nombre) {
+    const n = String(nombre || '').replace(/[\x00-\x1f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!n) throw new Fallo(400, 'nombre', 'Falta el nombre.');
+    return n;
+}
+function conAlmacen(env) { if (!env.ALMACEN) throw new Fallo(501, 'sin_almacen', 'Para tener otros editores falta conectar el almacén (ALMACEN) al servidor. Está en el paso 2.5 de la guía.'); }
+async function todasLasCuentas(env) {
+    const l = await env.ALMACEN.list({ prefix: 'c:' });
+    return (await Promise.all(l.keys.map(k => env.ALMACEN.get(k.name, 'json')))).filter(Boolean);
+}
+async function listarCuentas(env) {
+    conAlmacen(env); const l = await todasLasCuentas(env);
+    const u = await Promise.all(l.map(c => env.ALMACEN.get('u:' + c.correo)));
+    return l.map((c, i) => Object.assign({}, c, { ultimo: u[i] ? +u[i] : null })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+async function crearCuenta(env, b) {
+    conAlmacen(env); const correo = correoLimpio(b.correo), nombre = nombreNuevo(b.nombre), clave = claveNueva(b.clave);
+    if (correo.length > 120 || !CORREO.test(correo)) throw new Fallo(400, 'correo', 'Ese correo no está bien escrito.');
+    const hay = await todasLasCuentas(env);
+    if (correo === maestra(env).correo || hay.some(c => c.correo === correo) || await leerCuenta(env, correo)) throw new Fallo(409, 'ya_existe', 'Ya hay una cuenta con ese correo.');
+    if (hay.length >= MAX_CUENTAS) throw new Fallo(400, 'muchas', 'No caben más de ' + MAX_CUENTAS + ' cuentas.');
+    /* el alias va en el nombre de sus ramas; no cambia nunca y no se repite */
+    const base = nombre.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'persona'; let alias = base;
+    for (let i = 2; hay.some(c => c.alias === alias); i++) alias = base + i;
+    const c = { correo, nombre, alias, directo: b.directo === true, activa: true, creada: Date.now() };
+    await ponerClave(env, correo, clave); await env.ALMACEN.put('c:' + correo, JSON.stringify(c));
+    return Object.assign(c, { ultimo: null });
+}
+async function cambiarCuenta(env, b) {
+    conAlmacen(env); const correo = correoLimpio(b.correo), c = await leerCuenta(env, correo);
+    if (!c) throw new Fallo(404, 'no_existe', 'Esa cuenta ya no existe.');
+    const clave = b.clave === undefined ? null : claveNueva(b.clave), antes = JSON.stringify(c);
+    if (b.nombre !== undefined) c.nombre = nombreNuevo(b.nombre);
+    if (typeof b.directo === 'boolean') c.directo = b.directo;
+    if (typeof b.activa === 'boolean') c.activa = b.activa;
+    if (clave) await ponerClave(env, correo, clave);
+    if (JSON.stringify(c) !== antes) await env.ALMACEN.put('c:' + correo, JSON.stringify(c));
+    return c;
+}
+async function borrarCuenta(env, b) {
+    conAlmacen(env); const correo = correoLimpio(b.correo);
+    await Promise.all(['c:', 'k:', 'u:'].map(x => env.ALMACEN.delete(x + correo)));
+    return { borrada: correo };
+}
+
+/* ───────── la cuenta de Google de la maestra ─────────
+   La página manda el acceso temporal a Drive (el mismo que usa la sincronización de la web) y aquí se
+   le pregunta a Google, no a la página, dos cosas: que ese acceso se dio a ESTA web —si no, valdría el que
+   alguien hubiera dado a cualquier otra aplicación— y de qué cuenta es. Aquí no se guarda. */
+const GOOGLE_CLIENTE = '592644810471-sahcfa82q4vlaql6a01m1psh4vm3td7q.apps.googleusercontent.com';       // el «clientId» de config/sync-config.js: es público
+/* En Gmail los puntos dan igual: a.b@gmail.com y ab@gmail.com son la misma cuenta */
+function buzon(correo) {
+    const [quien, donde] = correoLimpio(correo).split('@');
+    return /^(gmail|googlemail)\.com$/.test(donde || '') ? quien.replace(/\./g, '') + '@gmail.com' : quien + '@' + donde;
+}
+async function preguntarAGoogle(url, op) {
+    let r; try { r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(8000) }, op)); } catch (e) { r = null; }
+    if (!r || r.status >= 500 || r.status === 429) throw new Fallo(502, 'google_red', 'Google no contesta y no se puede comprobar tu cuenta. Prueba otra vez en un minuto.');
+    if (!r.ok) return null;
+    try { return await r.json(); } catch (e) { return null; }
+}
+async function cuentaDeGoogle(env, acceso) {           // → el correo, o null si ese acceso no vale
+    if (typeof acceso !== 'string' || !/^[\w.~+/=-]{20,4000}$/.test(acceso)) return null;
+    const cliente = String(env.GOOGLE_CLIENT_ID || '').trim() || GOOGLE_CLIENTE, t = await preguntarAGoogle('https://oauth2.googleapis.com/tokeninfo', { method: 'POST', body: new URLSearchParams({ access_token: acceso }) });
+    if (!t || t.aud !== cliente || !(+t.expires_in > 0)) return null;
+    const d = await preguntarAGoogle('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + acceso } });
+    return d && d.user && typeof d.user.emailAddress === 'string' && CORREO.test(d.user.emailAddress) ? d.user.emailAddress : null;
+}
+async function exigirGoogle(env, acceso) {
+    const no = (motivo, texto) => new Fallo(403, 'google', texto, { motivo });
+    if (!acceso) throw no('falta', 'Falta comprobar tu cuenta de Google.');
+    const correo = await cuentaDeGoogle(env, acceso);
+    if (!correo) throw no('no_vale', 'La conexión con Google ya no vale.');
+    if (buzon(correo) !== buzon(env.EDITOR_CORREO)) throw no('otra', 'Estás en Google con otra cuenta, y con esa no se puede entrar aquí.');
+}
+
+/* ───────── intentos fallidos, por dirección de internet y por cuenta ───────── */
+const memoria = new Map();
+function desdeDonde(req) {
+    const ip = req.headers.get('CF-Connecting-IP') || 'desconocida';
+    return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;      // en IPv6 cada casa tiene un bloque /64 entero
+}
+async function leerFallos(env, k, tope) {
+    let f = memoria.get(k) || null;
+    if (env.ALMACEN) { try { const g = await env.ALMACEN.get('f:' + k, 'json'); if (g && (!f || g.n > f.n)) f = g; } catch (e) { /* sin almacén se sigue con la memoria */ } }
+    if (!f || f.t <= Date.now()) return { n: 0, t: 0 };
+    if (f.n >= tope) {
+        const minutos = Math.max(1, Math.ceil((f.t - Date.now()) / 60000));
+        throw new Fallo(429, 'espera', 'Demasiados intentos fallidos. Espera ' + minutos + ' minuto(s) y vuelve a probar.', { minutos });
+    }
+    return f;
+}
+async function anotarFallo(env, k, f) {
+    const nuevo = { n: f.n + 1, t: Date.now() + BLOQUEO * 1000 };
+    if (memoria.size > 5000) memoria.clear();
+    memoria.set(k, nuevo);
+    if (env.ALMACEN) { try { await env.ALMACEN.put('f:' + k, JSON.stringify(nuevo), { expirationTtl: BLOQUEO }); } catch (e) { /* idem */ } }
+    return nuevo;
+}
+async function olvidarFallos(env, k, f) {
+    memoria.delete(k);
+    if (f.n && env.ALMACEN) { try { await env.ALMACEN.delete('f:' + k); } catch (e) { /* idem */ } }
+}
+
+/* Comprueba correo y contraseña contando los fallos (y, en la maestra, la cuenta de Google). Devuelve {persona, marca} */
+async function identificar(req, env, correo, clave, google) {
+    const ip = desdeDonde(req), f = await leerFallos(env, ip, MAX_FALLOS), esMaestra = correo === maestra(env).correo;
+    const deCuenta = esMaestra ? null : await leerFallos(env, 'cuenta ' + correo.slice(0, 120), MAX_FALLOS_CUENTA);
+    let bien = null;
+    if (typeof clave === 'string' && clave.length <= MAX_CLAVE) {
+        if (esMaestra) bien = await mismaClave(clave, env.EDITOR_CLAVE) ? { persona: maestra(env), marca: await marcaMaestra(env) } : null;
+        else if (env.ALMACEN) { const marca = await claveDe(env, correo, clave), c = marca && await leerCuenta(env, correo); if (c && c.activa) bien = { persona: comoPersona(c), marca }; else if (c) throw new Fallo(403, 'apagada', 'Esta cuenta está desactivada. Habla con quien lleva la web.'); }
+    }
+    if (bien && esMaestra) await exigirGoogle(env, google);
+    if (bien) { await olvidarFallos(env, ip, f); return bien; }
+    const ahora = await anotarFallo(env, ip, f); if (deCuenta) await anotarFallo(env, 'cuenta ' + correo.slice(0, 120), deCuenta);
+    await new Promise(ok => setTimeout(ok, 500));
+    throw new Fallo(401, 'clave', 'El correo o la contraseña no son correctos.', { quedan: Math.max(0, MAX_FALLOS - ahora.n) });
+}
+async function entrar(req, env) {
+    const b = await leerJson(req, 8192), { persona, marca } = await identificar(req, env, correoLimpio(b.correo), b.clave, b.google);
+    if (!persona.maestra) { try { await env.ALMACEN.put('u:' + persona.correo, String(Date.now())); } catch (e) { /* solo es para la lista */ } }
+    return crearSesion(env, persona, marca, b.recordar);
+}
+async function cambiarMiClave(req, env, persona) {
+    if (persona.maestra) throw new Fallo(400, 'maestra', 'La contraseña maestra se cambia en Cloudflare (EDITOR_CLAVE).');
+    const b = await leerJson(req, 4096); claveNueva(b.nueva); await identificar(req, env, persona.correo, b.actual);
+    return crearSesion(env, persona, await ponerClave(env, persona.correo, b.nueva), b.recordar);
+}
+
+/* ───────── GitHub ───────── */
+async function github(env, ruta, opciones) {
+    const o = opciones || {};
+    const r = await fetch(API + '/repos/' + env.REPO.trim() + ruta, {
+        method: o.metodo || 'GET',
+        headers: Object.assign({
+            Authorization: 'Bearer ' + env.GITHUB_TOKEN, 'User-Agent': 'editor-web', 'X-GitHub-Api-Version': '2022-11-28',
+            Accept: o.crudo ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
+        }, o.cuerpo ? { 'Content-Type': 'application/json' } : {}),
+        body: o.cuerpo && (typeof o.cuerpo === 'string' || o.cuerpo instanceof ArrayBuffer ? o.cuerpo : JSON.stringify(o.cuerpo))
+    });
+    if (r.ok || (o.tolera || []).includes(r.status)) return r;
+    if (r.status === 401) throw new Fallo(502, 'github_permiso', 'GitHub rechaza el permiso guardado: ha caducado o se ha borrado. Hay que poner uno nuevo (GITHUB_TOKEN).');
+    if (r.status === 403 || r.status === 429) {
+        if (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.get('retry-after')) throw new Fallo(503, 'github_limite', 'GitHub ha puesto un límite temporal de peticiones. Prueba dentro de unos minutos.');
+        throw new Fallo(502, 'github_permiso', 'El permiso de GitHub no deja hacer esto. Tiene que ser de este repositorio y con «Contents: read and write».');
+    }
+    if (r.status === 404) throw new Fallo(404, 'no_existe', 'GitHub no encuentra lo que se ha pedido.');
+    throw new Fallo(502, 'github', 'GitHub ha contestado con el error ' + r.status + '.');
+}
+const githubJson = async (env, ruta, opciones) => (await github(env, ruta, opciones)).json();
+
+let guardada = { repo: '', rama: '', t: 0 };
+async function principal(env) {
+    if (guardada.repo !== env.REPO || Date.now() - guardada.t > 5 * 60000) guardada = { repo: env.REPO, rama: (await githubJson(env, '')).default_branch, t: Date.now() };
+    return guardada.rama;
+}
+/* Último commit de una rama, o null si no existe */
+async function cabeza(env, rama) {
+    const r = await github(env, '/git/ref/heads/' + rama.split('/').map(encodeURIComponent).join('/'), { tolera: [404] });
+    return r.status === 404 ? null : (await r.json()).object.sha;
+}
+/* La maestra usa la publicada y cualquier rama del editor; los demás, la publicada (para escribir en
+   ella hace falta permiso) y las suyas. */
+const esSuya = (persona, rama) => { const m = RAMA_DIA.exec(rama); return !!m && (persona.maestra || m[1] === persona.alias); };
+async function ramaValida(env, persona, rama, escribir) {
+    if (typeof rama === 'string' && esSuya(persona, rama)) return rama;
+    if (typeof rama !== 'string' || rama !== await principal(env)) throw new Fallo(400, 'rama', 'Esa rama no se puede usar desde el editor.');
+    if (escribir && !persona.directo) throw new Fallo(403, 'permiso', 'Tu cuenta no publica directo en la web: publica en tu rama y lo revisará quien lleva la web.');
+    return rama;
+}
+
+async function estado(env, persona) {
+    const rama = await principal(env);
+    const [commit, refs] = await Promise.all([cabeza(env, rama), githubJson(env, '/git/matching-refs/heads/editor-')]);
+    const fecha = r => r.nombre.slice(-10) + r.nombre;
+    const ramas = refs.map(r => ({ nombre: r.ref.replace('refs/heads/', ''), commit: r.object.sha }))
+        .filter(r => esSuya(persona, r.nombre)).sort((a, b) => fecha(a) < fecha(b) ? 1 : -1).slice(0, persona.maestra ? 30 : 10);
+    return { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona };
+}
+
+async function arbol(env, persona, ref, enCommit) {
+    if (!enCommit) await ramaValida(env, persona, ref);
+    else if (!HUELLA.test(enCommit)) throw new Fallo(400, 'rama', 'Falta la versión que se quiere ver.');
+    const commit = enCommit || await cabeza(env, ref);
+    if (!commit) throw new Fallo(404, 'no_existe', 'La rama «' + ref + '» no existe.');
+    const j = await githubJson(env, '/git/trees/' + commit + '?recursive=1');
+    if (j.truncated) throw new Fallo(502, 'github', 'El repositorio es demasiado grande para listarlo de una vez.');
+    const archivos = {};
+    j.tree.forEach(t => { if (t.type === 'blob' && VISIBLES.test(t.path)) archivos[t.path] = [t.sha, t.size || 0]; });
+    return { commit, archivos };
+}
+
+/* Lo que tiene una rama del editor y la web todavía no */
+async function comparar(env, persona, rama) {
+    await ramaValida(env, persona, rama);
+    const j = await githubJson(env, '/compare/' + [await principal(env), rama].map(r => r.split('/').map(encodeURIComponent).join('/')).join('...'));
+    const nombres = (j.files || []).flatMap(f => f.previous_filename ? [f.previous_filename, f.filename] : [f.filename]);
+    return {
+        rama, base: j.merge_base_commit.sha, delante: j.ahead_by, archivos: nombres.filter(permitida), fuera: nombres.filter(n => !permitida(n)), cortado: nombres.length >= 300,
+        cambios: (j.commits || []).slice(-15).reverse().map(c => ({ fecha: c.commit.committer.date, mensaje: c.commit.message.slice(0, 300) })),
+        enlace: 'https://github.com/' + env.REPO.trim() + '/compare/' + await principal(env) + '...' + rama + '?expand=1'
+    };
+}
+
+async function historial(env, persona, q) {
+    const ruta = q.get('ruta'), ref = await ramaValida(env, persona, q.get('ref')), pagina = Math.max(1, Math.min(50, parseInt(q.get('pagina'), 10) || 1));
+    if (!permitida(ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede consultar desde el editor.');
+    const j = await githubJson(env, '/commits?' + new URLSearchParams({ path: ruta, sha: ref, per_page: '20', page: String(pagina) }));
+    return j.map(c => ({ commit: c.sha, fecha: c.commit.committer.date, mensaje: c.commit.message.split('\n')[0].slice(0, 200) }));
+}
+
+/* Un commit con los cambios, encima del que ha visto la persona («padre»). Si entretanto la
+   rama ha avanzado no se sube nada: se avisa y el editor vuelve a mirar qué ha cambiado. */
+async function subir(req, env, persona) {
+    const b = await leerJson(req, 2 * MAX_TEXTO);
+    const rama = await ramaValida(env, persona, b.rama, true), mensaje = String(b.mensaje || '').trim().slice(0, 2000);
+    if (!mensaje) throw new Fallo(400, 'mensaje', 'Falta el mensaje que describe el cambio.');
+    if (!HUELLA.test(b.padre || '')) throw new Fallo(400, 'padre', 'Falta la versión de partida.');
+    if (!Array.isArray(b.cambios) || (!b.cambios.length && !b.unir) || b.cambios.length > MAX_CAMBIOS) throw new Fallo(400, 'cambios', 'No hay cambios que subir, o son demasiados de una vez.');
+    const vistas = new Set();
+    const entradas = b.cambios.map(c => {
+        if (!c || !permitida(c.ruta) || vistas.has(c.ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede subir desde el editor: ' + String(c && c.ruta).slice(0, 100));
+        vistas.add(c.ruta);
+        const e = { path: c.ruta, mode: '100644', type: 'blob' };
+        if (c.borrar === true) return Object.assign(e, { sha: null });
+        if (HUELLA.test(c.sha || '')) return Object.assign(e, { sha: c.sha });
+        if (typeof c.texto !== 'string' || c.texto.length < 20) throw new Fallo(400, 'vacio', 'El archivo ' + c.ruta + ' está vacío: no se sube.');
+        return Object.assign(e, { content: c.texto });
+    });
+
+    const publicada = await principal(env), actual = await cabeza(env, rama), padres = [b.padre];
+    if (b.unir !== undefined) {
+        if (!persona.maestra || !esSuya(persona, b.unir) || rama !== publicada) throw new Fallo(403, 'permiso', 'Solo la cuenta maestra puede pasar una rama a la web.');
+        const otra = await cabeza(env, b.unir); if (!otra || otra !== b.unirCommit) throw new Fallo(409, 'ha_cambiado', 'La rama «' + b.unir + '» ha cambiado mientras tanto.');
+        padres.push(otra);
+    }
+    const desde = actual || await cabeza(env, publicada);      // una rama del día nueva sale de la publicada
+    if (desde !== b.padre) throw new Fallo(409, 'ha_cambiado', 'La rama «' + rama + '» ha cambiado en GitHub mientras tanto.', { commit: desde });
+    const base = await githubJson(env, '/git/commits/' + b.padre);
+    const nuevo = entradas.length ? await githubJson(env, '/git/trees', { metodo: 'POST', cuerpo: { base_tree: base.tree.sha, tree: entradas } }) : base.tree;
+    const enlace = 'https://github.com/' + env.REPO.trim() + (rama === publicada ? '/commits/' + rama : '/compare/' + publicada + '...' + rama + '?expand=1');
+    if (nuevo.sha === base.tree.sha && padres.length === 1) return { commit: b.padre, rama, enlace, sinCambios: true };
+    const c = await githubJson(env, '/git/commits', { metodo: 'POST', cuerpo: { message: mensaje + (persona.maestra ? '' : '\n\nEditor: ' + persona.nombre), tree: nuevo.sha, parents: padres } });
+    const r = actual
+        ? await github(env, '/git/refs/heads/' + rama.split('/').map(encodeURIComponent).join('/'), { metodo: 'PATCH', cuerpo: { sha: c.sha, force: false }, tolera: [409, 422] })
+        : await github(env, '/git/refs', { metodo: 'POST', cuerpo: { ref: 'refs/heads/' + rama, sha: c.sha }, tolera: [409, 422] });
+    if (!r.ok) throw new Fallo(409, 'ha_cambiado', 'La rama «' + rama + '» ha cambiado en GitHub mientras tanto, o está protegida.');
+    return { commit: c.sha, rama, enlace };
+}
+
+/* ───────── impugnaciones ─────────
+   El navegador no puede leer la hoja de Google desde otra web: la baja el servidor, y siempre la que
+   dice config/impugnaciones-config.js, nunca otra dirección. El estado (pendiente, aceptada, rechazada)
+   y la nota de cada una van en el almacén, uno por uno (i:CLAVE), para que dos personas no se pisen. */
+const ESTADOS = ['pendiente', 'aceptada', 'rechazada'], MAX_NOTA = 700, MAX_HOJA = 5 * 1024 * 1024;      // la nota, en bytes: el almacén da 1024 por ficha
+async function estadosImpugnaciones(env) {
+    const res = {}; if (!env.ALMACEN) return null;
+    for (let cursor; ;) {
+        const l = await env.ALMACEN.list({ prefix: 'i:', cursor }); l.keys.forEach(k => { if (k.metadata) res[k.name.slice(2)] = k.metadata; });
+        if (l.list_complete || !l.cursor) return res; cursor = l.cursor;
+    }
+}
+async function impugnaciones(env) {
+    const t = await (await github(env, '/contents/config/impugnaciones-config.js?ref=' + encodeURIComponent(await principal(env)), { crudo: true })).text();
+    const id = /sheetId:\s*"([\w-]+)"/.exec(t), hoja = /hojaImpugnaciones:\s*"([^"]+)"/.exec(t);
+    if (!id) throw new Fallo(500, 'configuracion', 'No encuentro la hoja en config/impugnaciones-config.js.');
+    const r = await fetch('https://docs.google.com/spreadsheets/d/' + id[1] + '/gviz/tq?' + new URLSearchParams({ tqx: 'out:csv', sheet: hoja ? hoja[1] : 'Impugnaciones' }), { headers: { 'User-Agent': 'editor-web' } });
+    if (!r.ok || !/csv/.test(r.headers.get('content-type') || '')) throw new Fallo(502, 'google', 'Google no deja leer la hoja de impugnaciones. Tiene que estar compartida para «Cualquier persona con el enlace».');
+    const csv = await r.text(); if (csv.length > MAX_HOJA) throw new Fallo(502, 'google', 'La hoja de impugnaciones es demasiado grande.');
+    return { csv, estados: await estadosImpugnaciones(env) };
+}
+async function marcarImpugnaciones(env, b) {
+    conAlmacen(env); const claves = Array.isArray(b.claves) ? [...new Set(b.claves)] : [];
+    if (!claves.length || claves.length > 50 || !claves.every(k => typeof k === 'string' && /^[^\x00-\x1f]{1,80}$/.test(k))) throw new Fallo(400, 'clave', 'No se sabe de qué impugnaciones se trata.');
+    if (b.estado !== undefined && !ESTADOS.includes(b.estado)) throw new Fallo(400, 'estado', 'Ese estado no existe.');
+    if (b.nota !== undefined && (typeof b.nota !== 'string' || enc.encode(b.nota).length > MAX_NOTA)) throw new Fallo(400, 'nota', 'La nota es demasiado larga.');
+    const res = {};
+    await Promise.all(claves.map(async k => {
+        const { metadata } = await env.ALMACEN.getWithMetadata('i:' + k), x = Object.assign({ estado: 'pendiente', nota: '' }, metadata, { fecha: Date.now() });
+        if (b.estado !== undefined) x.estado = b.estado; if (b.nota !== undefined) x.nota = b.nota.trim();
+        await env.ALMACEN.put('i:' + k, '', { metadata: x }); res[k] = x;
+    }));
+    return { estados: res };
+}
+
+async function subirImagen(req, env) {
+    const cuerpo = await req.arrayBuffer();
+    if (cuerpo.byteLength > MAX_IMAGEN * 1.4) throw new Fallo(413, 'grande', 'La imagen pesa demasiado (máximo 8 MB).');
+    const j = await githubJson(env, '/git/blobs', { metodo: 'POST', cuerpo });
+    return { sha: j.sha };
+}
+
+/* ───────── entrada ───────── */
+async function leerJson(req, maximo) {
+    const t = await req.text();
+    if (t.length > maximo) throw new Fallo(413, 'grande', 'Es demasiado grande para subirlo de una vez.');
+    try { const j = JSON.parse(t); if (j && typeof j === 'object') return j; } catch (e) { /* abajo */ }
+    throw new Fallo(400, 'json', 'La petición no se entiende.');
+}
+const CABECERAS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+const json = (datos, codigo, cors) => new Response(JSON.stringify(datos), { status: codigo || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CABECERAS, cors || {}) });
+const bytes = (r, cors) => new Response(r.body, { status: 200, headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, CABECERAS, cors) });
+
+async function atender(req, env, url, cors) {
+    const ruta = url.pathname, q = url.searchParams, metodo = req.method;
+    const falta = faltaConfiguracion(env);
+    if (falta.length) throw new Fallo(500, 'configuracion', 'Al servidor del editor le falta: ' + falta.join(', ') + '.');
+    if (metodo === 'POST' && ruta === '/entrar') return json(await entrar(req, env), 200, cors);
+    const persona = await deQuien(env, req.headers.get('Authorization'));
+    if (!persona) throw new Fallo(401, 'sesion', 'La sesión ha caducado. Vuelve a escribir la contraseña.');
+    if (ruta.startsWith('/cuentas')) {
+        if (!persona.maestra) throw new Fallo(403, 'permiso', 'Solo la cuenta maestra puede llevar las cuentas.');
+        if (metodo === 'GET' && ruta === '/cuentas') return json(await listarCuentas(env), 200, cors);
+        const que = metodo === 'POST' && { '/cuentas': crearCuenta, '/cuentas/cambiar': cambiarCuenta, '/cuentas/borrar': borrarCuenta }[ruta];
+        if (que) return json(await que(env, await leerJson(req, 4096)), 200, cors);
+    }
+    if (metodo === 'POST' && ruta === '/clave') return json(await cambiarMiClave(req, env, persona), 200, cors);
+    if (metodo === 'GET') {
+        if (ruta === '/estado') return json(await estado(env, persona), 200, cors);
+        if (ruta === '/arbol') return json(await arbol(env, persona, q.get('ref'), q.get('commit')), 200, cors);
+        if (ruta === '/comparar') return json(await comparar(env, persona, q.get('rama')), 200, cors);
+        if (ruta === '/historial') return json(await historial(env, persona, q), 200, cors);
+        if (ruta === '/blob') {
+            if (!HUELLA.test(q.get('sha') || '')) throw new Fallo(400, 'huella', 'Falta la huella del archivo.');
+            return bytes(await github(env, '/git/blobs/' + q.get('sha'), { crudo: true }), cors);
+        }
+        if (ruta === '/contenido') {
+            if (!permitida(q.get('ruta')) || !HUELLA.test(q.get('commit') || '')) throw new Fallo(400, 'ruta', 'Ese archivo no se puede consultar desde el editor.');
+            return bytes(await github(env, '/contents/' + q.get('ruta') + '?ref=' + q.get('commit'), { crudo: true }), cors);
+        }
+    }
+    if (ruta === '/impugnaciones' && metodo === 'GET') return json(await impugnaciones(env), 200, cors);
+    if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, await leerJson(req, 16384)), 200, cors);
+    if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);
+    if (metodo === 'POST' && ruta === '/blob') return json(await subirImagen(req, env), 200, cors);
+    throw new Fallo(404, 'ruta', 'Esa dirección no existe.');
+}
+
+export default {
+    async fetch(req, env) {
+        const url = new URL(req.url);
+        if (req.method === 'GET' && url.pathname === '/') {
+            const falta = faltaConfiguracion(env);
+            return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Servidor del editor</title><p style="font:16px sans-serif;margin:2em">'
+                + (falta.length ? 'Servidor del editor: falta configurar ' + falta.join(', ') + '.' : 'Servidor del editor: funciona.') + '</p>',
+            { status: falta.length ? 500 : 200, headers: Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, CABECERAS) });
+        }
+        const origen = req.headers.get('Origin') || '';
+        if (!origenes(env).includes(origen)) return json({ error: 'origen', mensaje: 'Esta web no puede usar el servidor del editor.' }, 403);
+        const cors = { 'Access-Control-Allow-Origin': origen, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+        if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+        try {
+            return await atender(req, env, url, cors);
+        } catch (e) {
+            if (e instanceof Fallo) return json(Object.assign({ error: e.codigo, mensaje: e.message }, e.extra), e.estado, cors);
+            return json({ error: 'servidor', mensaje: 'El servidor del editor ha fallado: ' + String(e && e.message || e).slice(0, 120) }, 500, cors);
+        }
+    }
+};

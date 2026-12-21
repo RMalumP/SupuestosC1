@@ -1,0 +1,65 @@
+/* SERVIDOR DEL EDITOR · entrar con la contraseña y pedirle archivos de GitHub
+   La dirección sale de la etiqueta «editor-api» de index.html. La sesión que da el servidor se
+   guarda en este navegador (solo hasta cerrar la pestaña, salvo que se marque «Recordar»). */
+import * as google from './google.js';
+
+const BASE = document.querySelector('meta[name="editor-api"]').content.replace(/\/+$/, ''), K = 'editor:sesion';
+
+export class ErrorApi extends Error { constructor(mensaje, codigo, estado, datos) { super(mensaje); this.codigo = codigo; this.estado = estado; this.datos = datos || {}; } }
+
+function leer() {
+    for (const s of [() => sessionStorage, () => localStorage]) { try { const v = JSON.parse(s().getItem(K)); if (v && v.sesion && v.caduca > Date.now() / 1000 + 60) return v; } catch (e) { /* sin permiso o vacía */ } }
+    return null;
+}
+let sesion = leer(), alCaducar = null, renovando = null;
+export const haySesion = () => !!sesion;
+/* Quién ha entrado: {maestra, correo, nombre, alias, directo} */
+export const quien = () => (sesion && sesion.quien) || { maestra: false, correo: '', nombre: '', alias: '', directo: false };
+export const siCaduca = fn => { alCaducar = fn; };              // fn(quién era)
+export function salir() { sesion = null; try { sessionStorage.removeItem(K); localStorage.removeItem(K); } catch (e) { /* nada guardado */ } }
+function abrir(s, recordar) {
+    sesion = s; try { sessionStorage.removeItem(K); localStorage.removeItem(K); (recordar ? localStorage : sessionStorage).setItem(K, JSON.stringify(s)); } catch (e) { /* vale mientras no se cierre */ }
+}
+/* La maestra necesita además su cuenta de Google: si el servidor la pide, se le manda la que haya en este navegador */
+export async function entrar(correo, clave, recordar) {
+    const con = async acceso => abrir(await pedir('/entrar', { metodo: 'POST', cuerpo: { correo, clave, recordar: !!recordar, google: acceso }, sinSesion: true }), recordar);
+    try { await con(); } catch (e) { if (e.codigo !== 'google') throw e; await google.entrarCon(con, e); }
+}
+export async function cambiarClave(actual, nueva) {
+    let recordar = false; try { recordar = !!localStorage.getItem(K); } catch (e) { /* no se recuerda */ }
+    abrir(await pedir('/clave', { metodo: 'POST', cuerpo: { actual, nueva, recordar } }), recordar);
+}
+
+async function pedir(ruta, o) {
+    o = o || {}; let r;
+    try {
+        r = await fetch(BASE + ruta, {
+            method: o.metodo || 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+            headers: Object.assign({}, o.cuerpo ? { 'Content-Type': 'application/json' } : {}, sesion && !o.sinSesion ? { Authorization: 'Bearer ' + sesion.sesion } : {}),
+            body: o.cuerpo ? JSON.stringify(o.cuerpo) : undefined
+        });
+    } catch (e) { throw new ErrorApi(navigator.onLine === false ? 'No hay conexión a internet.' : 'No se puede conectar con el servidor del editor.', 'red', 0); }
+    if (r.ok) return o.bytes ? new Uint8Array(await r.arrayBuffer()) : r.json();
+    let j = {}; try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
+    if (j.error === 'sesion' && !o.sinSesion && alCaducar && !o.repetida) {
+        const era = quien(); salir(); renovando = renovando || alCaducar(era).finally(() => { renovando = null; }); await renovando;
+        return pedir(ruta, Object.assign({}, o, { repetida: true }));
+    }
+    throw new ErrorApi(j.mensaje || 'El servidor del editor ha contestado con el error ' + r.status + '.', j.error || 'servidor', r.status, j);
+}
+const q = o => '?' + new URLSearchParams(o);
+export const estado = () => pedir('/estado');
+export const arbol = rama => pedir('/arbol' + q({ ref: rama }));
+export const arbolDe = commit => pedir('/arbol' + q({ commit }));
+export const comparar = rama => pedir('/comparar' + q({ rama }));
+export const blob = sha => pedir('/blob' + q({ sha }), { bytes: true });
+export const historial = (ruta, ref, pagina) => pedir('/historial' + q({ ruta, ref, pagina: pagina || 1 }));
+export const contenido = (ruta, commit) => pedir('/contenido' + q({ ruta, commit }), { bytes: true });
+export const subirImagen = base64 => pedir('/blob', { metodo: 'POST', cuerpo: { content: base64, encoding: 'base64' } });
+export const subir = datos => pedir('/subir', { metodo: 'POST', cuerpo: datos });
+/* La hoja de Google de las impugnaciones y lo que se ha decidido de cada una */
+export const impugnaciones = () => pedir('/impugnaciones');
+export const marcarImpugnaciones = datos => pedir('/impugnaciones', { metodo: 'POST', cuerpo: datos });
+/* Cuentas de otros editores (solo la maestra) */
+export const cuentas = () => pedir('/cuentas');
+export const cuenta = (que, datos) => pedir('/cuentas' + (que === 'crear' ? '' : '/' + que), { metodo: 'POST', cuerpo: datos });

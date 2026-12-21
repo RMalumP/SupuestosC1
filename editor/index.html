@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#3d2a20">
+<!-- Dirección del servidor del editor (servidor/LEEME-EDITOR.md). Si cambia, cámbiala aquí y en «connect-src».
+     En «connect-src» va también el servidor de sesión de Drive (el de config/sync-config.js): comprueba la cuenta de Google de la maestra. -->
+<meta name="editor-api" content="https://editor-api.supuestosc1.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/pyodide@314.0.8/; worker-src 'self'; connect-src 'self' https://editor-api.supuestosc1.com https://sesion.supuestosc1.com https://cdn.jsdelivr.net/npm/pyodide@314.0.8/; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Editor de supuestos</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../fuentes/fuentes.css">
+<link rel="stylesheet" href="editor.css">
+<script src="../config/sync-config.js"></script>
+<script type="module" src="js/principal.js"></script>
+</head>
+<body>
+<div id="app"><p class="arranque">Abriendo el editor…</p></div>
+<div id="estado" class="estado" role="status" aria-live="polite"></div>
+<noscript><p class="arranque">El editor necesita JavaScript.</p></noscript>
+</body>
+</html>

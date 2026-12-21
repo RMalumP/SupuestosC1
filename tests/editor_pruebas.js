@@ -1,0 +1,168 @@
+/* PRUEBAS DEL EDITOR DE LA WEB (grupo «editor» de tests/run.js)
+   Python, el servidor y la página son los de verdad; solo GitHub es de mentira (tests/falso_github.js). */
+'use strict';
+const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
+
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+module.exports = async function ({ navegador, BASE, registrar }) {
+    const a = ayudas('editor', registrar), { ver, probar, doc, estado, abrir, pestana, escribir, ventana, guardado } = a; let pg;
+    const { ctx, gh, env } = await montar(navegador, BASE), principal = gh.o.principal;
+    const antes = gh.leer(principal, 'supuestos/supuesto_3.html').toString(); pg = a.pg = await pagina(ctx, BASE);
+
+    await probar('sin contraseña no se baja Python ni ningún supuesto', async () => {
+        const urls = []; pg.on('request', r => urls.push(r.url())); await pg.reload(); await pg.waitForSelector('input[type=password]'); await pg.waitForTimeout(300);
+        const malas = urls.filter(u => /pyodide|\.py$|editor-api/.test(u)); return malas.length ? malas : true;
+    });
+    await probar('contraseña equivocada: se dice y no se entra', async () => {
+        await entrar(pg, 'no es esta'); await pg.waitForSelector('.entrar .error:not([hidden])'); return !await pg.$('.tarjeta') && /contraseña/i.test(await pg.textContent('.entrar .error'));
+    });
+    await probar('se entra y salen todos los supuestos', async () => { await entrar(pg); return (await pg.$$('.tarjeta')).length === Object.keys(gh.archivos(principal)).filter(r => /^supuestos\/[^/]+\.html$/.test(r)).length; });
+    await probar('buscar en la lista', async () => { await pg.fill('.buscador', 'recaudatoria'); const n = (await pg.$$('.tarjeta')).length; await pg.fill('.buscador', ''); return n > 0 && n < 6 || n; });
+
+    await probar('abrir y guardar sin tocar nada deja el archivo igual', async () => {
+        await abrir(pg, 'supuesto_T8IT'); await pg.keyboard.press('Control+S'); await guardado(pg); const r = /igual que lo publicado/.test(await estado(pg)) && !/\(/.test(await pg.textContent('.publicar')) || await estado(pg) + await pg.textContent('.publicar'); await abrir(pg, 'supuesto_3'); return r;
+    });
+    await probar('recorrer todas las pestañas y preguntas no cambia los datos', async () => {
+        const a = JSON.stringify((await doc(pg)).datos);
+        for (const k of ['bloques', 'enunciados', 'preguntas']) { await pestana(pg, k); await pg.waitForSelector('.dos'); }
+        for (let i = 0; i < 4; i++) { await pg.locator('.derecha .escribir').nth(i % 3).click(); await pg.click('text=Siguiente ›'); }
+        const d = await doc(pg); return JSON.stringify(d.datos) === a && !d.sucio && d.sel.pregunta === 4;
+    });
+
+    await probar('escribir con formato: negrita, párrafos y sangría', async () => {
+        await escribir(pg, 0, 'Hola '); await pg.keyboard.press('Control+B'); await pg.keyboard.type('fuerte'); await pg.keyboard.press('Control+B'); await pg.keyboard.type(' y sigue'); await pg.keyboard.press('Enter'); await pg.keyboard.type('dentro'); await pg.keyboard.press('Tab');
+        const q = (await doc(pg)).datos.preguntas[4].q; return q === 'Hola <b>fuerte</b> y sigue\n<span class="sg-1">dentro</span>' || q;
+    });
+    await probar('una lista pegada de Word se arregla y sigue sola con Intro', async () => {
+        const z = pg.locator('.derecha .escribir').first(); await z.click(); await pg.keyboard.press('Control+A');
+        await pg.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '1.\tuno\n2.\tdos'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+        await pg.locator('.derecha .escribir').nth(1).click(); await pg.waitForSelector('.derecha .escribir .vi'); await z.click(); await pg.keyboard.press('Control+End'); await pg.keyboard.press('Enter'); await pg.keyboard.type('tres');
+        const l = (await doc(pg)).datos.preguntas[4].q.split('\n'); return l.length === 3 && l[2] === '<span class="cg"><span class="vi">3.\t</span>tres</span>' || l;
+    });
+    await probar('pegar HTML ajeno no mete marcas raras', async () => {
+        await escribir(pg, 0, 'x'); await pg.evaluate(() => { const d = new DataTransfer(); d.setData('text/html', '<img src=x onerror=alert(1)><h1>Hola</h1>'); d.setData('text/plain', '<img src=x onerror=alert(1)> Hola'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+        const q = (await doc(pg)).datos.preguntas[4].q; return !await pg.$('.derecha .escribir img') && q.startsWith('x') || q;
+    });
+    await probar('deshacer dentro del texto y deshacer general', async () => {
+        await escribir(pg, 0, 'Pregunta de prueba'); await pg.keyboard.press('Control+Z'); const a = (await doc(pg)).datos.preguntas[4].q; await pg.keyboard.press('Control+Y'); const b = (await doc(pg)).datos.preguntas[4].q;
+        return a !== 'Pregunta de prueba' && b === 'Pregunta de prueba' || [a, b];
+    });
+    await probar('respuestas: marcar la correcta, añadir y quitar', async () => {
+        await pg.locator('.respuesta input').nth(2).check(); await pg.click('text=＋ Añadir respuesta'); await pg.keyboard.type('Quinta'); let q = (await doc(pg)).datos.preguntas[4];
+        if (q.correctas.join() !== '2' || q.c !== 2 || q.a.length !== 5 || q.a[4] !== 'Quinta') return q;
+        await pg.locator('.respuesta .b-icono').first().click(); await ventana(pg, 'Quitarla'); await pg.waitForFunction(() => document.querySelectorAll('.respuesta').length === 4); q = (await doc(pg)).datos.preguntas[4]; return q.correctas.join() === '1' && q.a[3] === 'Quinta' || q;
+    });
+    await probar('respuesta múltiple: varias correctas y vuelta a una', async () => {
+        await pg.click('label:has-text("Respuesta múltiple:")'); await pg.locator('.respuesta input').nth(3).check(); let q = (await doc(pg)).datos.preguntas[4]; if (q.correctas.join() !== '1,3' || !q.multiple) return q;
+        await pg.click('label:has-text("Respuesta múltiple:")'); q = (await doc(pg)).datos.preguntas[4]; return q.correctas.join() === '1' && !q.multiple || q;
+    });
+    await probar('añadir, mover, duplicar y borrar preguntas', async () => {
+        const n = (await doc(pg)).datos.preguntas.length; await pg.click('.izquierda >> text=＋ Añadir'); await pg.waitForFunction(() => document.activeElement.classList.contains('escribir')); await pg.keyboard.type('Nueva');
+        let d = await doc(pg); if (d.datos.preguntas.length !== n + 1 || d.datos.preguntas[5].q !== 'Nueva' || d.sel.pregunta !== 5) return [d.datos.preguntas.length, d.sel];
+        await pg.keyboard.press('Alt+ArrowUp'); await pg.waitForFunction(() => /Pregunta 5/.test(document.querySelector('.titulo-ficha').textContent)); await pg.click('.izquierda >> text=Duplicar'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n + 2);
+        await pg.locator('.izquierda .fila-lista').nth(4).click({ modifiers: ['Control'] }); await pg.click('.izquierda >> text=Borrar'); await ventana(pg, 'Borrar'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n);
+        d = await doc(pg); return d.datos.preguntas.length === n && !d.datos.preguntas.some(q => q.q === 'Nueva') || d.sel;
+    });
+    await probar('deshacer un borrado con el botón', async () => { const n = (await doc(pg)).datos.preguntas.length; await pg.click('[aria-label=Deshacer]'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n + 2); await pg.click('[aria-label=Rehacer]'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n); });
+    await probar('la lista señala los errores y se puede filtrar', async () => {
+        await pg.click('.izquierda >> text=＋ Añadir'); await pg.waitForSelector('.izquierda .fila-lista.error'); await pg.selectOption('.izquierda select', 'Con errores'); await pg.waitForFunction(() => /Se ven 1 de/.test(document.querySelector('.izquierda').textContent));
+        await pg.waitForSelector('.problemas .error'); await pg.selectOption('.izquierda select', 'Todas'); await pg.waitForFunction(() => !/Se ven/.test(document.querySelector('.izquierda').textContent)); await pg.click('.izquierda >> text=Borrar'); await ventana(pg, 'Borrar'); await pg.waitForFunction(() => !document.querySelector('.izquierda .fila-lista.error'));
+    });
+    await probar('bloques: teoría nueva, renombrar y volver atrás', async () => {
+        await pestana(pg, 'bloques'); await pg.click('text=＋ Teoría'); await pg.waitForFunction(() => document.querySelectorAll('.izquierda .fila-lista').length === 2); await pg.fill('.derecha input.codigo.corto', 'TEO'); await pg.keyboard.press('Enter'); await pg.waitForFunction(() => /^TEO/.test(document.querySelector('.titulo-ficha').textContent));
+        const b = (await doc(pg)).datos.bloques[1]; if (b.id !== 'TEO' || b.tipo !== 'test') return b; await pg.click('.izquierda >> text=Borrar'); await ventana(pg, 'Borrar'); await pg.waitForFunction(() => document.querySelectorAll('.izquierda .fila-lista').length === 1);
+    });
+    await probar('enunciados: párrafos de los hechos y línea de tiempo', async () => {
+        await pestana(pg, 'enunciados'); await escribir(pg, 0, 'Uno'); await pg.keyboard.press('Enter'); await pg.keyboard.press('Enter'); await pg.keyboard.type('Dos'); const p = (await doc(pg)).datos.enunciados[0].factBlocks[0].paragraphs; if (p.join('|') !== 'Uno|Dos') return p;
+        await pg.click('text=/^Línea de tiempo/'); await pg.click('.derecha .grupo >> text=＋ Añadir'); await pg.waitForSelector('.derecha .escribir'); await escribir(pg, 0, 'Presenta el alta'); const t = (await doc(pg)).datos.enunciados[0].timeline; return t.length === 1 && t[0].text === 'Presenta el alta' || t;
+    });
+    await probar('datos generales: título, minutos y color', async () => {
+        await pestana(pg, 'general'); await pg.fill('.una input >> nth=0', 'TÍTULO DE PRUEBA'); await pg.fill('.una input[type=number]', '45'); await pg.fill('.paleta .codigo >> nth=0', '#123456');
+        const d = (await doc(pg)).datos; return d.config.titulo === 'TÍTULO DE PRUEBA' && d.config.minutos === 45 && Object.values(d.tema).includes('#123456') || d.config;
+    });
+    await probar('botones y envío: ocultar, textos, casillas y dirección mal copiada', async () => {
+        await pestana(pg, 'envio'); await pg.click('text=Desactivar todas'); let d = (await doc(pg)).datos; if (Object.values(d.interfaz).some(o => o.visible) || d.config.corazon || d.config.panel.tema.visible || d.config.justificar.pregunta) return 'no se han desactivado todas';
+        await pg.click('text=Activar todas'); const b = pg.locator('.boton-ui', { hasText: 'Corregir el examen' }); await b.locator('input[type=checkbox]').first().uncheck(); await b.locator('input[type=text]').fill('Terminar');
+        await pg.getByRole('textbox', { name: 'Dirección a la que se envían' }).fill('https://docs.google.com/forms/d/e/XYZ/viewform?usp=sf_link'); await pg.keyboard.press('Tab'); d = (await doc(pg)).datos;
+        const r = [d.interfaz.btnCorregir, d.interfaz.btnAnterior.visible, d.envio.url]; await pg.click('text=Restablecer'); d = (await doc(pg)).datos; if (!d.interfaz.btnCorregir.visible || d.interfaz.btnCorregir.texto !== 'Terminar') return d.interfaz.btnCorregir;
+        return !r[0].visible && r[0].texto === 'Terminar' && r[1] && r[2] === 'https://docs.google.com/forms/d/e/XYZ/formResponse' || r;
+    });
+    await probar('comprobar enseña el informe y lleva a la pregunta', async () => {
+        await pestana(pg, 'preguntas'); await pg.locator('.izquierda .fila-lista').nth(1).click(); await pg.waitForFunction(() => /Pregunta 2/.test(document.querySelector('.titulo-ficha').textContent)); await escribir(pg, 0, 'a'); await pg.keyboard.press('Backspace');
+        await pestana(pg, 'comprobar'); await pg.click('text=Revisar el supuesto'); await pg.click('.hallazgos >> text=Ir a la pregunta 2 >> nth=0'); await pg.waitForSelector('.dos'); if ((await doc(pg)).sel.pregunta !== 1) return false; await escribir(pg, 0, 'Segunda pregunta');
+    });
+
+    await probar('vista previa con los cambios sin guardar y sin mandar nada fuera', async () => {
+        const fuera = []; const oir = r => { if (!r.url().startsWith(BASE) && !/^(data|blob|about):/.test(r.url())) fuera.push(r.url()); }; pg.on('request', oir);
+        await pg.keyboard.press('F6'); const m = await (await pg.waitForSelector('dialog iframe')).contentFrame(); await m.waitForSelector('.question-card.active', { timeout: 15000 }); await pg.waitForTimeout(400);
+        const v = await m.evaluate(() => ({ origen: self.origin, titulo: document.body.textContent.includes('TÍTULO DE PRUEBA'), actual: document.querySelector('.question-card.active .q-text').textContent.trim(), estilo: getComputedStyle(document.querySelector('.question-card')).borderRadius }));
+        pg.off('request', oir); await pg.click('dialog[open] [aria-label=Cerrar]'); const sobra = fuera.filter(u => !/academia\.ecap\.es/.test(u));
+        return v.origen === 'null' && v.titulo && v.actual === 'Segunda pregunta' && v.estilo === '14px' && !sobra.length || [v, sobra];
+    });
+    await probar('el marco de la vista previa no obedece a nadie fuera del editor', async () => {
+        const p2 = await ctx.newPage(); await p2.goto(BASE + 'editor/vista.html'); await p2.evaluate(() => postMessage({ html: '<body>colado' }, '*')); await p2.waitForTimeout(200); const t = await p2.textContent('body'); await p2.close(); return !/colado/.test(t);
+    });
+
+    await probar('un borrador sin guardar se recupera al recargar', async () => {
+        await pg.waitForTimeout(2700); pg.on('dialog', d => d.accept()); await pg.reload(); await pg.waitForSelector('dialog[open] >> text=Hay un borrador', { timeout: 60000 }); await ventana(pg, 'Recuperar'); await pg.waitForFunction(() => document.title.startsWith('●')); return (await doc(pg)).datos.config.titulo === 'TÍTULO DE PRUEBA';
+    });
+    await probar('una imagen añadida se guarda en su carpeta', async () => {
+        await pestana(pg, 'preguntas'); await pg.locator('input[type=file]').first().setInputFiles({ name: 'Nómina de marzo.png', mimeType: 'image/png', buffer: PIXEL }); await pg.waitForSelector('.img img:not([hidden])'); await pg.fill('.img input', 'Pie de foto'); await pg.keyboard.press('Control+S'); await guardado(pg);
+        const im = (await doc(pg)).datos.preguntas[0].imgs; return im.length === 1 && im[0].src === 'img/supuesto_3/nomina-de-marzo.png' && im[0].pie === 'Pie de foto' && !im[0].origen || im;
+    });
+    await probar('guardar no toca GitHub y avisa de lo que falta por publicar', async () => gh.leer(principal, 'supuestos/supuesto_3.html').toString() === antes && /\(3\)/.test(await pg.textContent('.publicar')) || await pg.textContent('.publicar'));
+    await probar('lo guardado sigue ahí al volver a entrar', async () => { await pg.reload(); await pg.waitForSelector('.una', { timeout: 60000 }); const d = await doc(pg); return d.datos.config.titulo === 'TÍTULO DE PRUEBA' && !d.sucio; });
+
+    let rama = '';
+    await probar('publicar en una rama aparte: archivos, versión y web intacta', async () => {
+        await pg.click('.publicar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
+        rama = [...gh.refs.keys()].find(r => /^editor-\d{4}-\d\d-\d\d$/.test(r)); const d = datosDe(gh.leer(rama, 'supuestos/supuesto_3.html').toString()), v = r => /"v([\d.]+)"/.exec(gh.leer(r, 'config/version.js').toString())[1];
+        const menu = gh.leer(rama, 'datos/supuestos-datos.js').toString(), uno = Object.keys(gh.archivos(rama)).filter(r => gh.archivos(rama)[r] !== gh.archivos(principal)[r]);
+        return d.config.titulo === 'TÍTULO DE PRUEBA' && d.config.minutos === 45 && d.preguntas[0].imgs.length === 1 && menu.includes('TÍTULO DE PRUEBA') && gh.leer(rama, 'supuestos/img/supuesto_3/nomina-de-marzo.png').equals(PIXEL) && v(rama) !== v(principal) && uno.length === 4 && menu.charCodeAt(0) === 0xFEFF && gh.leer(principal, 'supuestos/supuesto_3.html').toString() === antes || uno;
+    });
+    await probar('tras publicar, el supuesto figura como subido a su rama', async () => /Subido/.test(await pg.textContent('.cab-info')) && (await pg.textContent('.publicar')).trim() === 'Publicar');
+    await probar('si en la rama ha cambiado lo mismo, no se pisa sin preguntar', async () => {
+        await pg.fill('.una input >> nth=0', 'OTRO TÍTULO'); await pg.keyboard.press('Control+S'); await guardado(pg); gh.cambiar(rama, { 'supuestos/supuesto_3.html': gh.leer(rama, 'supuestos/supuesto_3.html').toString().replace('TÍTULO DE PRUEBA', 'DE OTRA PERSONA') });
+        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); const marcado = await pg.isChecked('.archivo.choca input'); if (marcado) return 'venía marcado';
+        await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Se van a sustituir cambios'); await ventana(pg, 'Cancelar'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return gh.leer(rama, 'supuestos/supuesto_3.html').toString().includes('DE OTRA PERSONA');
+    });
+    await probar('fusionado en GitHub, deja de contar como pendiente', async () => {
+        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
+        gh.refs.set(principal, gh.refs.get(rama)); await pg.click('text=Más ▾'); await pg.click('text=Traer lo último de GitHub'); await pg.waitForFunction(() => /Igual que en GitHub/.test(document.querySelector('.cab-info').textContent)); return (await doc(pg)).datos.config.titulo === 'OTRO TÍTULO';
+    });
+    await probar('directo a la web pide confirmación y no crea otra rama', async () => {
+        await pg.fill('.una input >> nth=0', 'DIRECTO'); await pg.keyboard.press('Control+S'); await guardado(pg); const n = gh.refs.size; await pg.click('.publicar'); await pg.click('text=/^Directo a la web/'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 2);
+        await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=sin pasar por otra rama'); await pg.click('dialog[open]:last-of-type .v-pie .principal'); await pg.waitForSelector('dialog[open] >> text=Los cambios están en camino'); await ventana(pg, 'Entendido');
+        return gh.refs.size === n && datosDe(gh.leer(principal, 'supuestos/supuesto_3.html').toString()).config.titulo === 'DIRECTO' && /Igual que en GitHub/.test(await pg.textContent('.cab-info'));
+    });
+
+    await probar('supuesto nuevo: nombre, alta en el menú y lista', async () => {
+        await pg.click('text=Más ▾'); await pg.click('text=Nuevo supuesto'); await pg.waitForFunction(() => document.querySelector('.cab-titulo').textContent !== 'DIRECTO'); await pestana(pg, 'general'); await pg.fill('.una input >> nth=0', 'Régimen de Autónomos (prueba)');
+        await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open] input.codigo'); const sugerido = await pg.inputValue('dialog[open] input.codigo'); await ventana(pg, 'Guardar'); await ventana(pg, 'Guardar de todas formas').catch(() => {}); await pg.waitForSelector('dialog[open] >> text=Añadir al menú principal'); await ventana(pg, 'Añadir al menú'); await guardado(pg);
+        await pg.click('.cab-botones >> text=Abrir'); await pg.waitForSelector('dialog .tarjeta'); const esta = await pg.$('dialog [data-ruta="supuestos/' + sugerido + '.html"]'), grupo = esta && await esta.evaluate(e => e.closest('section').querySelector('h3').textContent); await pg.click('dialog[open] [aria-label=Cerrar]');
+        return sugerido === 'regimen_de_autonomos_prueba' && !!grupo && !/Sin poner/.test(grupo) || [sugerido, grupo];
+    });
+    await probar('descartar deja el proyecto como en GitHub, también su tarjeta del menú', async () => { await pg.click('text=Más ▾'); await pg.click('text=/^Descartar cambios/'); await ventana(pg, 'Descartar'); await pg.waitForSelector('.inicio'); return !await pg.$('[data-ruta*=autonomos]') && (await pg.textContent('.publicar')).trim() === 'Publicar'; });
+
+    await probar('otra pestaña a la vez no puede editar, y se puede pasar a ella', async () => {
+        const p2 = await pagina(ctx, BASE); await p2.fill('input[type=email]', env.EDITOR_CORREO); await p2.fill('input[type=password]', env.EDITOR_CLAVE); await p2.click('form button[type=submit]'); await p2.click('text=Usarlo aquí'); await p2.waitForSelector('.tarjeta', { timeout: 60000 }); await pg.waitForSelector('text=se ha abierto en otra pestaña'); await p2.close(); await pg.reload(); await pg.waitForSelector('.tarjeta', { timeout: 60000 });
+    });
+    await probar('si caduca la sesión, se pide la contraseña sin perder lo abierto', async () => {
+        await abrir(pg, 'supuesto_1'); await pg.fill('.una input >> nth=0', 'SIGO AQUÍ'); await pg.keyboard.press('Control+S'); await guardado(pg); env.FIRMA = 'g'.repeat(48); await pg.click('.publicar'); await pg.waitForSelector('dialog[open] input[type=password]');
+        await pg.fill('dialog[open] input[type=password]', env.EDITOR_CLAVE); await pg.click('dialog[open] form button[type=submit]'); await pg.waitForSelector('.archivo input:checked'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return (await doc(pg)).datos.config.titulo === 'SIGO AQUÍ';
+    });
+    ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 40[139]|serviceWorker/.test(e)).length, pg.errores.filter(e => !/status of 40[139]|serviceWorker/.test(e)));
+    await ctx.close();
+
+    /* ── móvil ── (Playwright toca «serviceWorker» dentro de la vista previa: ese aviso no es de la página) */
+    const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), pm = await pagina(m.ctx, BASE);
+    await probar('en el móvil nada se sale de ancho y se va de la lista a la ficha', async () => {
+        await entrar(pm); const malas = [], mira = async n => { const w = await pm.evaluate(() => document.documentElement.scrollWidth); if (w > 391) malas.push(n + ': ' + w); };
+        await mira('lista'); await abrir(pm, 'supuesto_3'); for (const k of ['general', 'bloques', 'enunciados', 'preguntas', 'envio', 'comprobar', 'normas']) { await pestana(pm, k); await pm.waitForTimeout(150); await mira(k); }
+        await pestana(pm, 'preguntas'); await pm.click('.volver'); if (!await pm.isVisible('.izquierda')) return 'no se ve la lista'; await mira('lista de preguntas'); await pm.locator('.fila-lista').nth(3).click(); await pm.waitForFunction(() => /Pregunta 4/.test(document.querySelector('.titulo-ficha').textContent)); if (await pm.isVisible('.izquierda')) return 'sigue la lista';
+        await pm.locator('.derecha .escribir').first().tap(); await pm.keyboard.type('Z'); return malas.length ? malas : (await doc(pm)).datos.preguntas[3].q.includes('Z');
+    });
+    ver('móvil sin errores de JavaScript', !pm.errores.filter(e => !/status of 403/.test(e)).length, pm.errores);      // el 403 es el servidor pidiendo la cuenta de Google
+    await m.ctx.close();
+};

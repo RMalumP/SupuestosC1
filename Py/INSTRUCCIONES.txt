@@ -1184,6 +1184,45 @@
     enlace «Saltar a las preguntas», foco visible y respeto a «reducir movimiento».
 
 ────────────────────────────────────────────────────────────────────────────────
+ EL MISMO EDITOR, EN LA WEB
+────────────────────────────────────────────────────────────────────────────────
+
+  En  supuestosc1.com/editor/  está este mismo editor, sin instalar nada: se entra con
+  correo y contraseña desde cualquier ordenador, tableta o móvil. Usa los mismos .py de
+  esta carpeta, así que revisa y guarda igual. Los dos se pueden usar a la vez: lo que se
+  publica con uno se ve en el otro al traer lo último de GitHub. Ponerlo en marcha se hace
+  una sola vez y está explicado en servidor/LEEME-EDITOR.md.
+
+  Para entrar en la cuenta maestra no basta la contraseña: además hay que estar conectado a
+  Google Drive con el correo de esa cuenta. Si la web ya sincroniza con ella en ese
+  navegador, no pregunta nada más; si no, sale el botón «Entrar con Google».
+
+  EN QUÉ SE DIFERENCIA DE ESTA VENTANA
+     · «Guardar» lo deja en ese navegador; la web no cambia hasta pulsar «Publicar».
+     · «Publicar» pregunta dónde: en una rama aparte (la web no cambia hasta que la pases
+       tú) o directo a la web. No hace falta git ni la carpeta PARA_SUBIR.
+     · Si cierras sin guardar, al volver a abrir ese supuesto te ofrece recuperarlo.
+     · «Más»: menú de inicio, normas, duplicar o borrar el supuesto, traer lo último de
+       GitHub, editores.
+     · «Herramientas»: buscar y reemplazar, importar y exportar preguntas, plantillas,
+       copiar de otro supuesto, repetidas, estadísticas, simulacros, versiones anteriores,
+       impugnaciones, poner todo al día y calculadora de plazos.
+     · Las versiones anteriores salen de GitHub (lo publicado), no de la carpeta .historial.
+     · El estado y la nota de cada impugnación se guardan en el servidor del editor y los
+       ve cualquiera que tenga cuenta en él. No se mezclan con los de este programa, que
+       siguen en este ordenador.
+     · Solo edita una pestaña del navegador a la vez.
+
+  OTROS EDITORES
+     La cuenta maestra puede dar acceso a más personas con su propio correo y contraseña
+     («Más» → «Editores»). Cada una publica en su rama y la maestra decide qué pasa a la
+     web; a quien quiera le puede permitir publicar directo.
+
+  ATAJOS
+     Ctrl+S guardar · Ctrl+O abrir · Ctrl+F buscar y reemplazar · Ctrl+Z / Ctrl+Y deshacer
+     y rehacer · F6 vista previa · Alt+↑ / Alt+↓ mover · F1 ayuda
+
+────────────────────────────────────────────────────────────────────────────────
  VALIDAR Y PROBAR ANTES DE SUBIR
 ────────────────────────────────────────────────────────────────────────────────
 
