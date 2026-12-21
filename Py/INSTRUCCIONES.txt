@@ -1193,6 +1193,10 @@
   publica con uno se ve en el otro al traer lo último de GitHub. Ponerlo en marcha se hace
   una sola vez y está explicado en servidor/LEEME-EDITOR.md.
 
+  Para entrar en la cuenta maestra no basta la contraseña: además hay que estar conectado a
+  Google Drive con el correo de esa cuenta. Si la web ya sincroniza con ella en ese
+  navegador, no pregunta nada más; si no, sale el botón «Entrar con Google».
+
   EN QUÉ SE DIFERENCIA DE ESTA VENTANA
      · «Guardar» lo deja en ese navegador; la web no cambia hasta pulsar «Publicar».
      · «Publicar» pregunta dónde: en una rama aparte (la web no cambia hasta que la pases

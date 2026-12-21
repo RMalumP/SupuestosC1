@@ -1,6 +1,8 @@
 /* SERVIDOR DEL EDITOR · entrar con la contraseña y pedirle archivos de GitHub
    La dirección sale de la etiqueta «editor-api» de index.html. La sesión que da el servidor se
    guarda en este navegador (solo hasta cerrar la pestaña, salvo que se marque «Recordar»). */
+import * as google from './google.js';
+
 const BASE = document.querySelector('meta[name="editor-api"]').content.replace(/\/+$/, ''), K = 'editor:sesion';
 
 export class ErrorApi extends Error { constructor(mensaje, codigo, estado, datos) { super(mensaje); this.codigo = codigo; this.estado = estado; this.datos = datos || {}; } }
@@ -13,12 +15,16 @@ let sesion = leer(), alCaducar = null, renovando = null;
 export const haySesion = () => !!sesion;
 /* Quién ha entrado: {maestra, correo, nombre, alias, directo} */
 export const quien = () => (sesion && sesion.quien) || { maestra: false, correo: '', nombre: '', alias: '', directo: false };
-export const siCaduca = fn => { alCaducar = fn; };
+export const siCaduca = fn => { alCaducar = fn; };              // fn(quién era)
 export function salir() { sesion = null; try { sessionStorage.removeItem(K); localStorage.removeItem(K); } catch (e) { /* nada guardado */ } }
 function abrir(s, recordar) {
     sesion = s; try { sessionStorage.removeItem(K); localStorage.removeItem(K); (recordar ? localStorage : sessionStorage).setItem(K, JSON.stringify(s)); } catch (e) { /* vale mientras no se cierre */ }
 }
-export const entrar = async (correo, clave, recordar) => abrir(await pedir('/entrar', { metodo: 'POST', cuerpo: { correo, clave, recordar: !!recordar }, sinSesion: true }), recordar);
+/* La maestra necesita además su cuenta de Google: si el servidor la pide, se le manda la que haya en este navegador */
+export async function entrar(correo, clave, recordar) {
+    const con = async acceso => abrir(await pedir('/entrar', { metodo: 'POST', cuerpo: { correo, clave, recordar: !!recordar, google: acceso }, sinSesion: true }), recordar);
+    try { await con(); } catch (e) { if (e.codigo !== 'google') throw e; await google.entrarCon(con, e); }
+}
 export async function cambiarClave(actual, nueva) {
     let recordar = false; try { recordar = !!localStorage.getItem(K); } catch (e) { /* no se recuerda */ }
     abrir(await pedir('/clave', { metodo: 'POST', cuerpo: { actual, nueva, recordar } }), recordar);
@@ -36,7 +42,7 @@ async function pedir(ruta, o) {
     if (r.ok) return o.bytes ? new Uint8Array(await r.arrayBuffer()) : r.json();
     let j = {}; try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
     if (j.error === 'sesion' && !o.sinSesion && alCaducar && !o.repetida) {
-        salir(); renovando = renovando || alCaducar().finally(() => { renovando = null; }); await renovando;
+        const era = quien(); salir(); renovando = renovando || alCaducar(era).finally(() => { renovando = null; }); await renovando;
         return pedir(ruta, Object.assign({}, o, { repetida: true }));
     }
     throw new ErrorApi(j.mensaje || 'El servidor del editor ha contestado con el error ' + r.status + '.', j.error || 'servidor', r.status, j);

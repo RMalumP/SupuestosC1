@@ -1,7 +1,7 @@
 /* PRUEBAS DEL EDITOR DE LA WEB: lo que es de toda la web (grupo «proyecto» de tests/run.js)
    Normas, menú de inicio, borrar supuestos, juntar cambios y las cuentas de otros editores. */
 'use strict';
-const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
+const { montar, pagina, entrar, ayudas, datosDe, CLAVE, JEFA } = require('./editor_web.js');
 
 module.exports = async function ({ navegador, BASE, registrar }) {
     const a = ayudas('proyecto', registrar), { ver, probar, doc, abrir, ventana, guardado } = a;
@@ -44,11 +44,34 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pa.click('text=Más ▾'); await pa.click('text=Cambiar mi contraseña…'); const c = pa.locator('dialog[open] input'); await c.nth(0).fill(claveAna); await c.nth(1).fill('la elegida por ana'); await c.nth(2).fill('la elegida por ana'); await ventana(pa, 'Cambiarla'); await pa.waitForFunction(() => /Contraseña cambiada/.test(document.getElementById('estado').textContent)); const errores = pa.errores; await o.ctx.close();
         return sitios === 1 && gh.refs.has(deAna) && !gh.leer(principal, 'supuestos/supuesto_1.html').toString().includes('MEJORA DE ANA') && !errores.length || [sitios, [...gh.refs.keys()], errores];
     });
+    await probar('si le caduca la sesión a medias, sigue donde estaba sin perder nada', async () => {
+        const o = await montar(navegador, BASE, { gh, env }), pa = await pagina(o.ctx, BASE); await entrar(pa, 'la elegida por ana', 'ana@correo.test'); await abrir(pa, 'supuesto_2'); await pa.fill('.una input >> nth=0', 'A MEDIO ESCRIBIR'); const k = env.ALMACEN.m.get('k:ana@correo.test'); await env.ALMACEN.put('k:ana@correo.test', JSON.stringify(Object.assign(JSON.parse(k), { v: 'otra' })));
+        await pa.click('text=Más ▾'); await pa.click('text=Traer lo último de GitHub'); await pa.waitForSelector('dialog[open] input[type=password]'); const correo = await pa.inputValue('dialog[open] input[type=email]'); await pa.fill('dialog[open] input[type=password]', 'la elegida por ana'); await pa.click('dialog[open] form button[type=submit]'); await pa.waitForFunction(() => /últim/.test(document.getElementById('estado').textContent));
+        const d = await doc(pa); await o.ctx.close(); return correo === 'ana@correo.test' && d.sucio && d.datos.config.titulo === 'A MEDIO ESCRIBIR' || [correo, d.sucio, d.datos && d.datos.config.titulo];
+    });
     await probar('la maestra lo revisa y lo pasa a la web, aunque la web haya cambiado', async () => {
         const v = () => /"v([\d.]+)"/.exec(gh.leer(principal, 'config/version.js').toString())[1], antes = v(), M = 'datos/supuestos-datos.js'; gh.cambiar(principal, { [M]: gh.leer(principal, M).toString().replace('OTRA VEZ FUERA', 'TERCER CAMBIO'), 'config/version.js': gh.leer(principal, 'config/version.js').toString().replace(antes, '77.7') });
         await pg.click('.inicio >> text=Editores'); await pg.waitForSelector('.cuenta:has-text("' + deAna + '") >> text=Ana Pérez'); await pg.click('.cuenta:has-text("' + deAna + '") >> text=Pasar a la web…'); await pg.waitForSelector('.archivo >> text=se junta con lo que ha cambiado en la web'); await pg.click('dialog[open]:last-of-type .v-pie .principal');
         await pg.waitForFunction(r => !document.querySelector('dialog[open]:nth-of-type(2)') && ![...document.querySelectorAll('.cuenta')].some(x => x.textContent.includes(r)), deAna); await pg.click('dialog[open] .v-pie >> text=Cerrar'); const m = gh.leer(principal, M).toString();
         return datosDe(gh.leer(principal, 'supuestos/supuesto_1.html').toString()).config.titulo === 'MEJORA DE ANA' && m.includes('TERCER CAMBIO') && m.includes('MEJORA DE ANA') && v() === '77.8' && (await pg.textContent('.inicio')).includes('MEJORA DE ANA') || [v()];
+    });
+
+    /* ── la maestra, además, con su cuenta de Google ── */
+    await probar('la contraseña maestra sola no abre: hay que entrar en Google con ese correo', async () => {
+        const o = await montar(navegador, BASE, { gh, env, sinGoogle: true }), p = await pagina(o.ctx, BASE, '#supuesto_3'), clave = async () => { await p.fill('input[type=password]', CLAVE); await p.click('form button[type=submit]'); }, vuelto = t => p.waitForSelector('.paso-google >> text=' + t);
+        a.pg = p; await p.fill('input[type=email]', JEFA); await clave(); await vuelto('falta entrar en Google'); if (await p.$('.tarjeta, .una')) return 'ha entrado solo con la contraseña';
+        o.google.cuenta = null; await p.click('text=Entrar con Google'); await vuelto('No se ha dado el permiso'); if (await p.inputValue('input[type=email]') !== JEFA || o.google.sugerida !== JEFA) return 'se pierde el correo';
+        o.google.cuenta = 'otra@correo.test'; await clave(); await p.click('text=Entrar con Google'); await vuelto('Google conectado'); await clave(); await vuelto('otra cuenta'); if (await p.$('.tarjeta, .una')) return 'ha entrado con otra cuenta';
+        o.google.cuenta = JEFA; await p.click('text=Entrar con Google'); await vuelto('Google conectado'); const guardado_ = await p.evaluate(() => JSON.stringify([Object.assign({}, localStorage), Object.assign({}, sessionStorage)])); if (guardado_.includes(CLAVE)) return 'la contraseña se queda guardada';
+        await clave(); await p.waitForSelector('.una', { timeout: 60000 }); if (new URL(p.url()).hash !== '#supuesto_3') return p.url();
+        /* cerrar sesión olvida esa conexión, no la que la web tenga para sincronizar */
+        await p.evaluate(() => { localStorage.setItem('supc1:sync-sid', sessionStorage.getItem('editor:google')); }); await p.click('text=Más ▾'); await Promise.all([p.waitForNavigation(), p.click('text=/^Cerrar sesión/')]); await p.waitForSelector('.entrar'); if (await p.evaluate(() => sessionStorage.getItem('editor:google') || localStorage.getItem('editor:google'))) return 'no olvida la conexión';
+        await p.fill('input[type=email]', JEFA); await clave(); await p.waitForSelector('.una, .tarjeta', { timeout: 60000 }); await o.ctx.close(); a.pg = pg; return !p.errores.filter(e => !/status of 4/.test(e)).length || p.errores;
+    });
+    await probar('si caduca la sesión sin conexión a Google, lo escrito se recupera al volver', async () => {
+        const o = await montar(navegador, BASE, { gh, env }), p = await pagina(o.ctx, BASE); a.pg = p; await entrar(p); await abrir(p, 'supuesto_2'); await p.fill('.una input >> nth=0', 'ANTES DE IR A GOOGLE'); await p.evaluate(() => localStorage.removeItem('supc1:sync-token')); const antes = env.EDITOR_CLAVE; env.EDITOR_CLAVE = 'otra clave maestra de prueba';
+        await p.click('text=Más ▾'); await p.click('text=Traer lo último de GitHub'); await p.fill('dialog[open] input[type=password]', env.EDITOR_CLAVE); await p.click('dialog[open] form button[type=submit]'); await p.waitForSelector('text=queda en un borrador'); o.google.cuenta = JEFA; await p.click('text=Entrar con Google'); await p.waitForSelector('text=Google conectado'); await p.fill('input[type=password]', env.EDITOR_CLAVE); await p.click('form button[type=submit]');
+        await p.waitForSelector('dialog[open] >> text=/borrador|sin guardar/i', { timeout: 60000 }); await p.click('dialog[open] .v-pie .principal'); await p.waitForFunction(() => document.querySelector('.una input') && document.querySelector('.una input').value === 'ANTES DE IR A GOOGLE'); env.EDITOR_CLAVE = antes; await o.ctx.close(); a.pg = pg;
     });
 
     ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 4/.test(e)).length, pg.errores);

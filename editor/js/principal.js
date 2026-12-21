@@ -5,7 +5,7 @@ import * as almacen from './almacen.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import * as texto from './texto.js';
-import { doc, def, alCambiar, avisar, deshacer, puede, operar } from './documento.js';
+import { doc, def, alCambiar, avisar, deshacer, puede, operar, borrador } from './documento.js';
 import * as archivo from './archivo.js';
 import { publicar, cuantos } from './publicar.js';
 import { ver } from './vista.js';
@@ -22,23 +22,33 @@ import { versiones } from './versiones.js';
 import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
+import * as google from './google.js';
 
 const app = document.getElementById('app');
 const PESTANAS = [['general', '1', 'Datos generales', general], ['bloques', '2', 'Bloques', bloques], ['enunciados', '3', 'Enunciados', enunciados], ['preguntas', '4', 'Preguntas', preguntas], ['envio', '5', 'Botones y envío', envio], ['comprobar', '6', 'Comprobar', comprobar], ['normas', '7', 'Normas', normas]];
 let pestana = 'general', cuerpo = null, cab = null, clavePintada = '';
 
 /* ───────── entrar ───────── */
-function formularioEntrada(alEntrar) {
-    const correo = h('input', { type: 'email', name: 'username', autocomplete: 'username', autofocus: true, autocapitalize: 'off' });
-    const clave = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
-    const recordar = casilla('Recordar en este dispositivo durante 30 días', false, () => {}), mal = h('p.error', { role: 'alert', hidden: true }), b = h('button.principal', { type: 'submit' }, 'Entrar');
+function formularioEntrada(alEntrar, vuelta, suyo) {
+    const correo = h('input', { type: 'email', name: 'username', autocomplete: 'username', autofocus: !vuelta && !suyo, autocapitalize: 'off', required: true, value: suyo || (vuelta ? vuelta.correo : '') });
+    const clave = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', autofocus: !!(vuelta || suyo), required: true });
+    const paso = h('div.paso-google', { role: 'status', hidden: true }), decir = (...x) => { vaciar(paso, ...x); paso.hidden = false; };
+    /* La contraseña es buena, pero falta la cuenta de Google de la maestra: hay que ir a Google y volver */
+    const pedirGoogle = err => {
+        decir(h('p', err.datos.motivo === 'falta' ? 'La contraseña es correcta. Como es la cuenta maestra, falta entrar en Google con ese mismo correo.' : err.message + ' Entra en Google con el correo de la cuenta maestra.'),
+            boton('Entrar con Google', async () => { try { await texto.terminar(); await borrador(); google.ir(correo.value.trim(), recordar.firstChild.checked); doc.sucio = false; } catch (e) { mal.textContent = e.message; mal.hidden = false; } }, { clase: 'principal' }),
+            h('p.menudo', 'Al volver tendrás que escribir otra vez la contraseña.' + (doc.datos && doc.sucio ? ' Lo que tienes sin guardar queda en un borrador.' : '')));
+        paso.querySelector('button').focus();
+    };
+    if (vuelta) decir(vuelta.fallo ? h('p.error', vuelta.fallo) : h('p', '✔ Google conectado. Escribe otra vez la contraseña para terminar.'));
+    const recordar = casilla('Recordar en este dispositivo durante 30 días', !!vuelta && vuelta.recordar, () => {}), mal = h('p.error', { role: 'alert', hidden: true }), b = h('button.principal', { type: 'submit' }, 'Entrar');
     return h('form.entrar', { onsubmit: async e => {
-        e.preventDefault(); if (!clave.value) return; b.disabled = true; mal.hidden = true; b.textContent = 'Comprobando…';
-        try { await api.entrar(correo.value, clave.value, recordar.firstChild.checked); clave.value = ''; alEntrar(); } catch (err) { const q = err.datos && err.datos.quedan; mal.textContent = err.message + (q > 0 && q < 4 ? (q === 1 ? ' Queda 1 intento.' : ' Quedan ' + q + ' intentos.') : ''); mal.hidden = false; clave.select(); } finally { b.disabled = false; b.textContent = 'Entrar'; }
-    } }, campo({ titulo: 'Correo', control: correo }), campo({ titulo: 'Contraseña', control: clave }), recordar, mal, b);
+        e.preventDefault(); if (!clave.value) return; b.disabled = true; mal.hidden = true; paso.hidden = true; b.textContent = 'Comprobando…';
+        try { await api.entrar(correo.value, clave.value, recordar.firstChild.checked); clave.value = ''; alEntrar(); } catch (err) { if (err.codigo === 'google') return pedirGoogle(err); const q = err.datos && err.datos.quedan; mal.textContent = err.message + (q > 0 && q < 4 ? (q === 1 ? ' Queda 1 intento.' : ' Quedan ' + q + ' intentos.') : ''); mal.hidden = false; clave.select(); } finally { b.disabled = false; b.textContent = 'Entrar'; }
+    } }, campo({ titulo: 'Correo', control: correo }), campo({ titulo: 'Contraseña', control: clave }), recordar, mal, b, paso);
 }
 const portada = (...x) => { vaciar(app, h('main.portada', h('div.portada-caja', h('p.portada-marca', 'Supuestos C1'), h('h1', 'Editor de supuestos'), ...x, h('p.menudo', h('a', { href: '../' }, 'Volver a la web'))))); const f = app.querySelector('[autofocus]'); if (f) f.focus(); };
-api.siCaduca(() => new Promise(ok => { const era = api.quien().alias, v = ventana({ titulo: 'La sesión ha caducado', cuerpo: [h('p', 'Vuelve a escribir la contraseña para seguir. No se pierde nada de lo que tienes abierto.'), formularioEntrada(() => v.cerrar(true))] }); v.cerrada.then(si => { if (si && api.quien().alias !== era) { doc.sucio = false; location.reload(); } else ok(); }); }));
+api.siCaduca(era => new Promise(ok => { const v = ventana({ titulo: 'La sesión ha caducado', cuerpo: [h('p', 'Vuelve a escribir la contraseña para seguir. No se pierde nada de lo que tienes abierto.'), formularioEntrada(() => v.cerrar(true), null, era.correo)] }); v.cerrada.then(si => { if (si && api.quien().alias !== era.alias) { doc.sucio = false; location.reload(); } else ok(); }); }));
 
 /* Dos pestañas a la vez se pisarían lo guardado: solo una edita */
 let soltarTurno = null;
@@ -51,7 +61,8 @@ function pedirTurno(quitar) {
 }
 async function empezar() {
     if (self !== top) { vaciar(app, h('p.arranque', 'El editor no se puede abrir dentro de otra página.')); return; }
-    if (!api.haySesion()) { portada(formularioEntrada(cargar)); return; }
+    const vuelta = await google.volver();
+    if (!api.haySesion()) { portada(formularioEntrada(cargar, vuelta)); return; }
     cargar();
 }
 async function cargar(quitar) {
@@ -72,7 +83,7 @@ async function cargar(quitar) {
     const pedido = decodeURIComponent(location.hash.slice(1)); if (/^[A-Za-z0-9_-]+$/.test(pedido) && proyecto.huellaAqui('supuestos/' + pedido + '.html')) await archivo.abrir('supuestos/' + pedido + '.html', true);
     await archivo.contarJuntados(juntados);
 }
-async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.sucio = false; api.salir(); location.reload(); }
+async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.sucio = false; api.salir(); google.olvidar(); location.reload(); }
 
 /* ───────── cabecera y pestañas ───────── */
 const conMenu = (texto_, filas, attrs) => { const b = boton(texto_, () => menu(b, filas()), Object.assign({ 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, attrs)); return b; };
@@ -129,7 +140,11 @@ const ayuda = () => util.ayuda(doc.datos ? PESTANAS.findIndex(p => p[0] === pest
 const principalDe = { bloques: () => doc.sel.bloque, enunciados: () => doc.sel.enunciado, preguntas: () => doc.sel.pregunta };
 async function repintar() {
     if (!cuerpo) return; cab();
-    if (!doc.datos) { clavePintada = ''; vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), h('div.fila', boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' }), boton('Menú de inicio', menuInicio), boton('Normas', normas.enVentana), api.quien().maestra && boton('Editores', editores))), await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }).catch(e => h('p.error', e.message)))); return; }
+    if (!doc.datos) {
+        clavePintada = ''; const l = await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }).catch(e => h('p.error', e.message));
+        if (doc.datos || !cuerpo) return;                                       // mientras llegaba la lista ya se ha abierto uno
+        vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), h('div.fila', boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' }), boton('Menú de inicio', menuInicio), boton('Normas', normas.enVentana), api.quien().maestra && boton('Editores', editores))), l)); return;
+    }
     const clave = pestana + ':' + (doc.ruta || '') + ':' + (principalDe[pestana] ? principalDe[pestana]() : ''), misma = clave === clavePintada, donde = {};
     ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e) donde[s] = e.scrollTop; }); const alto = scrollY;
     cuerpo.querySelectorAll('.lista').forEach(l => { donde[l.getAttribute('aria-label')] = l.scrollTop; });

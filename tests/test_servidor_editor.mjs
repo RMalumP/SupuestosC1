@@ -4,15 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import servidor from '../servidor/editor-worker.mjs';
-const { crearGitHub, crearAlmacen } = createRequire(import.meta.url)('./falso_github.js');
+const requerir = createRequire(import.meta.url), { crearGitHub, crearAlmacen } = requerir('./falso_github.js'), { crearGoogle } = requerir('./falso_google.js');
 
-const ORIGEN = 'https://web.test', CLAVE = 'una clave bien larga', VERSION = 'self.SUPC1_VERSION = "v1.1";\n';
+const ORIGEN = 'https://web.test', JEFA = 'jefa@correo.test', CLAVE = 'una clave bien larga', VERSION = 'self.SUPC1_VERSION = "v1.1";\n';
 const HTML = '<!doctype html><p>un supuesto de prueba</p>';
 let repo = 0;
 function montar(extra) {
     const gh = crearGitHub({ repo: 'persona/web' + (++repo), principal: 'ramas/publicada', archivos: { 'supuestos/supuesto_1.html': HTML, 'config/version.js': VERSION, 'index.html': 'portada', 'secreto.txt': 'x' } });
-    globalThis.fetch = gh.fetch;
-    const env = Object.assign({ EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(40), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: ORIGEN + ', https://otra.test/' }, extra);
+    const google = crearGoogle(), suyo = google.acceso(JEFA);          // la maestra está en Google con su cuenta, salvo que la prueba diga otra cosa
+    globalThis.fetch = (u, op) => google.es(u.url || u) ? google.fetch(u, op) : gh.fetch(u, op);
+    const env = Object.assign({ EDITOR_CORREO: 'Jefa@correo.test', EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(40), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: ORIGEN + ', https://otra.test/' }, extra);
     const ip = '10.0.0.' + repo;
     let sesion = '';
     const pedir = async (metodo, ruta, cuerpo, op) => {
@@ -22,8 +23,8 @@ function montar(extra) {
         const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { j = t; }
         return { estado: r.status, j, r };
     };
-    const entrar = async (clave, op) => { const r = await pedir('POST', '/entrar', { clave: clave === undefined ? CLAVE : clave }, op); if (r.j.sesion) sesion = r.j.sesion; return r; };
-    return { gh, env, pedir, entrar, poner: s => { sesion = s; }, sesion: () => sesion };
+    const entrar = async (clave, op) => { const r = await pedir('POST', '/entrar', { correo: JEFA, clave: clave === undefined ? CLAVE : clave, google: suyo }, op); if (r.j.sesion) sesion = r.j.sesion; return r; };
+    return { gh, google, suyo, env, pedir, entrar, poner: s => { sesion = s; }, sesion: () => sesion };
 }
 const PRINCIPAL = 'ramas/publicada', DIA = 'editor-2026-12-21';
 const cabeza = (s, rama) => s.gh.refs.get(rama || PRINCIPAL);
@@ -48,7 +49,7 @@ test('la contraseña abre una sesión que caduca y que no se puede falsificar', 
     s.poner(buena);
     const ahora = Date.now; Date.now = () => ahora() + 13 * 3600 * 1000;
     try { assert.equal((await s.pedir('GET', '/estado')).estado, 401); } finally { Date.now = ahora; }
-    assert.ok((await s.pedir('POST', '/entrar', { clave: CLAVE, recordar: true })).j.caduca > Date.now() / 1000 + 29 * 86400);
+    assert.ok((await s.pedir('POST', '/entrar', { correo: JEFA, clave: CLAVE, google: s.suyo, recordar: true })).j.caduca > Date.now() / 1000 + 29 * 86400);
 });
 
 test('al cambiar la contraseña las sesiones abiertas dejan de valer', async () => {
@@ -141,8 +142,8 @@ test('explica los fallos de GitHub', async () => {
 /* ───────── cuentas de otros editores ───────── */
 const ANA = { correo: ' Ana@Correo.test ', nombre: 'Ana Pérez', clave: 'la clave de ana' }, SUYA = 'editor-anaperez-2026-12-21';
 async function conAna(extra) {
-    const s = montar(Object.assign({ ALMACEN: crearAlmacen(), EDITOR_CORREO: 'Jefa@correo.test' }, extra)); s.correo = 'jefa@correo.test';
-    const maestra = (await s.pedir('POST', '/entrar', { correo: 'JEFA@correo.test', clave: CLAVE })).j; s.poner(maestra.sesion); s.maestra = maestra.sesion;
+    const s = montar(Object.assign({ ALMACEN: crearAlmacen() }, extra)); s.correo = JEFA;
+    const maestra = (await s.pedir('POST', '/entrar', { correo: 'JEFA@correo.test', clave: CLAVE, google: s.suyo })).j; s.poner(maestra.sesion); s.maestra = maestra.sesion;
     const c = await s.pedir('POST', '/cuentas', ANA); assert.equal(c.estado, 200, JSON.stringify(c.j)); s.ana = c.j;
     s.comoAna = async clave => { const r = await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: clave || ANA.clave }); if (r.j.sesion) s.poner(r.j.sesion); return r; };
     return s;
@@ -171,7 +172,7 @@ test('correos y contraseñas mal puestos dan el mismo aviso y se cuentan', async
     /* desde muchos sitios a la vez contra la misma cuenta */
     await s.env.ALMACEN.put('f:cuenta ana@correo.test', JSON.stringify({ n: 20, t: Date.now() + 60000 }));
     assert.equal((await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: ANA.clave }, { cab: { 'CF-Connecting-IP': '10.8.8.8' } })).estado, 429);
-    assert.equal((await s.pedir('POST', '/entrar', { correo: 'jefa@correo.test', clave: CLAVE }, { cab: { 'CF-Connecting-IP': '10.8.8.8' } })).estado, 200);
+    assert.equal((await s.pedir('POST', '/entrar', { correo: 'jefa@correo.test', clave: CLAVE, google: s.suyo }, { cab: { 'CF-Connecting-IP': '10.8.8.8' } })).estado, 200);
 });
 
 test('datos de alta que no valen', async () => {
@@ -230,4 +231,39 @@ test('impugnaciones: baja la hoja que dice la configuración y guarda el estado 
     s.gh.hoja = '<html>Iniciar sesión'; assert.equal((await s.pedir('GET', '/impugnaciones')).j.error, 'google');
     s.poner(''); assert.equal((await s.pedir('GET', '/impugnaciones')).estado, 401); assert.equal((await s.pedir('POST', '/impugnaciones', { claves: ['I-7'], estado: 'rechazada' })).estado, 401);
     const sin = montar(); await sin.entrar(); sin.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf }); sin.gh.hoja = 'ID\n'; assert.equal((await sin.pedir('GET', '/impugnaciones')).j.estados, null); assert.equal((await sin.pedir('POST', '/impugnaciones', { claves: ['I-7'], nota: 'x' })).j.error, 'sin_almacen');
+});
+
+/* ───────── la maestra, además, con su cuenta de Google ───────── */
+test('con la contraseña maestra no basta: hace falta la cuenta de Google exacta', async () => {
+    const s = montar(), probar = async google => { const r = await s.pedir('POST', '/entrar', { correo: JEFA, clave: CLAVE, google }); return [r.estado, r.j.error, r.j.motivo, !!r.j.sesion]; };
+    assert.deepEqual(await probar(undefined), [403, 'google', 'falta', false]); assert.equal(s.google.peticiones.length, 0);
+    assert.deepEqual(await probar(s.google.acceso('otra@correo.test')), [403, 'google', 'otra', false]);
+    assert.deepEqual(await probar('ya29.inventado-del-todo-1'), [403, 'google', 'no_vale', false]);
+    assert.deepEqual(await probar(s.google.acceso(JEFA, 'otra-aplicacion.apps.googleusercontent.com')), [403, 'google', 'no_vale', false]);       // de su cuenta, pero dado a otra web
+    for (const raro of [{}, ['x'], 7, 'x', 'a b\nc'.repeat(9), 'a'.repeat(5000)]) assert.deepEqual(await probar(raro), [403, 'google', 'no_vale', false]);
+    s.google.caido = true; assert.deepEqual(await probar(s.suyo), [502, 'google_red', undefined, false]); s.google.caido = false;
+    assert.deepEqual(await probar(s.suyo), [200, undefined, undefined, true]);
+});
+
+test('sin la contraseña, estar en Google no sirve y no se dice nada de la cuenta', async () => {
+    const s = montar(), r = await s.pedir('POST', '/entrar', { correo: JEFA, clave: 'no es esta', google: s.suyo });
+    assert.equal(r.estado, 401); assert.equal(r.j.error, 'clave'); assert.equal(r.j.motivo, undefined); assert.equal(s.google.peticiones.length, 0);
+});
+
+test('quedarse a falta de Google no borra los intentos fallidos', async () => {
+    const s = montar({ ALMACEN: crearAlmacen() }), sinGoogle = () => s.pedir('POST', '/entrar', { correo: JEFA, clave: CLAVE });
+    await s.entrar('mal'); await s.entrar('mal'); assert.equal((await sinGoogle()).j.error, 'google'); assert.equal((await s.entrar('mal')).j.quedan, 2);
+    await s.entrar(); assert.equal((await s.entrar('mal')).j.quedan, 4);
+});
+
+test('en Gmail los puntos dan igual; cambiar el correo maestro cierra las sesiones; sin él no funciona', async () => {
+    const s = montar({ EDITOR_CORREO: 'la.jefa@gmail.com' }), con = google => s.pedir('POST', '/entrar', { correo: 'la.jefa@gmail.com', clave: CLAVE, google });
+    assert.equal((await con(s.google.acceso('lajefa@gmail.com'))).estado, 200); assert.equal((await con(s.google.acceso('lajefa@gmail.com.test'))).j.motivo, 'otra');
+    s.poner((await con(s.google.acceso('la.jefa@gmail.com'))).j.sesion); assert.equal((await s.pedir('GET', '/estado')).estado, 200);
+    s.env.EDITOR_CORREO = 'otro@gmail.com'; assert.equal((await s.pedir('GET', '/estado')).estado, 401);
+    for (const mal of [undefined, '', 'sin arroba']) { s.env.EDITOR_CORREO = mal; const r = await con(s.suyo); assert.equal(r.j.error, 'configuracion'); assert.match(r.j.mensaje, /EDITOR_CORREO/); }
+});
+
+test('a los demás editores no se les pide Google', async () => {
+    const s = await conAna(); s.google.caido = true; assert.equal((await s.comoAna()).estado, 200);
 });

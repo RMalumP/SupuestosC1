@@ -12,7 +12,8 @@ Qué comprueban (todo en un navegador real, sin enviar nada a Google):
              atajos de teclado, deslizar, «practicar», accesibilidad básica…
   menu       el menú, el buscador y «Mi estudio»
   editor     el editor de la web, de punta a punta: entrar, escribir, guardar, vista previa,
-             publicar, conflictos, borradores e imágenes (GitHub es de mentira: falso_github.js)
+             publicar, conflictos, borradores e imágenes (GitHub y Google son de mentira:
+             falso_github.js y falso_google.js)
   proyecto   lo del editor de la web que es de todos los supuestos: menú de inicio, normas, borrar,
              juntar lo cambiado en dos sitios y las cuentas de otros editores
   herramientas  el menú Herramientas del editor de la web: buscar y reemplazar, importar (texto,

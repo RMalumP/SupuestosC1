@@ -6,19 +6,28 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { crearGitHub, crearAlmacen, archivosDelProyecto } = require('./falso_github.js');
 
+const { crearGoogle } = require('./falso_google.js');
+
 const RAIZ = path.resolve(__dirname, '..');
-const CLAVE = 'una clave de prueba bien larga', API = 'https://editor-api.supuestosc1.com', CDN = 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/';
+const CLAVE = 'una clave de prueba bien larga', JEFA = 'jefa@correo.test', SESION = 'https://sesion.supuestosc1.com', API = 'https://editor-api.supuestosc1.com', CDN = 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/';
 const PYODIDE = process.env.PYODIDE_PATH || path.join(RAIZ, 'node_modules', 'pyodide');
 const deVerdad = globalThis.fetch;
 const TIPOS = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.zip': 'application/zip' };
 
-/* → {gh, env, ctx}: gh es el repositorio de mentira; env, la configuración del servidor */
+/* Google, uno para todas las pruebas: «cuenta» es la que se elige en su pantalla (null = se dice que no) */
+const google = crearGoogle();
+const irA = url => ({ status: 200, contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(url) + ')</script>' });      // Playwright no deja seguir un 302 inventado
+
+/* → {gh, env, ctx}: gh es el repositorio de mentira; env, la configuración del servidor.
+   Salvo con «sinGoogle», la web ya está conectada a Drive con la cuenta de la maestra */
 async function montar(navegador, BASE, opciones) {
     const o = opciones || {}, origen = new URL(BASE).origin, gh = o.gh || crearGitHub({ archivos: archivosDelProyecto(RAIZ) });
-    const env = o.env || { EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(48), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: origen, ALMACEN: crearAlmacen() };
+    const env = o.env || { EDITOR_CORREO: JEFA, EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(48), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: origen, ALMACEN: crearAlmacen() };
     const servidor = (await import(pathToFileURL(path.join(RAIZ, 'servidor', 'editor-worker.mjs')).href)).default;
-    globalThis.fetch = (u, op) => ['api.github.com', 'docs.google.com'].includes(new URL(u.url || u).hostname) ? gh.fetch(u, op) : deVerdad(u, op);
-    const ctx = await navegador.newContext(Object.assign({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce', serviceWorkers: 'block' }, o.contexto));
+    const sesion = (await import(pathToFileURL(path.join(RAIZ, 'servidor', 'worker.mjs')).href)).default, envSesion = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'x', CLAVE: 'c'.repeat(48), ORIGENES: origen };
+    const conectada = [{ origin: origen, localStorage: [{ name: 'supc1:sync-token', value: JSON.stringify({ t: google.acceso(JEFA), exp: Date.now() + 3600000 }) }] }];
+    globalThis.fetch = (u, op) => google.es(u.url || u) ? google.fetch(u, op) : ['api.github.com', 'docs.google.com'].includes(new URL(u.url || u).hostname) ? gh.fetch(u, op) : deVerdad(u, op);
+    const ctx = await navegador.newContext(Object.assign({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce', serviceWorkers: 'block' }, o.sinGoogle ? {} : { storageState: { cookies: [], origins: conectada } }, o.contexto));
     await ctx.route('**/*', async r => {
         const p = r.request(), u = new URL(p.url());
         if (u.origin === origen || u.protocol === 'blob:' || u.protocol === 'data:') return r.continue();
@@ -27,9 +36,14 @@ async function montar(navegador, BASE, opciones) {
             const cuerpo = p.postDataBuffer(), s = await servidor.fetch(new Request(u, { method: p.method(), headers: Object.assign({}, p.headers(), { origin: origen, 'cf-connecting-ip': '10.0.0.1' }), body: cuerpo && cuerpo.length ? cuerpo : undefined }), env);
             return r.fulfill({ status: s.status, headers: Object.fromEntries(s.headers), body: Buffer.from(await s.arrayBuffer()) });
         }
+        if (u.origin === SESION) {
+            const s = await sesion.fetch(new Request(u, { method: p.method(), headers: { origin: origen, 'content-type': 'application/json' }, body: p.postData() || undefined }), envSesion);
+            return r.fulfill(s.status === 302 ? irA(s.headers.get('Location')) : { status: s.status, headers: Object.fromEntries(s.headers), body: Buffer.from(await s.arrayBuffer()) });
+        }
+        if (u.hostname === 'accounts.google.com') { google.sugerida = u.searchParams.get('login_hint'); return r.fulfill(irA(u.searchParams.get('redirect_uri') + '?' + new URLSearchParams(Object.assign({ state: u.searchParams.get('state') }, google.cuenta ? { code: google.codigo(google.cuenta) } : { error: 'access_denied' })))); }
         return r.abort();
     });
-    return { gh, env, ctx };
+    return { gh, env, ctx, google };
 }
 async function pagina(ctx, BASE, ruta) {
     const pg = await ctx.newPage(); pg.setDefaultTimeout(6000); pg.errores = []; pg.on('pageerror', e => pg.errores.push(e.message));
@@ -37,7 +51,7 @@ async function pagina(ctx, BASE, ruta) {
     await pg.goto(BASE + 'editor/' + (ruta || '')); return pg;
 }
 async function entrar(pg, clave, correo) {
-    await pg.fill('input[type=email]', correo || ''); await pg.fill('input[type=password]', clave || CLAVE); await pg.click('form button[type=submit]');
+    await pg.fill('input[type=email]', correo || JEFA); await pg.fill('input[type=password]', clave || CLAVE); await pg.click('form button[type=submit]');
     if (!clave || correo) await pg.waitForSelector('.inicio .tarjeta, .dos, .una', { timeout: 120000 });
 }
 const datosDe = html => JSON.parse(/<script type="application\/json" id="datos-supuesto">([\s\S]*?)<\/script>/.exec(html)[1]);
@@ -57,4 +71,4 @@ function ayudas(grupo, registrar) {
     const guardado = pg => pg.waitForFunction(() => /^(Guardado|●)/.test(document.getElementById('estado').textContent) && !document.title.startsWith('●'));
     return Object.assign(a, { ver, probar, doc, estado, abrir, pestana, escribir, ventana, guardado });
 }
-module.exports = { montar, pagina, entrar, ayudas, datosDe, CLAVE };
+module.exports = { montar, pagina, entrar, ayudas, datosDe, CLAVE, JEFA };

@@ -6,7 +6,8 @@
    servidor lo tiene guardado y solo lo usa para quien ha entrado con su contraseña.
 
    Hay una cuenta maestra (la de EDITOR_CLAVE) y las de otros editores, que da de alta la
-   maestra desde el propio editor. Los otros editores publican en su rama
+   maestra desde el propio editor. Para entrar en la maestra no basta la contraseña: además hay
+   que estar conectado a Google Drive con la cuenta de EDITOR_CORREO (ver «exigirGoogle»). Los otros editores publican en su rama
    («editor-NOMBRE-AAAA-MM-DD») y, solo si la maestra lo permite, directo en la web.
 
    Qué NO se puede hacer aunque alguien consiga entrar: tocar otro repositorio, otra carpeta
@@ -15,17 +16,18 @@
 
    Configuración (en Cloudflare → el Worker → Settings → Variables and Secrets):
      EDITOR_CLAVE   (secreto) la contraseña de la cuenta maestra (14 caracteres o más)
-     EDITOR_CORREO  (secreto, opcional) el correo de la cuenta maestra; sin él se entra dejando el correo vacío
+     EDITOR_CORREO  (secreto) el correo de la cuenta maestra: el de la cuenta de Google que se le exige
      FIRMA          (secreto) 40 o más caracteres al azar; firma las sesiones y protege las contraseñas
      GITHUB_TOKEN   (secreto) permiso de GitHub limitado a este repositorio («Contents: read and write»)
      REPO           (texto)   usuario/repositorio
      ORIGENES       (texto)   webs desde las que se puede usar, separadas por comas
+     GOOGLE_CLIENT_ID (texto, opcional) solo si cambia el «clientId» de config/sync-config.js
      ALMACEN        (KV) las cuentas de los otros editores y los intentos fallidos. Sin él solo entra la maestra
    Pasos completos en servidor/LEEME-EDITOR.md.
 
    Rutas (todas menos «/» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
      GET  /                            comprueba que está configurado (no enseña ningún valor)
-     POST /entrar    {correo, clave, recordar} → {sesion, caduca, quien}
+     POST /entrar    {correo, clave, recordar, google?} → {sesion, caduca, quien}   («google»: el acceso a Drive, solo la maestra)
      POST /clave     {actual, nueva, recordar} → {sesion, caduca, quien}   (cambiar la propia)
      GET  /estado                      → {repo, principal, commit, ramas: [{nombre, commit}], quien}
      GET  /arbol?ref=rama  (o ?commit=…)  → {commit, archivos: {ruta: [huella, tamaño]}}
@@ -52,7 +54,7 @@ const MAX_IMAGEN = 8 * 1024 * 1024, MAX_TEXTO = 3 * 1024 * 1024, MAX_CAMBIOS = 2
 
 const RAMA_DIA = /^editor-(?:([a-z0-9]{1,20})-)?\d{4}-\d{2}-\d{2}$/;    // editor-FECHA (maestra) o editor-NOMBRE-FECHA
 const MIN_CLAVE = 10, MAX_CLAVE = 200, MAX_CUENTAS = 50;
-const HUELLA = /^[0-9a-f]{40}$/;
+const HUELLA = /^[0-9a-f]{40}$/, CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /* Lo único que se puede leer y escribir */
 const VISIBLES = /^(supuestos\/|datos\/|config\/)/;
 const PERMITIDAS = [
@@ -74,6 +76,7 @@ class Fallo extends Error {
 /* ───────── configuración ───────── */
 function faltaConfiguracion(env) {
     const f = [];
+    if (!CORREO.test(maestra(env).correo)) f.push('EDITOR_CORREO (el correo de tu cuenta de Google)');
     if (String(env.EDITOR_CLAVE || '').length < 14) f.push('EDITOR_CLAVE (14 caracteres o más)');
     if (String(env.FIRMA || '').length < 40) f.push('FIRMA (40 caracteres o más)');
     if (!env.GITHUB_TOKEN) f.push('GITHUB_TOKEN');
@@ -85,13 +88,13 @@ const origenes = env => String(env.ORIGENES || '').split(',').map(s => s.trim().
 
 /* ───────── sesión ─────────
    La sesión es una ficha firmada: hasta cuándo vale, de quién es y con qué contraseña se abrió.
-   Al cambiar una contraseña, las sesiones abiertas con la anterior dejan de valer. */
+   Al cambiar una contraseña (o el correo de la maestra), las sesiones de antes dejan de valer. */
 async function hmac(env, para, texto) {
     const h = await crypto.subtle.digest('SHA-256', enc.encode(env.FIRMA + '\n' + para));
     const k = await crypto.subtle.importKey('raw', h, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     return new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(texto)));
 }
-const marcaMaestra = async env => b64u((await hmac(env, 'maestra', env.EDITOR_CLAVE)).slice(0, 12));
+const marcaMaestra = async env => b64u((await hmac(env, 'maestra', env.EDITOR_CLAVE + '\n' + buzon(env.EDITOR_CORREO))).slice(0, 12));
 const alAzar = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
 
 async function crearSesion(env, persona, marca, recordar) {
@@ -160,7 +163,7 @@ async function listarCuentas(env) {
 }
 async function crearCuenta(env, b) {
     conAlmacen(env); const correo = correoLimpio(b.correo), nombre = nombreNuevo(b.nombre), clave = claveNueva(b.clave);
-    if (correo.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) throw new Fallo(400, 'correo', 'Ese correo no está bien escrito.');
+    if (correo.length > 120 || !CORREO.test(correo)) throw new Fallo(400, 'correo', 'Ese correo no está bien escrito.');
     const hay = await todasLasCuentas(env);
     if (correo === maestra(env).correo || hay.some(c => c.correo === correo) || await leerCuenta(env, correo)) throw new Fallo(409, 'ya_existe', 'Ya hay una cuenta con ese correo.');
     if (hay.length >= MAX_CUENTAS) throw new Fallo(400, 'muchas', 'No caben más de ' + MAX_CUENTAS + ' cuentas.');
@@ -186,6 +189,37 @@ async function borrarCuenta(env, b) {
     conAlmacen(env); const correo = correoLimpio(b.correo);
     await Promise.all(['c:', 'k:', 'u:'].map(x => env.ALMACEN.delete(x + correo)));
     return { borrada: correo };
+}
+
+/* ───────── la cuenta de Google de la maestra ─────────
+   La página manda el acceso temporal a Drive (el mismo que usa la sincronización de la web) y aquí se
+   le pregunta a Google, no a la página, dos cosas: que ese acceso se dio a ESTA web —si no, valdría el que
+   alguien hubiera dado a cualquier otra aplicación— y de qué cuenta es. Aquí no se guarda. */
+const GOOGLE_CLIENTE = '592644810471-sahcfa82q4vlaql6a01m1psh4vm3td7q.apps.googleusercontent.com';       // el «clientId» de config/sync-config.js: es público
+/* En Gmail los puntos dan igual: a.b@gmail.com y ab@gmail.com son la misma cuenta */
+function buzon(correo) {
+    const [quien, donde] = correoLimpio(correo).split('@');
+    return /^(gmail|googlemail)\.com$/.test(donde || '') ? quien.replace(/\./g, '') + '@gmail.com' : quien + '@' + donde;
+}
+async function preguntarAGoogle(url, op) {
+    let r; try { r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(8000) }, op)); } catch (e) { r = null; }
+    if (!r || r.status >= 500 || r.status === 429) throw new Fallo(502, 'google_red', 'Google no contesta y no se puede comprobar tu cuenta. Prueba otra vez en un minuto.');
+    if (!r.ok) return null;
+    try { return await r.json(); } catch (e) { return null; }
+}
+async function cuentaDeGoogle(env, acceso) {           // → el correo, o null si ese acceso no vale
+    if (typeof acceso !== 'string' || !/^[\w.~+/=-]{20,4000}$/.test(acceso)) return null;
+    const cliente = String(env.GOOGLE_CLIENT_ID || '').trim() || GOOGLE_CLIENTE, t = await preguntarAGoogle('https://oauth2.googleapis.com/tokeninfo', { method: 'POST', body: new URLSearchParams({ access_token: acceso }) });
+    if (!t || t.aud !== cliente || !(+t.expires_in > 0)) return null;
+    const d = await preguntarAGoogle('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + acceso } });
+    return d && d.user && typeof d.user.emailAddress === 'string' && CORREO.test(d.user.emailAddress) ? d.user.emailAddress : null;
+}
+async function exigirGoogle(env, acceso) {
+    const no = (motivo, texto) => new Fallo(403, 'google', texto, { motivo });
+    if (!acceso) throw no('falta', 'Falta comprobar tu cuenta de Google.');
+    const correo = await cuentaDeGoogle(env, acceso);
+    if (!correo) throw no('no_vale', 'La conexión con Google ya no vale.');
+    if (buzon(correo) !== buzon(env.EDITOR_CORREO)) throw no('otra', 'Estás en Google con otra cuenta, y con esa no se puede entrar aquí.');
 }
 
 /* ───────── intentos fallidos, por dirección de internet y por cuenta ───────── */
@@ -216,8 +250,8 @@ async function olvidarFallos(env, k, f) {
     if (f.n && env.ALMACEN) { try { await env.ALMACEN.delete('f:' + k); } catch (e) { /* idem */ } }
 }
 
-/* Comprueba correo y contraseña contando los fallos. Devuelve {persona, marca} */
-async function identificar(req, env, correo, clave) {
+/* Comprueba correo y contraseña contando los fallos (y, en la maestra, la cuenta de Google). Devuelve {persona, marca} */
+async function identificar(req, env, correo, clave, google) {
     const ip = desdeDonde(req), f = await leerFallos(env, ip, MAX_FALLOS), esMaestra = correo === maestra(env).correo;
     const deCuenta = esMaestra ? null : await leerFallos(env, 'cuenta ' + correo.slice(0, 120), MAX_FALLOS_CUENTA);
     let bien = null;
@@ -225,13 +259,14 @@ async function identificar(req, env, correo, clave) {
         if (esMaestra) bien = await mismaClave(clave, env.EDITOR_CLAVE) ? { persona: maestra(env), marca: await marcaMaestra(env) } : null;
         else if (env.ALMACEN) { const marca = await claveDe(env, correo, clave), c = marca && await leerCuenta(env, correo); if (c && c.activa) bien = { persona: comoPersona(c), marca }; else if (c) throw new Fallo(403, 'apagada', 'Esta cuenta está desactivada. Habla con quien lleva la web.'); }
     }
+    if (bien && esMaestra) await exigirGoogle(env, google);
     if (bien) { await olvidarFallos(env, ip, f); return bien; }
     const ahora = await anotarFallo(env, ip, f); if (deCuenta) await anotarFallo(env, 'cuenta ' + correo.slice(0, 120), deCuenta);
     await new Promise(ok => setTimeout(ok, 500));
     throw new Fallo(401, 'clave', 'El correo o la contraseña no son correctos.', { quedan: Math.max(0, MAX_FALLOS - ahora.n) });
 }
 async function entrar(req, env) {
-    const b = await leerJson(req, 4096), { persona, marca } = await identificar(req, env, correoLimpio(b.correo), b.clave);
+    const b = await leerJson(req, 8192), { persona, marca } = await identificar(req, env, correoLimpio(b.correo), b.clave, b.google);
     if (!persona.maestra) { try { await env.ALMACEN.put('u:' + persona.correo, String(Date.now())); } catch (e) { /* solo es para la lista */ } }
     return crearSesion(env, persona, marca, b.recordar);
 }

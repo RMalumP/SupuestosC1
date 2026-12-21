@@ -146,7 +146,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('descartar deja el proyecto como en GitHub, también su tarjeta del menú', async () => { await pg.click('text=Más ▾'); await pg.click('text=/^Descartar cambios/'); await ventana(pg, 'Descartar'); await pg.waitForSelector('.inicio'); return !await pg.$('[data-ruta*=autonomos]') && (await pg.textContent('.publicar')).trim() === 'Publicar'; });
 
     await probar('otra pestaña a la vez no puede editar, y se puede pasar a ella', async () => {
-        const p2 = await pagina(ctx, BASE); await p2.fill('input[type=password]', env.EDITOR_CLAVE); await p2.click('form button[type=submit]'); await p2.click('text=Usarlo aquí'); await p2.waitForSelector('.tarjeta', { timeout: 60000 }); await pg.waitForSelector('text=se ha abierto en otra pestaña'); await p2.close(); await pg.reload(); await pg.waitForSelector('.tarjeta', { timeout: 60000 });
+        const p2 = await pagina(ctx, BASE); await p2.fill('input[type=email]', env.EDITOR_CORREO); await p2.fill('input[type=password]', env.EDITOR_CLAVE); await p2.click('form button[type=submit]'); await p2.click('text=Usarlo aquí'); await p2.waitForSelector('.tarjeta', { timeout: 60000 }); await pg.waitForSelector('text=se ha abierto en otra pestaña'); await p2.close(); await pg.reload(); await pg.waitForSelector('.tarjeta', { timeout: 60000 });
     });
     await probar('si caduca la sesión, se pide la contraseña sin perder lo abierto', async () => {
         await abrir(pg, 'supuesto_1'); await pg.fill('.una input >> nth=0', 'SIGO AQUÍ'); await pg.keyboard.press('Control+S'); await guardado(pg); env.FIRMA = 'g'.repeat(48); await pg.click('.publicar'); await pg.waitForSelector('dialog[open] input[type=password]');
@@ -163,6 +163,6 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pestana(pm, 'preguntas'); await pm.click('.volver'); if (!await pm.isVisible('.izquierda')) return 'no se ve la lista'; await mira('lista de preguntas'); await pm.locator('.fila-lista').nth(3).click(); await pm.waitForFunction(() => /Pregunta 4/.test(document.querySelector('.titulo-ficha').textContent)); if (await pm.isVisible('.izquierda')) return 'sigue la lista';
         await pm.locator('.derecha .escribir').first().tap(); await pm.keyboard.type('Z'); return malas.length ? malas : (await doc(pm)).datos.preguntas[3].q.includes('Z');
     });
-    ver('móvil sin errores de JavaScript', !pm.errores.length, pm.errores);
+    ver('móvil sin errores de JavaScript', !pm.errores.filter(e => !/status of 403/.test(e)).length, pm.errores);      // el 403 es el servidor pidiendo la cuenta de Google
     await m.ctx.close();
 };

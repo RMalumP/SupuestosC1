@@ -35,7 +35,7 @@ Se tarda unos 15 minutos y solo se hace una vez.
 
    | Nombre         | Tipo   | Valor |
    |----------------|--------|-------|
-   | `EDITOR_CORREO`| Secret | tu correo: con él entras como **cuenta maestra** |
+   | `EDITOR_CORREO`| Secret | el correo de **tu cuenta de Google**: con él entras como **cuenta maestra**, y solo si estás en Google con esa misma cuenta |
    | `EDITOR_CLAVE` | Secret | tu contraseña: 14 caracteres o más. Mejor varias palabras sueltas |
    | `FIRMA`        | Secret | 40 o más caracteres al azar (de un generador de contraseñas). No hay que recordarla, pero **no la cambies**: las contraseñas de los demás editores dejarían de valer |
    | `GITHUB_TOKEN` | Secret | el `github_pat_…` del paso 1 |
@@ -53,9 +53,19 @@ Se tarda unos 15 minutos y solo se hace una vez.
 
 Abre `https://supuestosc1.com/editor/`. No sale en el menú de la web ni en los buscadores.
 
-**Para probarlo antes de fusionar la rama:** añade `,http://localhost:8000` al final de `ORIGENES`,
-baja la rama, ejecuta `python -m http.server 8000` en su carpeta y abre
-`http://localhost:8000/editor/`. Quita después esa dirección de `ORIGENES`.
+Escribe tu correo y tu contraseña. Como es la cuenta maestra, el servidor comprueba además que estás
+conectado a Google Drive con ese mismo correo:
+
+- **Si en ese navegador la web ya sincroniza con esa cuenta** («Mi estudio → Sincronizar»), entras sin
+  notar nada.
+- **Si no**, sale el botón **Entrar con Google**. Eliges tu cuenta, das el permiso (el mismo de la
+  sincronización: solo la carpeta oculta de la web) y, al volver, escribes otra vez la contraseña.
+
+No hay que configurar nada en Google: usa el identificador y el servidor de sesión que ya tiene la web.
+
+**Para probarlo antes de fusionar la rama:** añade `,http://localhost:8000` al final de `ORIGENES`, en
+este servidor y también en el de la sincronización con Drive (`servidor/LEEME.md`). Baja la rama, ejecuta `python -m http.server 8000` en su carpeta y abre
+`http://localhost:8000/editor/`. Quita después esa dirección de los dos `ORIGENES`.
 
 ---
 
@@ -100,6 +110,13 @@ El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos co
 
 ## Seguridad
 
+- **La cuenta maestra pide dos cosas**: la contraseña y estar en Google con el correo de `EDITOR_CORREO`.
+  Con solo una no se entra. Se lo pregunta a Google el servidor, no la página, y solo acepta permisos
+  dados a esta web. Se comprueba al entrar; después vale lo que dure la sesión.
+- **Protege esa cuenta de Google** con la verificación en dos pasos. Si la pierdes, cambia
+  `EDITOR_CORREO` en Cloudflare: se cierran las sesiones abiertas y desde entonces vale la nueva.
+- A los demás editores no se les pide Google: entran con su correo y su contraseña.
+
 - Cinco contraseñas mal puestas desde la misma conexión (o veinte contra la misma cuenta desde
   cualquier sitio): hay que esperar 15 minutos.
 - La sesión dura 12 horas, o 30 días si marcas «Recordar en este dispositivo».
@@ -116,6 +133,9 @@ El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos co
 |---|---|
 | No se puede conectar con el servidor del editor | Revisa el paso 2.4 y que la dirección de `editor/index.html` (dos sitios: `editor-api` y `connect-src`) sea la misma |
 | Para tener otros editores falta conectar el almacén | Paso 2.5 |
+| Estás en Google con otra cuenta | Pulsa «Entrar con Google» y elige la de `EDITOR_CORREO` |
+| Google no contesta | Es pasajero: espera un minuto. Mientras, el editor del ordenador funciona igual |
+| Al pulsar «Entrar con Google» sale «Dirección de vuelta no permitida» | Falta esa web en `ORIGENES` del servidor de la sincronización (`servidor/LEEME.md`) |
 | Esta web no puede usar el servidor del editor | Falta esa dirección en `ORIGENES` |
 | GitHub rechaza el permiso guardado | Ha caducado: repite el paso 1 y cambia `GITHUB_TOKEN` |
 | El permiso de GitHub no deja hacer esto | El permiso no es de este repositorio o no tiene «Contents: Read and write» |
