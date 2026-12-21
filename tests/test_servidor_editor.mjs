@@ -153,7 +153,7 @@ test('la cuenta maestra da de alta a otra persona, que entra con su correo', asy
     const s = await conAna();
     assert.deepEqual([s.ana.correo, s.ana.nombre, s.ana.alias, s.ana.directo, s.ana.activa], ['ana@correo.test', 'Ana Pérez', 'anaperez', false, true]);
     assert.doesNotMatch(JSON.stringify([...s.env.ALMACEN.m]), /la clave de ana/);
-    const e = await s.comoAna(); assert.deepEqual(e.j.quien, { maestra: false, correo: 'ana@correo.test', nombre: 'Ana Pérez', alias: 'anaperez', directo: false, google: false });
+    const e = await s.comoAna(); assert.deepEqual(e.j.quien, { maestra: false, correo: 'ana@correo.test', nombre: 'Ana Pérez', alias: 'anaperez', propone: false, directo: false, google: false });
     assert.equal((await s.pedir('GET', '/estado')).j.quien.alias, 'anaperez');
     s.poner(s.maestra); const l = (await s.pedir('GET', '/cuentas')).j; assert.equal(l.length, 1); assert.ok(l[0].ultimo > Date.now() - 5000); assert.equal(l[0].clave, undefined);
 });
@@ -276,4 +276,53 @@ test('a los demás editores no se les pide Google, salvo que la maestra lo marqu
     assert.equal((await cambiar({ nombre: 'Ana P.' })).google, true);                                                                                       // cambiar otra cosa no lo quita
     assert.equal((await cambiar({ google: false })).google, false); s.poner((await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: 'otra clave de ana' })).j.sesion); assert.equal((await s.pedir('GET', '/estado')).estado, 200);
     s.poner(s.maestra); assert.equal((await s.pedir('POST', '/cuentas', { correo: 'eva@correo.test', nombre: 'Eva', clave: 'la clave de eva', google: true })).j.google, true); assert.equal((await s.pedir('GET', '/cuentas')).j.find(c => c.nombre === 'Eva').google, true);
+});
+
+/* ───────── quien no sube nada a GitHub: manda los cambios a la maestra ───────── */
+async function conPropuesta() {
+    const s = await conAna(); s.poner(s.maestra); assert.equal((await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', directo: true, propone: true })).j.directo, false);
+    s.maestraDice = async (m, r, c) => { const antes = s.sesion(); s.poner(s.maestra); const x = await s.pedir(m, r, c); s.poner(antes); return x; };
+    await s.comoAna(); s.archivo = async t => { const r = await servidor.fetch(new Request('https://editor.test/enviar/archivo', { method: 'POST', headers: { Origin: ORIGEN, Authorization: 'Bearer ' + s.sesion(), 'CF-Connecting-IP': '10.7.7.7' }, body: Buffer.from(t) }), s.env); return (await r.json()).sha; };
+    s.base = s.gh.huella(HTML); return s;
+}
+const RUTA = 'supuestos/supuesto_1.html', escribe = p => /^(POST|PATCH|PUT|DELETE)/.test(p);
+
+test('quien propone no puede escribir nada en GitHub, ni aunque llame al servidor a mano', async () => {
+    const s = await conPropuesta(), antes = cabeza(s); s.gh.peticiones.length = 0;
+    const cambio = { mensaje: 'x', padre: antes, cambios: [{ ruta: RUTA, texto: HTML + ' colado' }] };
+    for (const rama of [PRINCIPAL, SUYA, DIA]) { const r = await s.pedir('POST', '/subir', Object.assign({ rama }, cambio)); assert.equal(r.estado, 403, rama); }
+    assert.equal((await s.pedir('POST', '/blob', { content: 'aaaa', encoding: 'base64' })).estado, 403);
+    const sha = await s.archivo(HTML + ' de Ana'); assert.equal(sha, s.gh.huella(HTML + ' de Ana')); assert.equal((await s.pedir('POST', '/enviar', { mensaje: 'Cambio la 1', cambios: [{ ruta: RUTA, sha, base: s.base }] })).estado, 200);
+    assert.deepEqual(s.gh.peticiones.filter(escribe), []); assert.equal(cabeza(s), antes); assert.equal(s.gh.refs.size, 1);
+    assert.deepEqual((await s.pedir('GET', '/estado')).j.ramas, []); assert.equal((await s.pedir('GET', '/envios')).estado, 403); assert.equal((await s.pedir('POST', '/envios/cerrar', { correo: 'ana@correo.test' })).estado, 403);
+});
+
+test('lo que manda le sale a la maestra, se acumula, se puede retirar y se cierra', async () => {
+    const s = await conPropuesta(), manda = async (mensaje, cambios) => (await s.pedir('POST', '/enviar', { mensaje, cambios })).j, FOTO = 'supuestos/img/supuesto_1/a.png';
+    assert.deepEqual((await s.maestraDice('GET', '/estado')).j.envios, []);
+    const uno = await s.archivo(HTML + ' uno'), dos = await s.archivo(HTML + ' dos'), foto = await s.archivo('una foto de mentira bien larga');
+    await manda('Primero', [{ ruta: RUTA, sha: uno, base: s.base }]); const otra = await s.archivo('una foto de mentira bien larga'); assert.equal(otra, foto);
+    const e = await manda('Segundo', [{ ruta: RUTA, sha: await s.archivo(HTML + ' dos'), base: s.base }, { ruta: FOTO, sha: foto, base: null }]); assert.deepEqual(e.cambios.map(c => c.mensaje), ['Segundo', 'Primero']);
+    assert.deepEqual((await s.pedir('GET', '/estado')).j.envio.archivos[RUTA], { sha: dos, base: s.base, tam: Buffer.byteLength(HTML + ' dos') });
+    assert.deepEqual([...s.env.ALMACEN.m.keys()].filter(k => k.startsWith('a:')).sort(), [dos, foto].sort().map(h => 'a:ana@correo.test:' + h));            // lo sustituido se borra
+    const m = (await s.maestraDice('GET', '/estado')).j; assert.equal(m.envios.length, 1); assert.equal(m.envios[0].nombre, 'Ana Pérez'); assert.equal(m.envios[0].n, 2);
+    const [x] = (await s.maestraDice('GET', '/envios')).j; assert.equal(x.correo, 'ana@correo.test'); assert.equal((await s.maestraDice('GET', '/envios/archivo?' + new URLSearchParams({ correo: x.correo, sha: dos }))).j, HTML + ' dos'); assert.equal((await s.pedir('GET', '/enviar/archivo?sha=' + dos)).j, HTML + ' dos');
+    /* si manda más mientras se revisa, no se cierra sin verlo */
+    const viejo = x.fecha; const ahora = Date.now; Date.now = () => ahora() + 5000; try { await manda('Tercero', [{ ruta: FOTO, retirar: true }, { ruta: 'supuestos/supuesto_9.html', sha: uno === dos ? dos : await s.archivo(HTML + ' nueve'), base: null }]); } finally { Date.now = ahora; }
+    const c = await s.maestraDice('POST', '/envios/cerrar', { correo: x.correo, fecha: viejo }); assert.equal(c.estado, 409); assert.equal(c.j.error, 'ha_cambiado');
+    const [y] = (await s.maestraDice('GET', '/envios')).j; assert.deepEqual(Object.keys(y.archivos).sort(), [RUTA, 'supuestos/supuesto_9.html']);
+    assert.equal((await s.maestraDice('POST', '/envios/cerrar', { correo: y.correo, fecha: y.fecha })).estado, 200); assert.equal((await s.pedir('GET', '/estado')).j.envio, null); assert.equal([...s.env.ALMACEN.m.keys()].filter(k => /^[ae]:/.test(k)).length, 0);
+    /* retirarlo todo es como no haber mandado nada; un borrado también se manda */
+    await manda('Borro', [{ ruta: RUTA, sha: null, base: s.base }]); assert.equal((await s.maestraDice('GET', '/envios')).j[0].archivos[RUTA].sha, null); assert.equal(await manda('', [{ ruta: RUTA, retirar: true }]), null); assert.deepEqual((await s.maestraDice('GET', '/envios')).j, []);
+});
+
+test('envíos que no valen', async () => {
+    const s = await conPropuesta(), sha = await s.archivo(HTML + ' x'), manda = (cambios, mensaje) => s.pedir('POST', '/enviar', { mensaje: mensaje === undefined ? 'm' : mensaje, cambios });
+    for (const ruta of ['config/version.js', 'index.html', 'js/app.js', 'supuestos/../index.html', '.github/workflows/x.yml', undefined]) assert.equal((await manda([{ ruta, sha, base: null }])).j.error, 'ruta', String(ruta));
+    assert.equal((await manda([{ ruta: RUTA, sha: 'zz', base: null }])).j.error, 'huella'); assert.equal((await manda([{ ruta: RUTA, sha: 'a'.repeat(40), base: null }])).j.error, 'falta_archivo');
+    assert.equal((await manda([])).j.error, 'cambios'); assert.equal((await manda([{ ruta: RUTA, sha, base: null }], '')).j.error, 'mensaje'); assert.equal((await s.maestraDice('GET', '/envios')).j.length, 0);
+    assert.equal((await s.maestraDice('POST', '/enviar', { mensaje: 'm', cambios: [{ ruta: RUTA, sha, base: null }] })).estado, 403);
+    /* al pasarla a «publica en su rama» deja de mandar y puede publicar */
+    await s.maestraDice('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', propone: false }); assert.equal((await manda([{ ruta: RUTA, sha, base: null }])).estado, 403);
+    assert.equal((await s.pedir('POST', '/subir', { rama: SUYA, mensaje: 'x', padre: cabeza(s), cambios: [{ ruta: RUTA, texto: HTML + ' en su rama' }] })).estado, 200);
 });

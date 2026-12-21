@@ -567,14 +567,35 @@ def sugerir_hechos(pregunta, enunciado, maximo=2, minimo=0.12):
 
 
 # ── F8 · qué cambia entre dos versiones de un supuesto ───────────────
-def comparar_versiones(antes, ahora):
+def comparar_versiones(antes, ahora, detalle=None):
     """Líneas legibles con lo que cambió de `antes` a `ahora` (preguntas añadidas,
-    quitadas o cambiadas, enunciados, bloques y datos generales)."""
+    quitadas o cambiadas, enunciados, bloques y datos generales).
+    En `detalle` (un diccionario) deja, por número de línea, [(qué, cómo estaba, cómo queda)]."""
     def plano(t):
         return " ".join(re.sub(r"<[^>]+>", " ", str(t or "")).split())
 
     def distinto(x, y, k):
         return (x.get(k) or None) != (y.get(k) or None)         # que falte y que esté vacío es lo mismo
+
+    def seguido(t):                                             # para leerlo: «<b>más</b>.» es «más.», no «más .»
+        return " ".join(re.sub(r"<[^>]+>", "", re.sub(r"<\s*(?:br|/p|/li|/div)\b[^>]*>", " ", str(t or ""))).split())
+
+    def valor(p, k):
+        if k == "a":
+            return "  ·  ".join("%s) %s" % (LETRAS[i].lower(), seguido(t)) for i, t in enumerate(p.get("a") or []))
+        return ", ".join(LETRAS[i] for i in p.get("correctas") or []) if k == "correctas" else seguido(p.get(k))
+
+    def frases(e):
+        res = [seguido(e.get("title"))]
+        for f in e.get("factBlocks") or []:
+            res += [seguido(f.get("title"))] + [seguido(t) for t in f.get("paragraphs") or []]
+        for f in e.get("timeline") or []:
+            res.append(" ".join(seguido(v) for v in f.values() if isinstance(v, str)))
+        return [t for t in res if t]
+
+    def anotar(cosas):
+        if detalle is not None and cosas:
+            detalle[len(lineas) - 1] = cosas
 
     lineas = []
     ca, cb = antes.get("config") or {}, ahora.get("config") or {}
@@ -609,12 +630,16 @@ def comparar_versiones(antes, ahora):
         elif json.dumps(ea[i], sort_keys=True) != json.dumps(eb[i], sort_keys=True):
             cambios = [k for k in sorted(set(ea[i]) | set(eb[i])) if ea[i].get(k) != eb[i].get(k)]
             lineas.append("Enunciado %s: cambia %s" % (i, ", ".join(cambios)))
+            fa, fb = frases(ea[i]), frases(eb[i])
+            anotar([("", " ".join(fa[a:b]), " ".join(fb[c:d])) for op, a, b, c, d in
+                    difflib.SequenceMatcher(None, fa, fb, autojunk=False).get_opcodes() if op != "equal"])
     for i in ea:
         if i not in eb:
             lineas.append("Enunciado %s: quitado" % i)
 
     pa, pb = antes.get("preguntas") or [], ahora.get("preguntas") or []
     clave_a = [plano(p.get("q")) for p in pa]
+    claves_b = {plano(p.get("q")) for p in pb}                  # si sigue en otro sitio, es que se ha movido
     usadas = set()
     nombres = {"q": "texto", "a": "opciones", "correctas": "correcta", "law": "motivación", "tip": "consejo",
                "bloqueId": "bloque", "statementId": "enunciado", "tag": "etiqueta", "multiple": "múltiple",
@@ -622,10 +647,11 @@ def comparar_versiones(antes, ahora):
                "imgsLaw": "imágenes de la motivación"}
     for n, p in enumerate(pb):
         q = plano(p.get("q"))
-        # la misma pregunta: igual texto, o la que estaba en el mismo sitio
+        # la misma pregunta: igual texto, o la que estaba en el mismo sitio si se parece o tiene las mismas opciones
         j = next((k for k, t in enumerate(clave_a) if t == q and k not in usadas), None)
-        if j is None and n < len(pa) and n not in usadas and \
-                difflib.SequenceMatcher(None, clave_a[n], q).ratio() > 0.6:
+        if j is None and n < len(pa) and n not in usadas and clave_a[n] not in claves_b and (
+                (any(p.get("a") or []) and pa[n].get("a") == p.get("a")) or
+                difflib.SequenceMatcher(None, clave_a[n], q).ratio() > 0.6):
             j = n
         if j is None:
             lineas.append("Pregunta %d: nueva · %s" % (n + 1, q[:70]))
@@ -636,6 +662,8 @@ def comparar_versiones(antes, ahora):
         if cambios:
             lineas.append("Pregunta %d%s: cambia %s · %s" % (
                 n + 1, "" if j == n else " (antes %d)" % (j + 1), ", ".join(cambios), q[:60]))
+            anotar([(nombres[k], valor(pa[j], k), valor(p, k)) for k in ("q", "a", "correctas", "law", "tip", "tag")
+                    if distinto(pa[j], p, k)])
         elif j != n:
             lineas.append("Pregunta %d: movida (antes %d)" % (n + 1, j + 1))
     for k, p in enumerate(pa):

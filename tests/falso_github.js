@@ -88,11 +88,11 @@ function crearGitHub(opciones) {
 
 /* El almacén (KV de Cloudflare) de mentira */
 function crearAlmacen() {
-    const m = new Map(), fichas = new Map(), leer = (k, tipo) => !m.has(k) ? null : tipo === 'json' ? JSON.parse(m.get(k)) : m.get(k);
+    const m = new Map(), fichas = new Map(), leer = (k, tipo) => !m.has(k) ? null : tipo === 'json' ? JSON.parse(m.get(k)) : tipo === 'arrayBuffer' ? new Uint8Array(Buffer.from(m.get(k))).buffer : m.get(k);
     return {
         m, fichas, get: async (k, tipo) => leer(k, tipo), delete: async k => { m.delete(k); fichas.delete(k); },
         getWithMetadata: async k => ({ value: leer(k), metadata: fichas.get(k) || null }),
-        put: async (k, v, o) => { const f = o && o.metadata; if (f && Buffer.byteLength(JSON.stringify(f)) > 1024) throw new Error('metadata de más de 1024 bytes'); m.set(k, String(v)); if (f) fichas.set(k, JSON.parse(JSON.stringify(f))); else fichas.delete(k); },
+        put: async (k, v, o) => { const f = o && o.metadata; if (f && Buffer.byteLength(JSON.stringify(f)) > 1024) throw new Error('metadata de más de 1024 bytes'); m.set(k, ArrayBuffer.isView(v) ? Buffer.from(v) : String(v)); if (f) fichas.set(k, JSON.parse(JSON.stringify(f))); else fichas.delete(k); },
         list: async o => { const todas = [...m.keys()].filter(k => k.startsWith(o.prefix)).sort(), i = +(o.cursor || 0), n = 1000, fin = i + n >= todas.length; return { keys: todas.slice(i, i + n).map(name => Object.assign({ name }, fichas.has(name) && { metadata: fichas.get(name) })), list_complete: fin, cursor: fin ? undefined : String(i + n) }; }
     };
 }

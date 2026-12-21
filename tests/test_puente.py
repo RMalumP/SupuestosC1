@@ -541,6 +541,63 @@ class Herramientas(unittest.TestCase):
         d, _ir = operar(cambiado, "poner_datos", nuevos=r["datos"], mensaje="Vale")
         self.assertEqual(como_js(d), como_js(self.d))
 
+    def test_revisar_la_pagina_que_manda_otra_persona(self):
+        web = (puente.RAIZ / "supuestos" / "supuesto_3.html").read_text(encoding="utf-8")
+        self.assertEqual(llamar("revisar_pagina", html=web, web=web)["cambios"], [])
+        d = json.loads(json.dumps(self._datos_de(web)))
+        d["preguntas"][1]["q"] = "¿Otra cosa?"
+        d["preguntas"][1]["correctas"] = [2]
+        d["enunciados"][0]["factBlocks"][0]["paragraphs"].append("Un hecho <b>más</b>.")
+        suya = self._con_datos(web, d)
+        r = llamar("revisar_pagina", html=suya, web=web)
+        self.assertEqual(r["graves"], [])
+        frase, = [c for c in r["cambios"] if c["texto"].startswith("Enunciado")]
+        self.assertEqual(frase["detalle"], [["", "", "Un hecho más."]])
+        # reescrita del todo, pero con las mismas opciones: es la misma, y se ve cómo estaba y cómo queda
+        q, = [c for c in r["cambios"] if c["texto"].startswith("Pregunta")]
+        self.assertIn("Pregunta 2: cambia texto, correcta", q["texto"])
+        self.assertEqual(q["detalle"][0][2], "¿Otra cosa?")
+        self.assertEqual(q["detalle"][1], ["correcta", "A", "C"])
+        # se publica nuestro armazón: de la suya solo entran los datos
+        colada = suya.replace("</body>", "<script>robar()</script></body>")
+        r = llamar("revisar_pagina", html=colada, web=web)
+        self.assertNotIn("robar()", r["html"])
+        self.assertIn("Un hecho <b>más</b>.", json.dumps(self._datos_de(r["html"]), ensure_ascii=False))
+        for malo in ("<img src=x onerror=alert(1)>", "<b onclick=x>a</b>", "<script>x</script>", '<a href="javascript:x">a</a>'):
+            d["preguntas"][0]["law"] = malo
+            self.assertTrue(any("código" in g for g in llamar("revisar_pagina", html=self._con_datos(web, d), web=web)["graves"]), malo)
+
+    def test_revisar_detalle_y_supuesto_nuevo(self):
+        web = (puente.RAIZ / "supuestos" / "supuesto_3.html").read_text(encoding="utf-8")
+        d = self._datos_de(web)
+        antes = d["preguntas"][0]["q"]
+        d["preguntas"][0].update(q=antes + " (revisada)", tip="Un consejo nuevo")
+        r = llamar("revisar_pagina", html=self._con_datos(web, d), web=web)
+        self.assertEqual(len(r["cambios"]), 1)
+        que = {x[0]: x[1:] for x in r["cambios"][0]["detalle"]}
+        self.assertTrue(que["texto"][1].endswith("(revisada)"))
+        self.assertEqual(que["consejo"][1], "Un consejo nuevo")
+        r = llamar("revisar_pagina", html=web)
+        self.assertIn("Supuesto nuevo", r["cambios"][0]["texto"])
+        self.assertEqual(self._datos_de(r["html"])["preguntas"], self._datos_de(web)["preguntas"])
+
+    def test_ningun_supuesto_de_la_web_parece_llevar_codigo(self):
+        for p in sorted((puente.RAIZ / "supuestos").glob("*.html")):
+            t = p.read_text(encoding="utf-8")
+            self.assertFalse([g for g in llamar("revisar_pagina", html=t, web=t)["graves"] if "código" in g], p.name)
+
+    def _datos_de(self, html):
+        import datos_html as dh
+        with tempfile.TemporaryDirectory() as c:
+            p = Path(c) / "x.html"
+            p.write_text(html, encoding="utf-8")
+            return dh.leer_html(p)[0]
+
+    def _con_datos(self, html, datos):
+        import datos_html as dh
+        with tempfile.TemporaryDirectory() as c:
+            return dh.escribir_html(Path(c) / "x.html", html, datos, "json", copia=False)
+
     def test_simulacro(self):
         f = llamar("simulacro_fuentes")
         self.assertEqual(len(f), len(list((RAIZ / "supuestos").glob("*.html"))))

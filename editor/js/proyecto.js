@@ -4,17 +4,22 @@
      locales   lo guardado en este navegador: {ruta: {bytes, sha, base, subido}}
                base    huella que tenía el archivo en GitHub cuando se empezó a cambiar
                subido  {rama: huella} lo último que se ha publicado desde aquí en cada rama
+     envio     (quien no sube a GitHub) lo que ha mandado a revisar: {archivos: {ruta: {sha, base}}, …}
+     envios    (la maestra) quién le ha mandado cambios
    Las huellas son las de git, así «es igual que en GitHub» se sabe sin bajar nada. */
 import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
 
-export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ramas: [], locales: new Map(), quien: api.quien() };
+export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ramas: [], locales: new Map(), quien: api.quien(), envio: null, envios: [] };
+const ENVIO = 'envío', enviado = ruta => p.quien.propone && p.envio ? p.envio.archivos[ruta] : undefined;      // no puede ser el nombre de una rama
 const enPython = new Map();                                           // ruta → huella de lo que tiene Python en su copia
 const DE_TEXTO = r => /^supuestos\/[^/]+\.html$/.test(r) || /^datos\/[^/]+\.js$/.test(r) || r === 'config/version.js' || r === 'config/impugnaciones-config.js';
 const huellaGitHub = r => (p.arbol[r] || [null])[0];
 /* Huella de lo que se ve aquí: lo guardado en este navegador o, si no, lo de GitHub */
 export const huellaAqui = r => p.locales.has(r) ? p.locales.get(r).sha : huellaGitHub(r);
+/* Qué hay que hacer para que lo guardado llegue a la web */
+export const comoSale = () => p.quien.propone ? 'Para mandarlo a revisión, pulsa «Enviar».' : 'Para que salga en la web, pulsa «Publicar».';
 export const hoy = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 export const ramaDia = () => 'editor-' + (p.quien.alias ? p.quien.alias + '-' : '') + hoy();
 
@@ -60,10 +65,10 @@ async function juntarLocal(x, alli, rama) {
 /* Vuelve a mirar GitHub. Lo guardado aquí se respeta; lo que ya es igual que allí deja de contar como cambio.
    Devuelve lo que se ha tenido que juntar: [{ruta, choques}] */
 export async function actualizar(rama, avance) {
-    const e = await api.estado(), juntados = []; p.repo = e.repo; p.principal = e.principal; p.ramas = e.ramas; p.quien = e.quien;
+    const e = await api.estado(), juntados = []; p.repo = e.repo; p.principal = e.principal; p.ramas = e.ramas; p.quien = e.quien; p.envio = e.envio || null; p.envios = e.envios || [];
     const quiero = rama || p.rama || e.principal, existe = quiero === e.principal || e.ramas.some(r => r.nombre === quiero);
     p.rama = existe ? quiero : e.principal;
-    const a = await api.arbol(p.rama); p.commit = a.commit; p.arbol = a.archivos;
+    const a = await api.arbol(p.rama); p.commit = a.commit; p.arbol = a.archivos; await recuperarEnvio();
     for (const x of [...p.locales.values()]) {
         const alli = huellaGitHub(x.ruta), j = await juntarLocal(x, alli, p.rama);
         if (j) { Object.assign(x, { bytes: j.bytes, sha: j.sha, base: alli }); await almacen.poner('locales', x); juntados.push({ ruta: x.ruta, choques: j.choques }); }
@@ -73,6 +78,15 @@ export async function actualizar(rama, avance) {
     const vivos = new Set(Object.values(p.arbol).map(x => x[0])); almacen.claves('blobs').then(ks => ks.filter(k => !vivos.has(k)).forEach(k => almacen.quitar('blobs', k))).catch(() => {});
     return juntados;
 }
+/* Lo que ya se mandó a revisar se sigue viendo en cualquier ordenador, salvo que aquí se haya cambiado después */
+async function recuperarEnvio() {
+    for (const [ruta, f] of Object.entries(p.quien.propone && p.envio ? p.envio.archivos : {})) {
+        const x = p.locales.get(ruta); if (f.sha === huellaGitHub(ruta) || (x && (x.sha === f.sha || x.sha !== (x.subido || {})[ENVIO]))) continue;
+        const n = { ruta, sha: f.sha, base: f.base, bytes: f.sha ? await api.miArchivo(f.sha) : null, subido: { [ENVIO]: f.sha }, t: Date.now() };
+        p.locales.set(ruta, n); await almacen.poner('locales', n);
+    }
+}
+async function retirar(rutas) { const l = rutas.filter(r => enviado(r)); if (l.length) p.envio = await api.enviar({ cambios: l.map(ruta => ({ ruta, retirar: true })) }); }
 async function olvidar(ruta) { p.locales.delete(ruta); await almacen.quitar('locales', ruta); }
 
 /* Las imágenes solo se bajan al abrir su supuesto */
@@ -82,34 +96,42 @@ export async function imagenesDeDatos(datos) { for (const n of new Set([...JSON.
 
 /* Python ha escrito en su copia: lo que cambia respecto a GitHub se guarda en este navegador */
 export async function recoger(cambios) {
+    const iguales = [];
     for (const [ruta, sha] of Object.entries(cambios || {})) {
         const antes = p.locales.get(ruta), base = antes ? antes.base : huellaGitHub(ruta);
         if (sha) enPython.set(ruta, sha); else enPython.delete(ruta);
-        if (sha === huellaGitHub(ruta)) { await olvidar(ruta); continue; }
+        if (sha === huellaGitHub(ruta)) { await olvidar(ruta); iguales.push(ruta); continue; }
         const x = { ruta, sha, base, bytes: sha ? await py.leer(ruta) : null, subido: antes ? antes.subido : {}, t: Date.now() };
         p.locales.set(ruta, x); await almacen.poner('locales', x);
     }
+    await retirar(iguales).catch(() => {});                                // sin conexión: se retirará al enviar o al descartar
 }
 /* Tira lo guardado aquí de unos archivos y vuelve a lo que hay en GitHub */
-export async function descartar(rutas) { for (const r of rutas) await olvidar(r); await llevar(rutas); }
+export async function descartar(rutas) { await retirar(rutas); for (const r of rutas) await olvidar(r); await llevar(rutas); }
 /* Lo mismo con un supuesto entero: la página, sus imágenes y su tarjeta del menú */
 export async function descartarSupuesto(ruta) {
     const n = ruta.slice(10, -5); await descartar([...p.locales.keys()].filter(r => r === ruta || r.startsWith('supuestos/img/' + n + '/')));
     if (p.locales.has(MENU) && p.arbol[MENU]) await recoger((await py.llamar('menu_restaurar', { archivo: n, original: deBytes(await bajar(huellaGitHub(MENU))) })).cambios);
+    const f = enviado(MENU), x = p.locales.get(MENU); if (f && x && f.sha !== x.sha) await enviar({ rutas: [MENU], mensaje: 'Retiro lo de ' + n, avance: () => {} });      // el menú ya mandado llevaba su tarjeta cambiada
 }
 /* GitHub ha cambiado un archivo que aquí también está cambiado */
 export const chocaAlAbrir = ruta => { const x = p.locales.get(ruta); return !!x && x.base !== huellaGitHub(ruta) && !Object.values(x.subido || {}).includes(huellaGitHub(ruta)); };
-export const estadoDe = ruta => { const x = p.locales.get(ruta); return !x ? '' : Object.values(x.subido || {}).includes(x.sha) ? 'subido' : 'pendiente'; };
+export const estadoDe = ruta => { const x = p.locales.get(ruta), f = enviado(ruta); if (x && p.quien.propone) return f && f.sha === x.sha ? 'subido' : 'pendiente'; return !x ? '' : Object.values(x.subido || {}).includes(x.sha) ? 'subido' : 'pendiente'; };
 
 /* ───────── publicar ───────── */
 export function destinos() {
+    if (p.quien.propone) return [{ clave: 'envio', rama: ENVIO }];
     const d = [{ clave: 'dia', rama: ramaDia() }];
     if (p.rama !== p.principal && p.rama !== ramaDia()) d.push({ clave: 'actual', rama: p.rama });
     return p.quien.directo ? d.concat({ clave: 'principal', rama: p.principal }) : d;
 }
 /* Cómo está la rama donde se va a publicar: {nueva, commit, archivos}. Una rama del día que no existe sale de la publicada. */
 export async function mirar(rama) {
-    const e = await api.estado(); p.ramas = e.ramas;
+    const e = await api.estado(); p.ramas = e.ramas; p.envio = e.envio || null;
+    if (rama === ENVIO) {                                                  // se compara con lo ya mandado; si la web ha cambiado, lo verá quien lo revise
+        const archivos = {}; for (const x of p.locales.values()) { const f = enviado(x.ruta), s = f ? f.sha : x.base; if (s) archivos[x.ruta] = [s, 0]; }
+        return { rama, nueva: false, archivos, juntos: {} };
+    }
     const nueva = rama !== e.principal && !e.ramas.some(r => r.nombre === rama), a = await api.arbol(nueva ? e.principal : rama);
     const juntos = {}; for (const x of p.locales.values()) { const j = await juntarLocal(x, (a.archivos[x.ruta] || [null])[0], rama); if (j) juntos[x.ruta] = j; }
     return { rama, nueva, commit: a.commit, archivos: a.archivos, juntos };
@@ -135,7 +157,15 @@ export const textoDe = async sha => deBytes(await bajar(sha));
 /* La versión que toca, contando desde la más alta de esos árboles */
 const siguienteVersion = async arboles => py.llamar('version_siguiente', { textos: await Promise.all([...new Set(arboles.map(a => a[VERSION][0]))].map(async s => deBytes(await bajar(s)))) });
 
+async function enviar({ rutas, mensaje, avance }) {
+    const lista = rutas.map(r => p.locales.get(r)).filter(Boolean);
+    for (const x of lista) if (x.sha) { avance('Enviando ' + x.ruta.split('/').pop() + '…'); await api.enviarArchivo(x.bytes); }
+    p.envio = await api.enviar({ mensaje, cambios: lista.map(x => ({ ruta: x.ruta, sha: x.sha || null, base: x.base || null })) });
+    for (const x of lista) { x.subido = Object.assign({}, x.subido, { [ENVIO]: x.sha }); await almacen.poner('locales', x); }
+    return { version: null };
+}
 export async function publicar({ destino, rutas, mensaje, subirVersion, avance }) {
+    if (destino.rama === ENVIO) return enviar({ rutas, mensaje, avance });
     const cambios = [], lista = rutas.map(r => p.locales.get(r)).filter(Boolean), juntos = lista.filter(x => destino.juntos[x.ruta]);
     for (const x of lista) {
         if (!x.sha) { if (destino.archivos[x.ruta]) cambios.push({ ruta: x.ruta, borrar: true }); continue; }
@@ -156,24 +186,53 @@ export async function publicar({ destino, rutas, mensaje, subirVersion, avance }
     return Object.assign(r, { version });
 }
 
-/* ───────── pasar a la web lo publicado en una rama (solo la maestra) ─────────
+/* ───────── pasar a la web lo de una rama o lo que ha mandado un editor (solo la maestra) ─────────
    Se comparan tres versiones: la de partida, la de la rama y la de la web. Lo que solo ha cambiado la rama
    entra tal cual; el menú y las normas se juntan; si un supuesto ha cambiado en los dos sitios, se pregunta. */
+async function completar(f, w, b, leer, ajena) {
+    if (f.choca && JUNTABLES.includes(f.ruta) && w && leer && b) { try { const j = await juntar(f.ruta, await bajar(b), await bajar(w), await leer()); Object.assign(f, { texto: deBytes(j.bytes), junta: true, choques: j.choques, choca: j.choques.length > 0 }); } catch (e) { /* se pregunta */ } }
+    /* de la página de otra persona se publican solo los datos, dentro de nuestra plantilla */
+    if (leer && /\.html$/.test(f.ruta)) { try { const r = await py.llamar('revisar_pagina', { html: deBytes(await leer()), web: w ? await textoDe(w) : null, ajena }); f.cambios = r.cambios; f.graves = r.graves; if (ajena) f.texto = r.html; } catch (e) { f.graves = ['no se puede leer (' + e.message + ')']; } }
+}
+/* Lo que ha mandado un editor que no sube a GitHub: está en el almacén del servidor, no en una rama */
+export async function revisarEnvio(e) {
+    const web = await api.arbol(p.principal), filas = [];
+    for (const [ruta, x] of Object.entries(e.archivos)) {
+        const w = (web.archivos[ruta] || [null])[0]; if (w === x.sha) continue;
+        const f = { ruta, tipo: !x.sha ? 'borrado' : x.base ? 'modificado' : 'nuevo', sha: x.sha, web: w, base: x.base, choca: w !== x.base, choques: [], bytes: x.sha ? await api.archivoDeEnvio(e.correo, x.sha) : null };
+        await completar(f, w, x.base, x.sha ? async () => f.bytes : null, true); if (x.sha && f.texto === undefined && !esImagen(ruta)) f.texto = deBytes(f.bytes); filas.push(f);
+    }
+    return { envio: e, rama: e.nombre, web, filas, cambios: e.cambios, fuera: [] };
+}
+async function huellaGit(bytes) {
+    const t = new Uint8Array(await new Blob(['blob ' + bytes.length + '\0', bytes]).arrayBuffer()); return [...new Uint8Array(await crypto.subtle.digest('SHA-1', t))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+/* Lo pone en este navegador como si lo hubiera cambiado la maestra: así lo ve, lo retoca y lo publica ella */
+export const pisaria = r => r.filas.map(f => f.ruta).filter(x => p.locales.has(x));
+export async function tomarEnvio(r) {
+    for (const f of r.filas) {
+        const bytes = f.sha ? (f.texto === undefined ? f.bytes : new TextEncoder().encode(f.texto)) : null;
+        const x = { ruta: f.ruta, sha: bytes ? await huellaGit(bytes) : null, base: f.junta ? f.web : f.base, bytes, subido: {}, t: Date.now() }; p.locales.set(f.ruta, x); await almacen.poner('locales', x);
+    }
+    await llevar(r.filas.map(f => f.ruta));
+}
+export async function cerrarEnvio(e) { await api.cerrarEnvio({ correo: e.correo, fecha: e.fecha }); p.envios = p.envios.filter(x => x.alias !== e.alias); }
 export async function revisarRama(rama) {
     const c = await api.comparar(rama); if (c.cortado) throw new Error('Esa rama cambia demasiados archivos: fusiónala en GitHub.');
     const [web, suya, base] = [await api.arbol(p.principal), await api.arbol(rama), await api.arbolDe(c.base)], de = (a, r) => (a.archivos[r] || [null])[0], filas = [];
     for (const ruta of c.archivos.filter(r => r !== VERSION)) {
         const w = de(web, ruta), s = de(suya, ruta), b = de(base, ruta); if (w === s) continue;
         const f = { ruta, tipo: !s ? 'borrado' : b ? 'modificado' : 'nuevo', sha: s, choca: w !== b, choques: [] };
-        if (f.choca && JUNTABLES.includes(ruta) && w && s && b) { try { const j = await juntar(ruta, await bajar(b), await bajar(w), await bajar(s)); Object.assign(f, { texto: deBytes(j.bytes), junta: true, choques: j.choques, choca: j.choques.length > 0 }); } catch (e) { /* se pregunta */ } }
-        filas.push(f);
+        await completar(f, w, b, s ? () => bajar(s) : null, /^editor-.+-\d{4}-\d\d-\d\d$/.test(rama)); filas.push(f);
     }
     return { rama, web, suya, filas, cambios: c.cambios, fuera: c.fuera, enlace: c.enlace };
 }
 /* rutas: las que entran en la web. La rama queda como pasada aunque alguna no entre. */
 export async function pasarALaWeb(r, rutas) {
-    const cambios = r.filas.filter(f => rutas.includes(f.ruta)).map(f => f.tipo === 'borrado' ? { ruta: f.ruta, borrar: true } : f.junta ? { ruta: f.ruta, texto: f.texto } : { ruta: f.ruta, sha: f.sha }).filter(c => !c.borrar || r.web.archivos[c.ruta]);
-    const version = cambios.length ? await siguienteVersion([r.web.archivos, r.suya.archivos]) : null; if (version) cambios.push({ ruta: VERSION, texto: version.texto });
-    const x = await api.subir({ rama: p.principal, padre: r.web.commit, mensaje: 'Paso a la web lo de ' + r.rama + (r.cambios.length ? '\n\n' + r.cambios.map(c => '- ' + c.mensaje.split('\n')[0]).join('\n') : ''), cambios, unir: r.rama, unirCommit: r.suya.commit });
+    const cambios = r.filas.filter(f => rutas.includes(f.ruta)).map(f => f.tipo === 'borrado' ? { ruta: f.ruta, borrar: true } : f.texto !== undefined ? { ruta: f.ruta, texto: f.texto } : { ruta: f.ruta, sha: f.sha }).filter(c => !c.borrar || r.web.archivos[c.ruta]);
+    if (r.envio) for (const c of cambios) if (c.sha) c.sha = (await api.subirImagen(base64(r.filas.find(f => f.ruta === c.ruta).bytes))).sha;      // sus imágenes aún no están en GitHub
+    const version = cambios.length ? await siguienteVersion([r.web.archivos].concat(r.suya ? r.suya.archivos : [])) : null; if (version) cambios.push({ ruta: VERSION, texto: version.texto });
+    const x = r.envio && !cambios.length ? {} : await api.subir({ rama: p.principal, padre: r.web.commit, mensaje: 'Paso a la web lo de ' + r.rama + (r.cambios.length ? '\n\n' + r.cambios.map(c => '- ' + c.mensaje.split('\n')[0]).join('\n') : ''), cambios, ...(r.suya ? { unir: r.rama, unirCommit: r.suya.commit } : {}) });
+    if (r.envio) await cerrarEnvio(r.envio);
     return Object.assign(x, { version });
 }

@@ -1,4 +1,5 @@
-/* PUBLICAR · lleva a GitHub lo que se ha guardado en este navegador */
+/* PUBLICAR · lleva a GitHub lo que se ha guardado en este navegador.
+   Quien no sube a GitHub («propone») usa esta misma ventana para mandárselo a la maestra. */
 import { h, ventana, confirmar, estado, entrada, campo, boton, vaciar, prefs, ocupado, casilla } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
@@ -17,18 +18,19 @@ function sugerir(l) {
 const maestra = api.quien().maestra, LUEGO = maestra ? 'La web no cambia hasta que la pases tú, en «Más → Editores».' : 'La web no cambia hasta que lo revise quien la lleva.';
 
 export async function publicar() {
-    if (doc.sucio) { if (!await confirmar('Publicar', 'Hay cambios sin guardar en el supuesto abierto. Se guardan antes de publicar.', 'Guardar y seguir')) return; if (!await guardar()) return; }
-    if (!proyecto.p.locales.size) return estado('No hay nada que publicar: todo coincide con GitHub.');
-    const destinos = proyecto.destinos(), prefe = prefs.leer('destino', 'dia'); let clave = destinos.some(d => d.clave === prefe) ? prefe : 'dia', destino = null, filas = [], marcadas = new Set(), tocado = false, turno = 0;
-    const TEXTO = { dia: r => [maestra ? 'En una rama aparte (' + r + ')' : 'En tu rama (' + r + ')', LUEGO], actual: r => ['En la rama con la que trabajas (' + r + ')', LUEGO], principal: r => ['Directo a la web (' + r + ')', 'Se ve en uno o dos minutos.'] };
+    const manda = !!proyecto.p.quien.propone, VERBO = manda ? 'Enviar' : 'Publicar', verbo = VERBO.toLowerCase(), AHI = manda ? 'lo que ya has enviado' : 'esa rama';
+    if (doc.sucio) { if (!await confirmar(VERBO, 'Hay cambios sin guardar en el supuesto abierto. Se guardan antes de ' + verbo + '.', 'Guardar y seguir')) return; if (!await guardar()) return; }
+    if (!proyecto.p.locales.size) return estado('No hay nada que ' + verbo + ': todo coincide con GitHub.');
+    const destinos = proyecto.destinos(), prefe = prefs.leer('destino', 'dia'); let clave = destinos.some(d => d.clave === prefe) ? prefe : destinos[0].clave, destino = null, filas = [], marcadas = new Set(), tocado = false, turno = 0;
+    const TEXTO = { envio: () => ['A quien lleva la web', 'Lo revisa y decide qué se publica. No se sube nada a GitHub.'], dia: r => [maestra ? 'En una rama aparte (' + r + ')' : 'En tu rama (' + r + ')', LUEGO], actual: r => ['En la rama con la que trabajas (' + r + ')', LUEGO], principal: r => ['Directo a la web (' + r + ')', 'Se ve en uno o dos minutos.'] };
     const lista = h('div.archivos'), aviso = h('p.menudo', { role: 'status' }), mensaje = entrada('', () => { tocado = true; }, { maxlength: 200 });
     const version = casilla('Subir el número de versión (quien tenga la web instalada verá el aviso de «Actualizar»)', prefs.leer('subirVersion', true), v => prefs.poner('subirVersion', v));
-    const radios = h('div.opciones', { role: 'radiogroup', 'aria-label': 'Dónde publicar' }, destinos.map(d => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'destino', checked: d.clave === clave, onchange: () => { clave = d.clave; mirar(); } }), h('span', h('b', TEXTO[d.clave](d.rama)[0]), h('small', TEXTO[d.clave](d.rama)[1])))));
-    const bPublicar = boton('Publicar', () => subir(), { clase: 'principal' });
-    const v = ventana({ titulo: 'Publicar', ancho: 'ancha', cuerpo: [h('h3', '¿Dónde?'), radios, h('h3', 'Archivos'), lista, aviso, campo({ titulo: 'Mensaje (qué has cambiado)', control: mensaje }), version], botones: [{ texto: 'Cerrar', valor: null }, bPublicar] });
+    const radios = h('div.opciones', { role: 'radiogroup', 'aria-label': 'Dónde' }, destinos.map(d => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'destino', checked: d.clave === clave, onchange: () => { clave = d.clave; mirar(); } }), h('span', h('b', TEXTO[d.clave](d.rama)[0]), h('small', TEXTO[d.clave](d.rama)[1])))));
+    const bPublicar = boton(VERBO, () => subir(), { clase: 'principal' });
+    const v = ventana({ titulo: VERBO, ancho: 'ancha', cuerpo: [h('h3', manda ? '¿A quién?' : '¿Dónde?'), radios, h('h3', 'Archivos'), lista, aviso, campo({ titulo: 'Mensaje (qué has cambiado)', control: mensaje }), !manda && version], botones: [{ texto: 'Cerrar', valor: null }, bPublicar] });
 
     async function mirar() {
-        const yo = ++turno; bPublicar.disabled = true; aviso.textContent = 'Mirando cómo está esa rama…'; aviso.className = 'menudo';
+        const yo = ++turno; bPublicar.disabled = true; aviso.textContent = manda ? 'Mirando qué has enviado ya…' : 'Mirando cómo está esa rama…'; aviso.className = 'menudo';
         try {
             const d = await proyecto.mirar(destinos.find(x => x.clave === clave).rama); if (yo !== turno) return;
             destino = d; filas = proyecto.pendientes(d); marcadas = new Set(filas.filter(f => !f.ya && !f.choca).map(f => f.ruta)); pintar();
@@ -37,15 +39,15 @@ export async function publicar() {
     const fallar = t => { aviso.textContent = t; aviso.className = 'error'; bPublicar.disabled = false; };
     function pintar() {
         vaciar(lista, filas.map(f => h('div.archivo', { clase: f.choca ? 'choca' : f.ya ? 'ya' : '' },
-            h('label.casilla', h('input', { type: 'checkbox', checked: marcadas.has(f.ruta), disabled: f.ya, onchange: e => { if (e.target.checked) marcadas.add(f.ruta); else marcadas.delete(f.ruta); resumir(); } }), h('span', h('b', nombre(f.ruta)), h('small', f.ya ? 'ya está en esa rama' : TIPOS[f.tipo], f.junta && !f.choca && !f.ya && ' · se junta con lo que ha cambiado en esa rama', f.choca && (f.junta ? ' · cambiado en los dos sitios (' + f.choques.join('; ') + '): si lo marcas, en eso se queda lo tuyo' : ' · también ha cambiado en esa rama: si lo marcas, se queda lo tuyo')))),
-            boton('Descartar', () => descartar(f.ruta), { clase: 'enlace', title: 'Tirar este cambio y volver a lo que hay en GitHub' })))); resumir();
+            h('label.casilla', h('input', { type: 'checkbox', checked: marcadas.has(f.ruta), disabled: f.ya, onchange: e => { if (e.target.checked) marcadas.add(f.ruta); else marcadas.delete(f.ruta); resumir(); } }), h('span', h('b', nombre(f.ruta)), h('small', f.ya ? (manda ? 'ya enviado' : 'ya está en esa rama') : TIPOS[f.tipo], f.junta && !f.choca && !f.ya && ' · se junta con lo que ha cambiado en ' + AHI, f.choca && (f.junta ? ' · cambiado en los dos sitios (' + f.choques.join('; ') + '): si lo marcas, en eso se queda lo tuyo' : manda ? ' · enviaste otra cosa desde otro ordenador: si lo marcas, se queda lo de aquí' : ' · también ha cambiado en esa rama: si lo marcas, se queda lo tuyo')))),
+            boton('Descartar', () => descartar(f.ruta), { clase: 'enlace', title: 'Tirar este cambio y volver a lo publicado' + (manda ? ' (y retirarlo de lo enviado)' : '') })))); resumir();
     }
     function resumir() {
         const l = filas.filter(f => marcadas.has(f.ruta)); if (!tocado) mensaje.value = l.length ? sugerir(l) : '';
-        bPublicar.disabled = !l.length; aviso.className = 'menudo'; aviso.textContent = !filas.length ? 'Nada que publicar.' : l.length ? l.length + (l.length === 1 ? ' archivo' : ' archivos') + ' de ' + filas.length + '.' : 'Marca lo que quieras publicar.';
+        bPublicar.disabled = !l.length; aviso.className = 'menudo'; aviso.textContent = !filas.length ? 'Nada que ' + verbo + '.' : l.length ? l.length + (l.length === 1 ? ' archivo' : ' archivos') + ' de ' + filas.length + '.' : 'Marca lo que quieras ' + verbo + '.';
     }
     async function descartar(ruta) {
-        if (!await confirmar('Descartar', 'Se pierde el cambio de «' + nombre(ruta) + '» y se vuelve a lo que hay en GitHub.', 'Descartar', true)) return;
+        if (!await confirmar('Descartar', 'Se pierde el cambio de «' + nombre(ruta) + '» y se vuelve a lo publicado.' + (manda ? ' Si ya lo habías enviado, se retira.' : ''), 'Descartar', true)) return;
         try { await (/\.html$/.test(ruta) ? proyecto.descartarSupuesto(ruta) : proyecto.descartar([ruta])); avisarDoc('estado'); if (doc.ruta === ruta && proyecto.huellaAqui(ruta)) await abrir(ruta, true); await mirar(); } catch (e) { fallar(e.message); }
     }
     async function subir(repetido) {
@@ -54,15 +56,15 @@ export async function publicar() {
         if (!repetido) {
             const malos = [];
             for (const r of rutas.filter(x => /^supuestos\/[^/]+\.html$/.test(x) && proyecto.huellaAqui(x))) { try { (await py.llamar('graves', { ruta: r })).forEach(x => malos.push(nombreDe(r) + ': ' + x)); } catch (e) { malos.push(nombreDe(r) + ': ' + e.message); } }
-            if (malos.length) return fallar('Hay errores graves; arréglalos antes de publicar. ' + malos.slice(0, 6).join('  ·  ') + (malos.length > 6 ? '  …' : ''));
+            if (malos.length) return fallar('Hay errores graves; arréglalos antes de ' + verbo + '. ' + malos.slice(0, 6).join('  ·  ') + (malos.length > 6 ? '  …' : ''));
             const pisa = filas.filter(f => f.choca && rutas.includes(f.ruta));
-            if (pisa.length && !await confirmar('Se van a sustituir cambios', 'Esto ha cambiado también en «' + destino.rama + '» y se quedará lo tuyo:\n\n' + pisa.map(f => '· ' + nombre(f.ruta)).join('\n\n'), 'Publicar lo mío', true)) return;
+            if (pisa.length && !await confirmar('Se van a sustituir cambios', 'Esto ha cambiado también en ' + (manda ? AHI : '«' + destino.rama + '»') + ' y se quedará lo de aquí:\n\n' + pisa.map(f => '· ' + nombre(f.ruta)).join('\n\n'), VERBO + ' lo mío', true)) return;
             if (clave === 'principal' && !await confirmar('Directo a la web', 'Los cambios saldrán en la web en uno o dos minutos, sin pasar por otra rama.', 'Publicar')) return;
         }
         bPublicar.disabled = true;
         try {
-            const r = await ocupado('Publicando…', decir => proyecto.publicar({ destino, rutas, mensaje: mensaje.value.trim() || sugerir(filas.filter(f => rutas.includes(f.ruta))), subirVersion: version.firstChild.checked, avance: decir }));
-            prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave);
+            const r = await ocupado(manda ? 'Enviando…' : 'Publicando…', decir => proyecto.publicar({ destino, rutas, mensaje: mensaje.value.trim() || sugerir(filas.filter(f => rutas.includes(f.ruta))), subirVersion: version.firstChild.checked, avance: decir }));
+            if (!manda) prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave);
         } catch (e) {
             // Alguien ha publicado mientras tanto: se vuelve a mirar y, si no toca lo mismo, se sigue solo
             if (e.codigo === 'ha_cambiado' && !repetido) { const antes = marcadas; await mirar(); if (!filas.some(f => f.choca && antes.has(f.ruta))) { marcadas = new Set([...antes].filter(r => filas.some(f => f.ruta === r && !f.ya))); pintar(); if (marcadas.size) return subir(true); } }
@@ -72,6 +74,7 @@ export async function publicar() {
     mirar();
 }
 function hecho(r, clave) {
+    if (clave === 'envio') return estado('Enviado. Lo verá quien lleva la web; si lo publica, aquí saldrá como igual que en GitHub.');
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const web = clave === 'principal', n = r.version ? ' Versión ' + r.version.despues + '.' : '';
     ventana({ titulo: 'Publicado', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Guardado en la rama «' + r.rama + '».' + n + ' ' + LUEGO), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub'))], botones: [{ texto: 'Entendido', valor: true, clase: 'principal' }] });

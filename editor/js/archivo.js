@@ -32,7 +32,7 @@ export async function lista(alElegir) {
             [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
                 const e = proyecto.estadoDe(x.ruta);
                 return h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), h('span.menudo', [x.ref, x.archivo].filter(Boolean).join('  ·  ')),
-                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', 'sin publicar'), e === 'subido' && h('span.chip.subido', 'subido a su rama')));
+                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'subido a su rama')));
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
     pintar('');
@@ -125,7 +125,7 @@ export async function guardar(o) {
         const antigua = doc.ruta, r = await py.llamar('guardar', { datos: doc.datos, ruta, al_dia: alDia, plantilla_nueva: !!o.plantillaNueva, menu });
         await proyecto.recoger(r.cambios); await sinBorrador(antigua); fotos.olvidar(); guardado(r); doc.base = proyecto.huellaAqui(ruta); enDireccion();
         const sinCambio = !proyecto.estadoDe(ruta);
-        estado(sinCambio ? 'Guardado: es igual que lo publicado.' : 'Guardado en este navegador' + (r.menu === 'añadido' ? ' y añadido al menú' : '') + '. Para que salga en la web, pulsa «Publicar».');
+        estado(sinCambio ? 'Guardado: es igual que lo publicado.' : 'Guardado en este navegador' + (r.menu === 'añadido' ? ' y añadido al menú' : '') + '. ' + proyecto.comoSale());
         if (String(r.menu).startsWith('error')) await avisar('Menú principal', 'El supuesto se ha guardado, pero no he podido tocar su tarjeta del menú:\n\n' + r.menu.slice(7));
         if (r.faltanImagenes.length) await avisar('Imágenes que faltan', 'El supuesto se ha guardado, pero no encuentro estas imágenes. No se verán hasta que las vuelvas a añadir:\n\n' + r.faltanImagenes.slice(0, 10).map(x => '· ' + x).join('\n\n'));
         return true;
@@ -175,6 +175,6 @@ export async function borrarSupuesto() {
     if (!await confirmar('Borrar el supuesto', '¿Borrar «' + (doc.datos.config.titulo || n) + '» (' + n + '), con sus imágenes y su tarjeta del menú?\n\nDe la web no desaparece hasta que publiques. Hasta entonces se puede recuperar desde «Publicar», descartando el borrado.', 'Borrar', true)) return;
     try {
         await proyecto.imagenesDe(n); const r = await py.llamar('borrar_supuesto', { ruta }); await proyecto.recoger(r.cambios); await sinBorrador(ruta); fotos.olvidar(); cerrar(); enDireccion();
-        estado(proyecto.estadoDe(ruta) ? 'Borrado en este navegador. Para que desaparezca de la web, pulsa «Publicar».' : 'Borrado: todavía no estaba en GitHub.');
+        estado(proyecto.estadoDe(ruta) ? 'Borrado en este navegador. ' + proyecto.comoSale() : 'Borrado: todavía no estaba en GitHub.');
     } catch (e) { fallo('No se ha podido borrar', e); }
 }

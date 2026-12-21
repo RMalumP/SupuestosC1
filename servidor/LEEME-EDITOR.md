@@ -76,11 +76,19 @@ ahí:
 
 - **Añadir editor**: nombre, correo y contraseña (el editor inventa una). Mándale tú los datos: el
   servidor no envía correos. Después puede cambiar la contraseña en «Más → Cambiar mi contraseña».
-- **Cada editor publica en su rama** (`editor-NOMBRE-AÑO-MES-DÍA`), que no cambia la web. Si marcas
-  «Puede publicar directo en la web», también puede hacerlo sin pasar por ti.
-- **Pasar a la web**: ves lo que ha publicado cada uno, eliges qué entra y listo. Si el menú ha cambiado
-  en los dos sitios, se juntan los cambios; si ha cambiado el mismo supuesto, se te pregunta.
-- **Desactivar, cambiar la contraseña o borrar** una cuenta cierra su sesión (tarda un minuto como mucho).
+- **Qué pasa con lo que cambia**, a elegir para cada uno (se puede cambiar cuando quieras):
+  - **Te manda los cambios**: no puede subir nada a GitHub. Al pulsar «Enviar», lo suyo va a tu almacén de
+    Cloudflare, que es privado, y al entrar tú te sale «NOMBRE te ha mandado cambios».
+  - **Publica en su rama de GitHub** (`editor-NOMBRE-AÑO-MES-DÍA`): no cambia la web, pero como el
+    repositorio es público la rama la puede ver cualquiera.
+  - **Publica directo en la web**: sin pasar por ti.
+- **Exigir también su cuenta de Google**: además de la contraseña, tendrá que entrar en Google con ese
+  mismo correo, igual que tú. Solo sirve si el correo es de una cuenta de Google.
+- **Pasar a la web…**: ves qué cambia, con el antes y el después de cada pregunta, eliges qué entra y listo.
+  Si el menú ha cambiado en los dos sitios, se juntan los cambios; si ha cambiado el mismo supuesto, se te
+  pregunta. De la página de otra persona solo se cogen los datos, y si un texto lleva código no se publica.
+- **Abrir en el editor**: para verlo entero o retocarlo antes de publicarlo tú.
+- **Desactivar, cambiar la contraseña, exigir Google o borrar** una cuenta cierra su sesión (tarda un minuto como mucho).
 
 El nombre de cada editor queda en el historial de GitHub, que es público. Los correos y las
 contraseñas, no: están en el almacén de Cloudflare, y las contraseñas mezcladas de forma que no se
@@ -115,7 +123,7 @@ El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos co
   dados a esta web. Se comprueba al entrar; después vale lo que dure la sesión.
 - **Protege esa cuenta de Google** con la verificación en dos pasos. Si la pierdes, cambia
   `EDITOR_CORREO` en Cloudflare: se cierran las sesiones abiertas y desde entonces vale la nueva.
-- A los demás editores no se les pide Google: entran con su correo y su contraseña.
+- A los demás editores solo se les pide Google si marcas esa casilla en su cuenta.
 
 - Cinco contraseñas mal puestas desde la misma conexión (o veinte contra la misma cuenta desde
   cualquier sitio): hay que esperar 15 minutos.
@@ -139,6 +147,7 @@ El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos co
 | Esta web no puede usar el servidor del editor | Falta esa dirección en `ORIGENES` |
 | GitHub rechaza el permiso guardado | Ha caducado: repite el paso 1 y cambia `GITHUB_TOKEN` |
 | El permiso de GitHub no deja hacer esto | El permiso no es de este repositorio o no tiene «Contents: Read and write» |
+| Falta poner al día tu servidor | Repite el paso 2.2 con el `servidor/editor-worker.mjs` de ahora. No hay que tocar los datos ni el almacén |
 | Google no deja leer la hoja de impugnaciones | Compártela para «Cualquier persona con el enlace», como lector |
 | No se ha podido bajar Python | Sin conexión, o esa red no deja entrar en `cdn.jsdelivr.net` |
 

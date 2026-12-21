@@ -109,21 +109,21 @@ function montar() {
             { texto: 'Descartar cambios y volver a GitHub…', apagado: !hay || !doc.ruta, al: archivo.descartar },
             { texto: 'Borrar este supuesto…', apagado: !hay || !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }, '-',
             { texto: 'Menú de inicio…', al: menuInicio }, { texto: 'Normas que se enlazan al BOE…', al: normas.enVentana }, api.quien().maestra ? { texto: 'Editores…', al: editores } : { texto: 'Cambiar mi contraseña…', al: miClave }, '-',
-            { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(() => {}) }, '-',
+            { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, !proyecto.p.quien.propone && { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(() => {}) }, '-',
             { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
             { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }, '-',
-            { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
+            { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }].filter(Boolean);
     });
     const barraPestanas = h('nav.pestanas', { role: 'tablist', 'aria-label': 'Partes del supuesto' }, PESTANAS.map(([k, n, t]) => boton([h('span.n', n), t], () => irA(k), { role: 'tab', id: 'tab-' + k, 'data-k': k, 'aria-controls': 'cuerpo' })));
     cuerpo = h('main', { id: 'cuerpo', role: 'tabpanel' });
     vaciar(app, h('header.cabecera', h('div.cab-info', titulo, chip, rama), h('div.cab-botones', bDes, bRe, bAbrir, bGuardar, bVer, bPublicar, bHerr, bMas)), barraPestanas, cuerpo);
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
-        const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos();
+        const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar';
         titulo.textContent = hay ? doc.datos.config.titulo || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
-        chip.hidden = !hay; const [t, c] = doc.sucio ? ['Sin guardar', 'sucio'] : e === 'pendiente' ? ['Guardado, sin publicar', 'pendiente'] : e === 'subido' ? ['Subido a su rama', 'subido'] : doc.ruta ? ['Igual que en GitHub', 'igual'] : ['Nuevo', 'igual']; chip.textContent = t; chip.className = 'chip ' + c;
+        chip.hidden = !hay; const [t, c] = doc.sucio ? ['Sin guardar', 'sucio'] : e === 'pendiente' ? ['Guardado, sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Subido a su rama', 'subido'] : doc.ruta ? ['Igual que en GitHub', 'igual'] : ['Nuevo', 'igual']; chip.textContent = t; chip.className = 'chip ' + c;
         rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama;
-        bGuardar.disabled = bVer.disabled = !hay; bGuardar.classList.toggle('principal', doc.sucio); bPublicar.textContent = n ? 'Publicar (' + n + ')' : 'Publicar'; const x = puede(); bDes.disabled = !x.deshacer; bRe.disabled = !x.rehacer;
+        bGuardar.disabled = bVer.disabled = !hay; bGuardar.classList.toggle('principal', doc.sucio); bPublicar.textContent = n ? verbo + ' (' + n + ')' : verbo; const x = puede(); bDes.disabled = !x.deshacer; bRe.disabled = !x.rehacer;
         barraPestanas.hidden = !hay; barraPestanas.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === pestana)));
         document.title = (doc.sucio ? '● ' : '') + (hay ? titulo.textContent + ' · ' : '') + 'Editor de supuestos';
     };
@@ -138,12 +138,17 @@ function irASitio(r) {
 }
 const ayuda = () => util.ayuda(doc.datos ? PESTANAS.findIndex(p => p[0] === pestana) : null);
 const principalDe = { bloques: () => doc.sel.bloque, enunciados: () => doc.sel.enunciado, preguntas: () => doc.sel.pregunta };
+/* Los editores que no suben a GitHub han mandado cambios: se ve nada más entrar */
+function avisoEnvios() {
+    const l = proyecto.p.envios; if (!l.length) return null; const n = l.map(e => e.nombre), quienes = n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] + ' te han' : n[0] + ' te ha';
+    return h('div.aviso-envios', { role: 'status' }, h('p', h('b', quienes + ' mandado cambios'), ' para revisar.'), boton('Verlos', editores, { clase: 'principal' }));
+}
 async function repintar() {
     if (!cuerpo) return; cab();
     if (!doc.datos) {
         clavePintada = ''; const l = await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }).catch(e => h('p.error', e.message));
         if (doc.datos || !cuerpo) return;                                       // mientras llegaba la lista ya se ha abierto uno
-        vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), h('div.fila', boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' }), boton('Menú de inicio', menuInicio), boton('Normas', normas.enVentana), api.quien().maestra && boton('Editores', editores))), l)); return;
+        vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), h('div.fila', boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' }), boton('Menú de inicio', menuInicio), boton('Normas', normas.enVentana), api.quien().maestra && boton('Editores', editores))), avisoEnvios(), l)); return;
     }
     const clave = pestana + ':' + (doc.ruta || '') + ':' + (principalDe[pestana] ? principalDe[pestana]() : ''), misma = clave === clavePintada, donde = {};
     ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e) donde[s] = e.scrollTop; }); const alto = scrollY;

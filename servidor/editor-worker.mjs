@@ -8,8 +8,10 @@
    Hay una cuenta maestra (la de EDITOR_CLAVE) y las de otros editores, que da de alta la
    maestra desde el propio editor. Para entrar en la maestra no basta la contraseña: además hay
    que estar conectado a Google Drive con la cuenta de EDITOR_CORREO (ver «exigirGoogle»); a cada
-   uno de los demás se le exige o no lo mismo, con su correo, según decida la maestra. Los otros editores publican en su rama
-   («editor-NOMBRE-AAAA-MM-DD») y, solo si la maestra lo permite, directo en la web.
+   uno de los demás se le exige o no lo mismo, con su correo, según decida la maestra. Cada uno
+   de los otros editores puede, según decida la maestra: solo mandarle los cambios («propone»: no
+   escribe nada en GitHub; van al almacén y ella los revisa), publicar en su rama
+   («editor-NOMBRE-AAAA-MM-DD») o también directo en la web.
 
    Qué NO se puede hacer aunque alguien consiga entrar: tocar otro repositorio, otra carpeta
    que no sean los supuestos y sus datos (lista PERMITIDAS), otra rama que no sea la
@@ -23,7 +25,7 @@
      REPO           (texto)   usuario/repositorio
      ORIGENES       (texto)   webs desde las que se puede usar, separadas por comas
      GOOGLE_CLIENT_ID (texto, opcional) solo si cambia el «clientId» de config/sync-config.js
-     ALMACEN        (KV) las cuentas de los otros editores y los intentos fallidos. Sin él solo entra la maestra
+     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar y los intentos fallidos. Sin él solo entra la maestra
    Pasos completos en servidor/LEEME-EDITOR.md.
 
    Rutas (todas menos «/» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
@@ -37,10 +39,16 @@
      GET  /historial?ruta=…&ref=…&pagina=1  → [{commit, fecha, mensaje}]
      GET  /contenido?ruta=…&commit=…   → el archivo tal como estaba en ese momento
      POST /subir     {rama, padre, mensaje, cambios: [{ruta, texto | sha | borrar}]}  → {commit, enlace}
-   Solo la cuenta maestra:
-     GET  /cuentas                     → [{correo, nombre, alias, directo, google, activa, creada, ultimo}]
-     POST /cuentas           {correo, nombre, clave, directo, google}    → la cuenta nueva
-     POST /cuentas/cambiar   {correo, nombre?, directo?, google?, activa?, clave?} → la cuenta cambiada
+   Solo quien manda sus cambios a la maestra («propone»); /estado le da además su «envio»:
+     POST /enviar/archivo   (los bytes, tal cual)  → {sha}        GET /enviar/archivo?sha=…  → uno de los suyos
+     POST /enviar    {mensaje, cambios: [{ruta, sha, base} | {ruta, retirar: true}]}  → su envío, o null si queda vacío
+   Solo la cuenta maestra; /estado le da además «envios», un resumen de cada uno:
+     GET  /envios                      → [{correo, nombre, alias, fecha, cambios: [{fecha, mensaje}], archivos: {ruta: {sha, base, tam}}}]
+     GET  /envios/archivo?correo=…&sha=…  → ese archivo
+     POST /envios/cerrar     {correo, fecha}       ya está revisado: se quita
+     GET  /cuentas                     → [{correo, nombre, alias, propone, directo, google, activa, creada, ultimo}]
+     POST /cuentas           {correo, nombre, clave, propone, directo, google} → la cuenta nueva
+     POST /cuentas/cambiar   {correo, nombre?, propone?, directo?, google?, activa?, clave?} → la cuenta cambiada
      POST /cuentas/borrar    {correo}
      GET  /comparar?rama=…             → qué trae una rama: {base, delante, commit, archivos, cambios}
      POST /subir con «unir»: rama      → además, deja esa rama como ya pasada a la web
@@ -128,7 +136,7 @@ async function mismaClave(a, b) {
    que entrar o cambiar la contraseña no pueda deshacer lo que la maestra acaba de decidir. */
 const correoLimpio = t => String(t || '').trim().toLowerCase();
 const maestra = env => ({ maestra: true, correo: correoLimpio(env.EDITOR_CORREO), nombre: '', alias: '', directo: true, google: true });
-const comoPersona = c => ({ maestra: false, correo: c.correo, nombre: c.nombre, alias: c.alias, directo: c.directo === true, google: c.google === true });
+const comoPersona = c => ({ maestra: false, correo: c.correo, nombre: c.nombre, alias: c.alias, propone: c.propone === true, directo: c.directo === true && c.propone !== true, google: c.google === true });
 const leerCuenta = (env, correo) => env.ALMACEN.get('c:' + correo, 'json');
 const VUELTAS = 20000;                  // sin FIRMA, que no está en el almacén, no hay nada que adivinar
 async function mezclar(env, clave, sal, vueltas) {
@@ -171,7 +179,7 @@ async function crearCuenta(env, b) {
     /* el alias va en el nombre de sus ramas; no cambia nunca y no se repite */
     const base = nombre.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'persona'; let alias = base;
     for (let i = 2; hay.some(c => c.alias === alias); i++) alias = base + i;
-    const c = { correo, nombre, alias, directo: b.directo === true, google: b.google === true, activa: true, creada: Date.now() };
+    const c = { correo, nombre, alias, propone: b.propone === true, directo: b.directo === true && b.propone !== true, google: b.google === true, activa: true, creada: Date.now() };
     await ponerClave(env, correo, clave); await env.ALMACEN.put('c:' + correo, JSON.stringify(c));
     return Object.assign(c, { ultimo: null });
 }
@@ -181,6 +189,8 @@ async function cambiarCuenta(env, b) {
     const clave = b.clave === undefined ? null : claveNueva(b.clave), antes = JSON.stringify(c);
     if (b.nombre !== undefined) c.nombre = nombreNuevo(b.nombre);
     if (typeof b.directo === 'boolean') c.directo = b.directo;
+    if (typeof b.propone === 'boolean') c.propone = b.propone;
+    if (c.propone) c.directo = false;
     if (typeof b.google === 'boolean') c.google = b.google;
     if (typeof b.activa === 'boolean') c.activa = b.activa;
     if (clave) await ponerClave(env, correo, clave);
@@ -189,7 +199,7 @@ async function cambiarCuenta(env, b) {
 }
 async function borrarCuenta(env, b) {
     conAlmacen(env); const correo = correoLimpio(b.correo);
-    await Promise.all(['c:', 'k:', 'u:'].map(x => env.ALMACEN.delete(x + correo)));
+    await Promise.all(['c:', 'k:', 'u:'].map(x => env.ALMACEN.delete(x + correo)));          // lo que hubiera mandado a revisar se queda hasta que la maestra decida
     return { borrada: correo };
 }
 
@@ -312,7 +322,7 @@ async function cabeza(env, rama) {
 }
 /* La maestra usa la publicada y cualquier rama del editor; los demás, la publicada (para escribir en
    ella hace falta permiso) y las suyas. */
-const esSuya = (persona, rama) => { const m = RAMA_DIA.exec(rama); return !!m && (persona.maestra || m[1] === persona.alias); };
+const esSuya = (persona, rama) => { const m = RAMA_DIA.exec(rama); return !!m && !persona.propone && (persona.maestra || m[1] === persona.alias); };
 async function ramaValida(env, persona, rama, escribir) {
     if (typeof rama === 'string' && esSuya(persona, rama)) return rama;
     if (typeof rama !== 'string' || rama !== await principal(env)) throw new Fallo(400, 'rama', 'Esa rama no se puede usar desde el editor.');
@@ -326,7 +336,10 @@ async function estado(env, persona) {
     const fecha = r => r.nombre.slice(-10) + r.nombre;
     const ramas = refs.map(r => ({ nombre: r.ref.replace('refs/heads/', ''), commit: r.object.sha }))
         .filter(r => esSuya(persona, r.nombre)).sort((a, b) => fecha(a) < fecha(b) ? 1 : -1).slice(0, persona.maestra ? 30 : 10);
-    return { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona };
+    const res = { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona };
+    if (persona.propone) res.envio = await env.ALMACEN.get('e:' + persona.correo, 'json');
+    if (persona.maestra && env.ALMACEN) res.envios = (await env.ALMACEN.list({ prefix: 'e:' })).keys.map(k => k.metadata).filter(Boolean);
+    return res;
 }
 
 async function arbol(env, persona, ref, enCommit) {
@@ -434,6 +447,61 @@ async function marcarImpugnaciones(env, b) {
     return { estados: res };
 }
 
+/* ───────── lo que mandan a revisar los editores que no suben a GitHub ─────────
+     e:CORREO         su envío abierto. Es uno solo: lo que manda después se añade a él
+     a:CORREO:HUELLA  cada archivo. La huella es la de git, así se sabe si ya es igual que en la web */
+const MAX_ENVIO = 60 * 1024 * 1024;
+async function huellaGit(bytes) {
+    const cab = enc.encode('blob ' + bytes.length + '\0'), t = new Uint8Array(cab.length + bytes.length); t.set(cab); t.set(bytes, cab.length);
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-1', t))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function soloPropone(persona) { if (!persona.propone) throw new Fallo(403, 'permiso', 'Tu cuenta publica en GitHub: no necesita mandar los cambios a revisión.'); }
+async function enviarArchivo(req, env, persona) {
+    soloPropone(persona); const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > MAX_IMAGEN) throw new Fallo(413, 'grande', 'El archivo pesa demasiado (máximo 8 MB).');
+    if (bytes.length < 20) throw new Fallo(400, 'vacio', 'Ese archivo está vacío: no se envía.');
+    const sha = await huellaGit(bytes); await env.ALMACEN.put('a:' + persona.correo + ':' + sha, bytes, { metadata: { tam: bytes.length } }); return { sha };
+}
+async function quitarArchivos(env, correo, menos) {           // los que ya no son de ningún envío
+    const prefijo = 'a:' + correo + ':';
+    for (let cursor; ;) {
+        const l = await env.ALMACEN.list({ prefix: prefijo, cursor }); await Promise.all(l.keys.filter(k => !menos.has(k.name.slice(prefijo.length))).map(k => env.ALMACEN.delete(k.name)));
+        if (l.list_complete || !l.cursor) return; cursor = l.cursor;
+    }
+}
+async function enviar(env, persona, b) {
+    soloPropone(persona); const clave = 'e:' + persona.correo, mensaje = String(b.mensaje || '').trim().slice(0, 300), l = b.cambios;
+    if (!Array.isArray(l) || !l.length || l.length > MAX_CAMBIOS) throw new Fallo(400, 'cambios', 'No hay cambios que enviar, o son demasiados de una vez.');
+    const e = await env.ALMACEN.get(clave, 'json') || { archivos: {}, cambios: [] }; let manda = false;
+    for (const c of l) {
+        if (!c || !permitida(c.ruta) || c.ruta === 'config/version.js') throw new Fallo(400, 'ruta', 'Ese archivo no se puede enviar desde el editor: ' + String(c && c.ruta).slice(0, 100));
+        if (c.retirar === true) { delete e.archivos[c.ruta]; continue; }
+        if (![c.sha, c.base].every(h => h === null || HUELLA.test(h || ''))) throw new Fallo(400, 'huella', 'Falta la huella del archivo.');
+        let tam = 0; if (c.sha) { const { value, metadata: m } = await env.ALMACEN.getWithMetadata('a:' + persona.correo + ':' + c.sha, 'stream'); if (value && value.cancel) await value.cancel(); if (!m) throw new Fallo(409, 'falta_archivo', 'No ha llegado «' + c.ruta.split('/').pop() + '». Prueba otra vez en un minuto.'); tam = m.tam; }
+        e.archivos[c.ruta] = { sha: c.sha, base: c.base, tam }; manda = true;
+    }
+    const rutas = Object.keys(e.archivos), vivos = new Set(rutas.map(r => e.archivos[r].sha));
+    if (rutas.length > MAX_CAMBIOS || rutas.reduce((n, r) => n + e.archivos[r].tam, 0) > MAX_ENVIO) throw new Fallo(413, 'grande', 'Hay demasiado pendiente de revisar. Espera a que lo revisen antes de mandar más.');
+    if (!rutas.length) { await env.ALMACEN.delete(clave); await quitarArchivos(env, persona.correo, vivos); return null; }
+    if (manda && !mensaje) throw new Fallo(400, 'mensaje', 'Falta el mensaje que describe el cambio.');
+    Object.assign(e, { correo: persona.correo, nombre: persona.nombre, alias: persona.alias, fecha: Date.now() }); if (manda) e.cambios = [{ fecha: e.fecha, mensaje }].concat(e.cambios).slice(0, 15);
+    await env.ALMACEN.put(clave, JSON.stringify(e), { metadata: { nombre: e.nombre, alias: e.alias, fecha: e.fecha, n: rutas.length } }); await quitarArchivos(env, persona.correo, vivos);
+    return e;
+}
+async function listarEnvios(env) {
+    conAlmacen(env); const l = await env.ALMACEN.list({ prefix: 'e:' });
+    return (await Promise.all(l.keys.map(k => env.ALMACEN.get(k.name, 'json')))).filter(Boolean).sort((a, b) => b.fecha - a.fecha);
+}
+async function archivoDeEnvio(env, correo, sha) {
+    conAlmacen(env); const bytes = HUELLA.test(sha || '') && await env.ALMACEN.get('a:' + correoLimpio(correo) + ':' + sha, 'arrayBuffer');
+    if (!bytes) throw new Fallo(404, 'no_existe', 'Ese archivo ya no está o todavía no ha llegado. Prueba otra vez en un minuto.'); return { body: bytes };
+}
+async function cerrarEnvio(env, b) {
+    conAlmacen(env); const correo = correoLimpio(b.correo), e = await env.ALMACEN.get('e:' + correo, 'json');
+    if (e && e.fecha !== b.fecha) throw new Fallo(409, 'ha_cambiado', e.nombre + ' ha mandado más cambios mientras tanto. Míralos antes de quitarlo.');
+    await env.ALMACEN.delete('e:' + correo); await quitarArchivos(env, correo, new Set()); return { cerrado: correo };
+}
+
 async function subirImagen(req, env) {
     const cuerpo = await req.arrayBuffer();
     if (cuerpo.byteLength > MAX_IMAGEN * 1.4) throw new Fallo(413, 'grande', 'La imagen pesa demasiado (máximo 8 MB).');
@@ -465,6 +533,16 @@ async function atender(req, env, url, cors) {
         const que = metodo === 'POST' && { '/cuentas': crearCuenta, '/cuentas/cambiar': cambiarCuenta, '/cuentas/borrar': borrarCuenta }[ruta];
         if (que) return json(await que(env, await leerJson(req, 4096)), 200, cors);
     }
+    if (ruta.startsWith('/envios')) {
+        if (!persona.maestra) throw new Fallo(403, 'permiso', 'Solo la cuenta maestra revisa lo que mandan los editores.');
+        if (metodo === 'GET' && ruta === '/envios') return json(await listarEnvios(env), 200, cors);
+        if (metodo === 'GET' && ruta === '/envios/archivo') return bytes(await archivoDeEnvio(env, q.get('correo'), q.get('sha')), cors);
+        if (metodo === 'POST' && ruta === '/envios/cerrar') return json(await cerrarEnvio(env, await leerJson(req, 4096)), 200, cors);
+    }
+    if (metodo === 'POST' && ruta === '/enviar') return json(await enviar(env, persona, await leerJson(req, 262144)), 200, cors);
+    if (metodo === 'GET' && ruta === '/enviar/archivo') { soloPropone(persona); return bytes(await archivoDeEnvio(env, persona.correo, q.get('sha')), cors); }
+    if (metodo === 'POST' && ruta === '/enviar/archivo') return json(await enviarArchivo(req, env, persona), 200, cors);
+    if (persona.propone && metodo === 'POST' && (ruta === '/subir' || ruta === '/blob')) throw new Fallo(403, 'permiso', 'Tu cuenta no sube nada a GitHub: manda los cambios a quien lleva la web.');
     if (metodo === 'POST' && ruta === '/clave') return json(await cambiarMiClave(req, env, persona), 200, cors);
     if (metodo === 'GET') {
         if (ruta === '/estado') return json(await estado(env, persona), 200, cors);

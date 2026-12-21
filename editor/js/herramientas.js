@@ -113,7 +113,7 @@ export async function alDia() {
     if (doc.datos && doc.sucio && l.includes(doc.ruta) && !await guardar()) return;
     try {
         const r = await ocupado('Rehaciendo páginas…', () => py.llamar('poner_al_dia')); await proyecto.recoger(r.cambios); if (doc.datos && r.cambios[doc.ruta]) await abrir(doc.ruta, true); else avisarDoc(doc.datos ? 'estado' : 'todo');
-        await avisar('Páginas al día', plural(r.hechos.length, 'página rehecha', 'páginas rehechas') + '. Para que salgan en la web, pulsa «Publicar».' + (r.saltados.length ? '\n\nEstas no se han podido:\n\n' + r.saltados.map(x => '· ' + x.archivo + ': ' + x.motivo).join('\n') : ''));
+        await avisar('Páginas al día', plural(r.hechos.length, 'página rehecha', 'páginas rehechas') + '. ' + proyecto.comoSale() + (r.saltados.length ? '\n\nEstas no se han podido:\n\n' + r.saltados.map(x => '· ' + x.archivo + ': ' + x.motivo).join('\n') : ''));
     } catch (e) { avisar('Poner todo al día', e.message); }
 }
 
