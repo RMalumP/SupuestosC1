@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3d2a20">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Supuestos C1">
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icons/icon-192.png">
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+    <script src="../js/prefs.js"></script>
+    <script src="../js/pwa.js" defer></script>
+    <!--
+        Versión del MOTOR de la plantilla (el código que hace funcionar la
+        página, no los datos del supuesto). El editor de Python la compara
+        con la suya y, si el archivo se quedó atrás, ofrece ponerlo al día
+        al guardar. Subir este número al cambiar el motor.
+    -->
+    <meta name="motor-plantilla" content="10">
+    <title>Incapacidad temporal · Supuesto 3</title>
+    <link rel="stylesheet" href="../fuentes/fuentes.css">
+
+    <link rel="stylesheet" href="../css/base-supuesto.css">
+    <style>
+        /* Solo lo propio de esta versión del motor: lo común a todos los supuestos
+           está en ../css/base-supuesto.css y el diseño en ../css/tema-supuesto.css. */
+
+        /* Cabecera plegada: la fila del bloque actual ocupa UNA sola línea, por
+           largo que sea el bloque; las casillas que no caben se alcanzan deslizando
+           la fila. Al cambiar de pregunta, la activa se centra sola
+           (ver centrarCasillaActiva). */
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes {
+            flex-wrap: nowrap;
+            overflow-x: auto; overflow-y: hidden;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(var(--gold-rgb),0.45) transparent;
+            padding-bottom: 4px;
+        }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar { height: 5px; }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar-track { background: transparent; }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar-thumb {
+            background: rgba(var(--gold-rgb),0.45); border-radius: 3px;
+        }
+        /* Sin esto las casillas se encogerían hasta deformarse al no caber */
+        body.nav-plegada .nav-row.fila-actual .nav-box { flex: 0 0 auto; }
+
+        /* ── FORMATO DEL TEXTO ────────────────────────────────────────
+           Negrita, cursiva, subrayado, tachado, resaltado y tamaños de
+           letra que se pueden usar dentro de cualquier texto del supuesto
+           (narración de los hechos, hitos, preguntas, respuestas,
+           motivación legal y consejo). Las escribe el editor de Python
+           con sus botones, pero también valen escritas a mano:
+
+               <b>negrita</b>   <i>cursiva</i>   <u>subrayado</u>
+               <s>tachado</s>   <mark>resaltado</mark>
+               <mark class="mk-verde">resaltado en verde</mark>
+               <span class="fs-l">letra más grande</span>
+        ─────────────────────────────────────────────────────────────── */
+        b, strong { font-weight: 700; }
+        i, em     { font-style: italic; }
+        u         { text-decoration: underline; text-underline-offset: 2px; }
+        s, del, strike { text-decoration: line-through; }
+
+        /* Rotulador. El color de la letra se fija a oscuro porque hay
+           sitios (la cronología, las opciones marcadas) donde el texto es
+           claro y sobre el resaltado no se leería. */
+        mark { background: #ffe9a8; color: #1f2937; padding: 0 3px; border-radius: 3px;
+               box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+        mark.mk-verde { background: #c9f0d2; }
+        mark.mk-azul  { background: #cfe4fb; }
+        mark.mk-rosa  { background: #fbd0e2; }
+
+        /* Tamaños de letra, relativos al texto que los rodea: así una
+           pregunta y un párrafo del enunciado guardan su proporción. */
+        .fs-xs  { font-size: 0.75em; }
+        .fs-s   { font-size: 0.875em; }
+        .fs-m   { font-size: 1em; }
+        .fs-l   { font-size: 1.15em; }
+        .fs-xl  { font-size: 1.35em; }
+        .fs-xxl { font-size: 1.6em; }
+
+        /* ── PÁRRAFOS Y JUSTIFICADO ───────────────────────────────────
+           Los saltos de línea (Enter) que se escriben en el editor se
+           respetan en la página: sin esto el navegador los trata como un
+           espacio y junta todo el texto en un solo párrafo.
+           pre-line conserva los saltos pero sigue colapsando los espacios
+           repetidos, así que el resto del texto se ve igual que antes. */
+        .q-text, .statement p, .feedback-body p, .feedback-body .tip,
+        .tl-item, .ci-q, .ci-law, .ci-tip, .option > span:last-child { white-space: pre-line; }
+
+        /* Justificado: ajusta el párrafo al ancho de la línea. Lo escribe
+           el editor con el botón «Just.»:  <span class="al-j">…</span>
+           (la última línea de cada párrafo queda alineada a la izquierda,
+           como en cualquier procesador de textos). Es un span en bloque y
+           no un div para que sea válido también dentro de un <p>. */
+        .al-j { display: block; text-align: justify; text-justify: inter-word; }
+        /* En la lista de respuestas de la corrección va en línea, para que
+           «A)» no quede solo en una línea y el texto debajo. */
+        .ci-answers .al-j { display: inline; text-align: inherit; }
+
+        /* ── SANGRÍA ──────────────────────────────────────────────────
+           Mete un párrafo más hacia dentro que el anterior, hasta tres
+           niveles. La escribe el editor con los botones «Sang+» y
+           «Sang-» (o con Tab y Mayús+Tab):
+               <span class="sg-1">…</span>   (sg-2, sg-3: más adentro)
+           Puede ir junto al justificado:  class="al-j sg-1" */
+        .sg-1 { display: block; margin-left: 1.5em; }
+        .sg-2 { display: block; margin-left: 3em; }
+        .sg-3 { display: block; margin-left: 4.5em; }
+        .ci-answers .sg-1, .ci-answers .sg-2, .ci-answers .sg-3 { display: inline; margin-left: 0; }
+
+        /* ── TIPOGRAFÍAS ──────────────────────────────────────────────
+           Se eligen en el editor con el menú «Fuente». Las tres últimas
+           ya se cargan arriba desde Google Fonts; cada una lleva una
+           fuente de reserva por si no hubiera conexión. */
+        .ff-sans   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; }
+        .ff-titulo { font-family: 'Playfair Display', Georgia, serif; }
+        .ff-mono   { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.9em; }
+        .ff-mano   { font-family: 'Caveat', 'Segoe Script', cursive; font-size: 1.2em; }
+
+        @media print {
+            body { background: white !important; color: black !important; }
+            #nav-header, #timer, #overlay, #random-modal, .btn-zone, body::before { display:none !important; }
+            .container { max-width:100%; padding:20px; }
+            .statement { box-shadow:none; border:1px solid #ccc; }
+            .question-card { display:block !important; box-shadow:none; border:1px solid #ccc; page-break-inside:avoid; margin-bottom:16px; }
+            .block-header { display:flex !important; box-shadow:none; border:1px solid #ccc; page-break-after:avoid; }
+            .stmt-panel { display:block !important; page-break-after:avoid; }
+            .stmt-foco { display:none !important; }
+            .block-header h3 { color:#000 !important; }
+            .score-bloques .sb-fila { background:#f3f4f6 !important; }
+            .score-bloques .sb-nombre, .score-bloques .sb-detalle, .score-bloques .sb-puntos { color:#111827 !important; }
+            .question-card::before { display:none; }
+            .feedback { display:block !important; }
+            .inst-header { background:#f0f0f0 !important; color:black !important; }
+            .inst-header h1, .inst-header .organismo { color:black !important; }
+            .inst-header::before { display:none; }
+            .progress-bar-wrap { display:none; }
+            .fact-block { border-left-color:#999; }
+            /* El resaltado tiene que salir también en el PDF: por
+               defecto el navegador quita los fondos al imprimir. */
+            mark { -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                   background:#ffe9a8 !important; color:#1f2937 !important; }
+            mark.mk-verde { background:#c9f0d2 !important; }
+            mark.mk-azul  { background:#cfe4fb !important; }
+            mark.mk-rosa  { background:#fbd0e2 !important; }
+            .timeline { display:none; }
+            .option { border-color:#ccc; color:black !important; background:white !important; }
+            .option.correct { background:#e6f4ea !important; border-color:#2d8c5a !important; color:#1a4731 !important; }
+            .option.wrong   { background:#fde8e8 !important; border-color:#8b1a1a !important; color:#8b1a1a !important; }
+            .option.selected:not(.correct):not(.wrong) { background:#f0f4ff !important; border-color:#3b5bdb !important; }
+            .feedback-body { background:#fafafa !important; }
+            .feedback-body .tip { background:#e9f5ee !important; color:#1a4731 !important; }
+            .q-num { color:#ddd !important; }
+            #print-title { display:block !important; }
+        }
+
+        
+    </style>
+    <link rel="stylesheet" href="../css/tema-supuesto.css">
+    <link rel="stylesheet" href="../css/subrayado.css">
+</head>
+<body>
+
+<!-- NAVEGACIÓN -->
+<nav id="nav-header">
+    <div id="nav-boxes"></div>
+
+    <!-- Contador «pregunta actual / total» y respondidas (se rellena solo) -->
+    <div id="nav-contador" aria-live="off"><span id="nav-actual">1/1</span><small id="nav-respondidas"></small></div>
+
+    <button id="fold-btn" class="home-btn" onclick="togglePlegado()"
+            title="Plegar: ver solo el bloque actual" aria-label="Plegar bloques"
+            style="display:none;">⌃</button>
+
+    <button id="home-btn-top" class="home-btn" onclick="goHome()"
+            title="Volver al menú principal" aria-label="Volver al menú principal">🏠</button>
+
+    <div class="settings-wrap">
+        <button id="settings-toggle" onclick="toggleSettings()" title="Configuración del temporizador" aria-label="Configuración" aria-expanded="false" aria-controls="settings-panel">⚙</button>
+        <div id="settings-panel">
+            <div class="settings-title" id="settings-title">Configuración</div>
+            <div class="settings-row" id="row-tiempo">
+                <label for="time-input"><span id="lbl-tiempo">Duración del examen (mm:ss)</span></label>
+                <div class="time-edit-line">
+                    <input type="text" id="time-input" placeholder="30:00">
+                    <button class="btn-mini" onclick="applyTimer()">Aplicar</button>
+                </div>
+            </div>
+            <div class="settings-row settings-check" id="row-corregir">
+                <label>
+                    <input type="checkbox" id="instant-feedback-toggle" onchange="toggleInstantFeedback(this.checked)">
+                    <span id="lbl-corregir">Corregir pregunta a pregunta</span>
+                </label>
+            </div>
+            <!--
+                UNA CASILLA POR BLOQUE. El examen puede tener un bloque o
+                cinco, así que estas casillas las crea sola la página al
+                arrancar (ver montarOpcionesUnaEnUna): una por cada bloque
+                que salga en el intento y que no esté marcado como oculto
+                en el editor. Sin marcar = ese bloque se ve EN CADENA.
+            -->
+            <div class="settings-row" id="row-una">
+                <label><span id="lbl-una">Ver las preguntas de una en una</span></label>
+                <div id="una-por-bloque"></div>
+            </div>
+            <div class="settings-row settings-check settings-sub" id="row-foco">
+                <label>
+                    <input type="checkbox" id="foco-toggle" onchange="toggleModoFoco(this.checked)">
+                    <span id="lbl-foco">Modo foco: solo los hechos de cada pregunta</span>
+                </label>
+            </div>
+            <div class="settings-row settings-check" id="row-qtags">
+                <label>
+                    <input type="checkbox" id="hide-qtags-toggle" onchange="toggleHideQTags(this.checked)">
+                    <span id="lbl-qtags">Ocultar etiquetas de pregunta (q-tag)</span>
+                </label>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- TEMPORIZADOR -->
+<div id="timer" onclick="toggleTimerPause()" title="Clic para pausar / reanudar" role="button" tabindex="0" aria-label="Tiempo restante. Pulsa para pausar o reanudar">
+    <span class="timer-label">TIEMPO RESTANTE</span>
+    <span id="timer-display">30:00</span>
+</div>
+
+<!-- ══════════════════════════════════════════
+     CONTENIDO PRINCIPAL
+══════════════════════════════════════════ -->
+<div class="container">
+
+    <!--
+        Título, referencia, ámbito y minutos NO se editan aquí: se rellenan
+        automáticamente en el arranque a partir de EXAM_CONFIG (al principio
+        de la ZONA EDITABLE del bloque de JavaScript, al final de la
+        página). El nº de preguntas se calcula solo, contando
+        QUESTIONS_BANK. Así solo hay un sitio donde tocar
+        estos datos y nunca queda desactualizado un lugar y otro no.
+    -->
+
+    <!-- Título para impresión -->
+    <div id="print-title" style="text-align:center; margin-bottom:24px; font-family:'Playfair Display',serif;">
+        <h1 id="print-title-h1" style="font-size:1.4rem; color:#3d2a20;"></h1>
+        <p id="print-title-sub" style="font-size:0.85rem; color:#555; margin-top:4px;"></p>
+        <p id="print-fecha" style="font-size:0.8rem; color:#777; margin-top:4px;"></p>
+    </div>
+
+    <!-- CABECERA INSTITUCIONAL -->
+    <header class="inst-header">
+        <img id="inst-logo" class="logo-img" src="" alt="">
+        <div class="organismo" id="inst-organismo"></div>
+        <h1 id="inst-title"></h1>
+        <div class="meta-strip">
+            <span class="meta-pill" id="meta-preguntas"></span>
+            <span class="meta-pill" id="meta-minutos"></span>
+            <span class="meta-pill" id="meta-legislacion"></span>
+            <span class="meta-pill" id="meta-referencia"></span>
+        </div>
+    </header>
+
+    <!--
+        ENUNCIADOS
+        ──────────
+        Ya no hay un panel fijo de enunciado encima de la página: cada
+        enunciado se pinta DENTRO del hilo de preguntas (#quiz-container),
+        justo delante del grupo de preguntas al que pertenece y debajo de
+        la cabecera de su bloque. Así el documento se lee en su orden
+        natural: cabecera del bloque → enunciado 1 → sus preguntas →
+        enunciado 2 → sus preguntas…
+
+        Cada pregunta de QUESTIONS_BANK indica a qué enunciado pertenece
+        mediante "statementId"; una pregunta con statementId null/ausente es
+        una "pregunta suelta" y no muestra ningún bloque de hechos.
+
+        Estructura disponible dentro de cada enunciado (ver STATEMENTS_BANK):
+        - factBlocks[]  → bloques de hechos (borde dorado; "red:true" = borde rojo/crítico)
+                          cada uno con su "id" (H1, H2…) para poder vincularle preguntas
+        - timeline[]    → hitos de la línea de tiempo ("red:true" = hito crítico)
+        - "hidden:true" en cualquier factBlock/hito lo omite del renderizado
+          (útil para preparar variantes de un mismo supuesto sin borrar datos).
+
+        Cada pregunta puede además vincularse a uno o varios bloques de
+        hechos concretos con "factIds": en el MODO FOCO (⚙, dentro de «ver
+        las preguntas de una en una») el enunciado se recorta a esos hechos.
+    -->
+
+    <!-- BARRA DE PROGRESO -->
+    <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+
+    <!-- PREGUNTAS -->
+    <div id="quiz-container"></div>
+
+    <!-- BOTONERA -->
+    <div class="btn-zone" id="btn-zone">
+        <button id="prev-btn" class="btn btn-primary" onclick="move(-1)">← Anterior</button>
+        <button id="next-btn" class="btn btn-primary" onclick="move(1)">Siguiente →</button>
+        <button id="check-btn"   class="btn btn-danger"   onclick="evaluateExam()">✓ Corregir Expediente</button>
+        <button id="print-btn"   class="btn btn-success"  onclick="printResults()">🖨 Imprimir / PDF</button>
+        <button id="restart-btn" class="btn btn-info"     onclick="openRandomModal()">🔀 Nuevo Intento (Aleatorio)</button>
+        <button id="send-btn"    class="btn btn-send"     onclick="enviarResultados()">📤 Enviar Resultados</button>
+        <button id="home-btn-bottom" class="btn btn-info" style="display:none;" onclick="goHome()">🏠 Volver al Menú Principal</button>
+        <!-- Solo en el móvil y tras corregir: abre las demás acciones en una hoja desde abajo -->
+        <button id="more-btn" class="btn btn-info" type="button" onclick="toggleMasAcciones()" aria-expanded="false" aria-controls="btn-zone">⋯ Más</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     OVERLAY — TIEMPO AGOTADO + CORRECCIÓN
+══════════════════════════════════════════ -->
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <button id="overlay-close" onclick="closeOverlay()" title="Cerrar" aria-label="Cerrar">✕</button>
+    <div class="overlay-content">
+
+        <!-- GREMLIN SVG -->
+        <div id="gremlin-wrap">
+          <svg id="gremlin-svg" viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
+            <!-- Monitor -->
+            <rect x="50" y="100" width="110" height="70" rx="6" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+            <rect x="58" y="108" width="94" height="52" rx="3" id="screen-glow" fill="#0ea5e9" opacity="0.85"/>
+            <!-- Pantalla rota -->
+            <path d="M85 120 L105 108 L115 125 L130 112 L120 135 L100 128 Z" fill="#fff" opacity="0.15"/>
+            <text x="80" y="140" font-size="10" fill="white" font-family="monospace" font-weight="bold">ERROR!</text>
+            <!-- Base monitor -->
+            <rect x="96" y="170" width="28" height="8" rx="2" fill="#334155"/>
+            <rect x="88" y="177" width="44" height="5" rx="2" fill="#475569"/>
+            <!-- Cable -->
+            <g id="cable">
+                <path d="M200 155 Q175 160 155 155 Q135 150 110 158" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <!-- Enchufe -->
+                <rect x="196" y="149" width="14" height="12" rx="2" fill="#64748b" stroke="#94a3b8" stroke-width="1"/>
+                <rect x="200" y="145" width="3" height="6" rx="1" fill="#94a3b8"/>
+                <rect x="205" y="145" width="3" height="6" rx="1" fill="#94a3b8"/>
+            </g>
+
+            <!-- GREMLIN cuerpo -->
+            <g id="gremlin-body">
+                <!-- Cuerpo -->
+                <ellipse cx="112" cy="80" rx="28" ry="32" fill="#4ade80"/>
+                <!-- Panza -->
+                <ellipse cx="112" cy="85" rx="18" ry="20" fill="#86efac"/>
+                <!-- Cabeza -->
+                <ellipse cx="112" cy="48" rx="26" ry="24" fill="#4ade80"/>
+                <!-- Orejas -->
+                <ellipse cx="88" cy="45" rx="10" ry="16" fill="#4ade80" transform="rotate(-20, 88, 45)"/>
+                <ellipse cx="136" cy="45" rx="10" ry="16" fill="#4ade80" transform="rotate(20, 136, 45)"/>
+                <ellipse cx="88" cy="45" rx="5" ry="10" fill="#f9a8d4" transform="rotate(-20, 88, 45)"/>
+                <ellipse cx="136" cy="45" rx="5" ry="10" fill="#f9a8d4" transform="rotate(20, 136, 45)"/>
+                <!-- Ojos -->
+                <g id="eye-l">
+                    <ellipse cx="103" cy="46" rx="7" ry="8" fill="white"/>
+                    <ellipse cx="103" cy="48" rx="4" ry="4" fill="#dc2626"/>
+                    <ellipse cx="104" cy="47" rx="1.5" ry="1.5" fill="white"/>
+                </g>
+                <g id="eye-r">
+                    <ellipse cx="121" cy="46" rx="7" ry="8" fill="white"/>
+                    <ellipse cx="121" cy="48" rx="4" ry="4" fill="#dc2626"/>
+                    <ellipse cx="122" cy="47" rx="1.5" ry="1.5" fill="white"/>
+                </g>
+                <!-- Cejas maléficas -->
+                <path d="M96 38 Q100 34 108 36" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <path d="M128 36 Q120 34 116 38" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Nariz -->
+                <ellipse cx="112" cy="54" rx="4" ry="3" fill="#16a34a"/>
+                <circle cx="110" cy="54" r="1" fill="#15803d"/>
+                <circle cx="114" cy="54" r="1" fill="#15803d"/>
+                <!-- Boca maliciosa -->
+                <path d="M100 61 Q112 70 124 61" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Dientes -->
+                <rect x="106" y="61" width="4" height="5" rx="1" fill="white"/>
+                <rect x="112" y="61" width="4" height="5" rx="1" fill="white"/>
+                <!-- Brazos -->
+                <path d="M84 75 Q70 60 60 70" stroke="#4ade80" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <path d="M140 75 Q160 60 170 80" stroke="#4ade80" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <!-- Mano izquierda (agarrando cable) -->
+                <circle cx="60" cy="70" r="8" fill="#4ade80"/>
+                <!-- Garras -->
+                <path d="M54 65 L50 58" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <path d="M56 63 L53 55" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <path d="M60 62 L58 54" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <!-- Piernas -->
+                <path d="M100 110 Q95 130 92 140" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
+                <path d="M124 110 Q129 130 132 140" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
+                <!-- Pies -->
+                <ellipse cx="92" cy="143" rx="10" ry="6" fill="#16a34a"/>
+                <ellipse cx="132" cy="143" rx="10" ry="6" fill="#16a34a"/>
+                <!-- Cola -->
+                <path d="M138 100 Q155 90 158 105 Q161 115 148 112" stroke="#4ade80" stroke-width="6" stroke-linecap="round" fill="none"/>
+            </g>
+          </svg>
+        </div>
+
+        <h1 id="overlay-title">¡TIEMPO AGOTADO!</h1>
+        <p class="sub" id="overlay-msg">El tiempo del examen ha concluido. El gremlin ha tirado del cable.<br>A continuación se muestra la corrección completa con motivación legal.</p>
+
+        <!-- Resultado: lo primero que se lee tras el aviso -->
+        <div class="score-banner" id="score-banner" style="display:none;"></div>
+
+        <!-- Botones en overlay: primero «Ver corrección», el resto debajo -->
+        <div class="ov-botones">
+            <button class="btn btn-danger" id="ov-corr-btn" style="display:inline-flex;" onclick="showCorrectionPanel()">✓ Ver Corrección Completa</button>
+            <button class="btn btn-success" id="ov-print-btn" style="display:inline-flex;" onclick="printResults()">🖨 Imprimir / PDF</button>
+            <button class="btn btn-info" id="ov-restart-btn" style="display:inline-flex;" onclick="openRandomModal()">🔀 Repetir (Aleatorio)</button>
+            <button class="btn btn-send" id="ov-send-btn" style="display:inline-flex;" onclick="enviarResultados()">📤 Enviar Resultados</button>
+            <button class="btn btn-info" id="ov-home-btn" style="display:inline-flex;" onclick="goHome()">🏠 Menú Principal</button>
+        </div>
+
+        <!-- Panel corrección completa -->
+        <div id="correction-panel"></div>
+
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL — ELECCIÓN DE ALEATORIEDAD AL REPETIR
+══════════════════════════════════════════ -->
+<div id="random-modal" onclick="if (event.target === this) closeRandomModal();">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="rnd-titulo">
+        <h3 id="rnd-titulo">🔀 Nuevo intento aleatorio</h3>
+        <p id="rnd-sub">¿Cómo quieres repetir el expediente?</p>
+        <button class="btn btn-modal-a" id="rnd-answers" onclick="confirmRestart('answers')">🔁 Mismas preguntas y mismo orden<br><small style="font-weight:400;opacity:0.8;">solo cambia el orden de las respuestas</small></button>
+        <button class="btn btn-modal-b" id="rnd-order" onclick="confirmRestart('order')">🎲 Mismas preguntas en otro orden<br><small style="font-weight:400;opacity:0.8;">salen todas, barajadas dentro de su bloque y su enunciado</small></button>
+        <button class="btn" onclick="closeRandomModal()">Cancelar</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ --><!-- ══════════════════════════════════════════
+     DATOS DEL SUPUESTO  (ZONA EDITABLE)
+     ──────────────────────────────────────────
+     Este bloque JSON es lo ÚNICO que hay que cambiar para crear un
+     supuesto nuevo, y lo edita automáticamente el programa Python
+     "editor_supuestos.py" (interfaz gráfica). No hace falta tocarlo
+     a mano; si se toca, respetar el formato JSON:
+       · los textos van entre comillas dobles "así"
+       · las comillas dobles DENTRO de un texto se escriben \"
+       · true / false / null se escriben en minúscula y sin comillas
+     Estructura:
+       config     → título, referencia, ámbito, minutos, % para APTO y el
+                    encabezado (logo y organismo)
+       tema       → colores de toda la página (fondos, textos, acentos)
+       interfaz   → qué botones se ven y cómo se llaman
+       envio      → dirección del formulario y casilla de cada dato;
+                    "total" = casillas del recuento ABSOLUTO (suma de todos
+                    los bloques) y "enviarTotal" = si se manda o no
+       envioDetalle → (opcional) segundo formulario, el del detalle
+                    pregunta a pregunta que sale solo al corregir. Si no
+                    aparece, se usa el del proyecto, que ya viene puesto
+       bloques    → secciones del examen, en el orden en que salen:
+                    tipo "supuesto" (con enunciados) o tipo "test" (teoría),
+                    con su color, su forma de verse y su baremo
+                    ("cabeceraSobreEnunciado": la barra del bloque va
+                     encima del enunciado; con false baja hasta justo
+                     delante de la primera pregunta)
+       enunciados → bloques de hechos comunes a un grupo de preguntas;
+                    cada bloque de hechos lleva su "id" (H1, H2…)
+       preguntas  → cada pregunta, con el bloque al que pertenece y, si
+                    procede, los "factIds" de los hechos concretos de los
+                    que depende (modo foco del panel ⚙)
+══════════════════════════════════════════ -->
+<script type="application/json" id="datos-supuesto">
+{
+  "config": {
+    "titulo": "Incapacidad temporal · Supuesto 3",
+    "referencia": "IT 3",
+    "ambito": "TRLGSS (reforma RDL 31/2026)",
+    "minutos": 30,
+    "aptoPorcentaje": 50.0,
+    "respuestas": 0,
+    "corazon": true,
+    "subrayar": true,
+    "justificar": {
+      "enunciado": true,
+      "pregunta": true,
+      "motivacion": true
+    },
+    "panel": {
+      "fuente": {
+        "visible": true
+      },
+      "tema": {
+        "visible": true,
+        "activa": false
+      },
+      "deslizar": {
+        "visible": true,
+        "activa": true
+      },
+      "atajos": {
+        "visible": true
+      }
+    },
+    "logo": "https://academia.ecap.es/pluginfile.php?file=%2F1%2Fcore_admin%2Flogo%2F0x200%2F1782109950%2FACADEMIA%20VIRTUAL%20%281%29.png",
+    "logoAlt": "ECAP - Escuela Ciudadana de Administración Pública",
+    "organismo": "Comunidad ECAP ASS C1"
+  },
+  "tema": {
+    "fondo": "#3d2a20",
+    "barra": "#5c4033",
+    "acento": "#8fc4d9",
+    "acentoClaro": "#b8dceb",
+    "azulProfundo": "#2f6f93",
+    "textoClaro": "#fdf8f0",
+    "tarjeta": "#fffef9",
+    "fondoHechos": "#f7ece7",
+    "texto": "#1a1a2e",
+    "gris": "#4a5568",
+    "rojo": "#8b1a1a",
+    "verde": "#1a4731"
+  },
+  "interfaz": {
+    "botonCasa": {
+      "visible": true,
+      "texto": "🏠",
+      "titulo": "Volver al menú principal",
+      "url": "../index.html"
+    },
+    "botonConfig": {
+      "visible": true,
+      "titulo": "Configuración"
+    },
+    "botonPlegar": {
+      "visible": true,
+      "titulo": "Plegar: ver solo el bloque actual",
+      "plegado": false
+    },
+    "opcionTiempo": {
+      "visible": true,
+      "texto": "Duración del examen (mm:ss)"
+    },
+    "opcionCorregir": {
+      "visible": true,
+      "texto": "Corregir pregunta a pregunta",
+      "activa": false
+    },
+    "opcionUnaEnUna": {
+      "visible": true,
+      "texto": "Ver las preguntas de una en una"
+    },
+    "opcionRepetirRespuestas": {
+      "visible": true,
+      "texto": "🔁 Mismas preguntas y mismo orden"
+    },
+    "opcionRepetirOrden": {
+      "visible": true,
+      "texto": "🎲 Mismas preguntas en otro orden"
+    },
+    "opcionFoco": {
+      "visible": true,
+      "texto": "Modo foco: solo los hechos de cada pregunta",
+      "activa": false
+    },
+    "opcionQtags": {
+      "visible": true,
+      "texto": "Ocultar las etiquetas de pregunta",
+      "activa": false
+    },
+    "btnAnterior": {
+      "visible": true,
+      "texto": "← Anterior"
+    },
+    "btnSiguiente": {
+      "visible": true,
+      "texto": "Siguiente →"
+    },
+    "btnCorregir": {
+      "visible": true,
+      "texto": "✓ Corregir Expediente"
+    },
+    "btnVerCorreccion": {
+      "visible": true,
+      "texto": "✓ Ver Corrección Completa"
+    },
+    "btnImprimir": {
+      "visible": true,
+      "texto": "🖨 Imprimir / PDF"
+    },
+    "btnReintentar": {
+      "visible": true,
+      "texto": "🔀 Nuevo Intento (Aleatorio)"
+    },
+    "btnEnviar": {
+      "visible": true,
+      "texto": "📤 Enviar Resultados"
+    },
+    "btnMenu": {
+      "visible": true,
+      "texto": "🏠 Volver al Menú Principal"
+    }
+  },
+  "envio": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+    "examen": "entry.241409513",
+    "usuario": "entry.1810433543",
+    "tiempoAsignado": "entry.1069013600",
+    "tiempoEmpleado": "entry.815398067",
+    "total": {
+      "preguntas": "entry.771114786",
+      "aciertos": "entry.1903892811",
+      "fallos": "entry.1155230396",
+      "blancos": "entry.943386498",
+      "puntos": ""
+    },
+    "enviarTotal": true
+  },
+  "envioDetalle": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+    "nombre": "entry.315726614",
+    "tiempo": "entry.1329722701",
+    "aciertos": "entry.979170555",
+    "fallos": "entry.1962238201",
+    "preguntas": [
+      "entry.712361381",
+      "entry.709874002",
+      "entry.661924675",
+      "entry.1030651222",
+      "entry.200283712",
+      "entry.134789499",
+      "entry.966701265",
+      "entry.2110630525",
+      "entry.1056110206",
+      "entry.960222499",
+      "entry.1846963224",
+      "entry.900211285",
+      "entry.1003793269",
+      "entry.263573841",
+      "entry.784118366",
+      "entry.1588074600",
+      "entry.1770731044",
+      "entry.211278072",
+      "entry.1659967631",
+      "entry.1690155252",
+      "entry.2143039054",
+      "entry.1904113686",
+      "entry.1470800200",
+      "entry.1255018865",
+      "entry.1513500",
+      "entry.1854371083",
+      "entry.1620187954",
+      "entry.729113678",
+      "entry.293340307",
+      "entry.1724050220",
+      "entry.1062380832",
+      "entry.2085402594",
+      "entry.950414350",
+      "entry.602730095",
+      "entry.614220064",
+      "entry.1856632108",
+      "entry.909455125",
+      "entry.693661547",
+      "entry.632847159",
+      "entry.335441030",
+      "entry.1456618893",
+      "entry.852090648",
+      "entry.589626122",
+      "entry.183473563",
+      "entry.1217213161",
+      "entry.1968115194",
+      "entry.531136136",
+      "entry.1209534835",
+      "entry.1577734057",
+      "entry.312691398",
+      "entry.1116760340",
+      "entry.768501311",
+      "entry.694863628",
+      "entry.673940089",
+      "entry.1533606077",
+      "entry.253021395",
+      "entry.1326657452",
+      "entry.2041886464",
+      "entry.1051043932",
+      "entry.1809273037",
+      "entry.1108878147",
+      "entry.1471749573",
+      "entry.1082014329",
+      "entry.2112539399",
+      "entry.15417682",
+      "entry.2104298979",
+      "entry.949437792",
+      "entry.2071397813",
+      "entry.2001115340",
+      "entry.1445602013",
+      "entry.911131704",
+      "entry.1517320485",
+      "entry.548517073",
+      "entry.932772700",
+      "entry.1987322673",
+      "entry.529360562",
+      "entry.2050801750",
+      "entry.82935037",
+      "entry.48912348",
+      "entry.1553896761",
+      "entry.1016698177",
+      "entry.1584638604",
+      "entry.1327257853",
+      "entry.1726180779",
+      "entry.574614711",
+      "entry.2070952397",
+      "entry.1752221665",
+      "entry.203467465",
+      "entry.470537063",
+      "entry.1753285763",
+      "entry.1200176677",
+      "entry.1600805991",
+      "entry.1986998899",
+      "entry.1552574829",
+      "entry.290117084",
+      "entry.1429046308",
+      "entry.1510972535",
+      "entry.281414865",
+      "entry.673373891",
+      "entry.2071377334"
+    ]
+  },
+  "bloques": [
+    {
+      "id": "B1",
+      "tipo": "test",
+      "titulo": "Incapacidad temporal · Supuesto 3",
+      "color": "#8fc4d9",
+      "modo": "individual",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "",
+        "aciertos": "",
+        "fallos": "",
+        "blancos": "",
+        "puntos": ""
+      }
+    }
+  ],
+  "enunciados": [],
+  "preguntas": [
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 1 · Control de la incapacidad y partes médicos",
+      "q": "Una técnica de laboratorio causa baja el 1 de febrero de 2027 por enfermedad común, con una duración estimada de 50 días. El proceso lo gestiona el servicio público de salud. ¿Cuándo deben emitirse el informe médico complementario y el informe de control de la incapacidad?",
+      "a": [
+        "El complementario con el primer parte de confirmación, renovado cada mes; el de control, cada seis meses por la mutua.",
+        "El complementario solo si la baja pasa de 60 días; el de control, solo al cumplir 180 días de baja.",
+        "El complementario con el segundo parte de confirmación, actualizado cada dos partes; el de control, cada trimestre.",
+        "Ambos informes juntos, cada 35 días naturales, y solo a petición de la inspección médica del INSS."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 4 RD 625/2014):\u003c/strong> en los procesos gestionados por el SPS de más de 30 días, el \u003cstrong>segundo parte de confirmación\u003c/strong> va acompañado del \u003cstrong>informe médico complementario\u003c/strong>, que se actualiza \u003cstrong>cada dos partes\u003c/strong> posteriores. Cada \u003cstrong>trimestre\u003c/strong> desde el inicio de la baja se emite el \u003cstrong>informe de control\u003c/strong>, que firma la inspección médica o el médico de atención primaria bajo su supervisión.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 2 · Control de la incapacidad y partes médicos",
+      "q": "El médico de cabecera emite hoy un parte de baja por enfermedad común a un empleado de una empresa logística. ¿Qué plazos máximos tiene cada uno hasta que la empresa envía sus datos al INSS?",
+      "a": [
+        "El SPS lo envía al INSS de inmediato o el primer día hábil siguiente; el INSS a la empresa, en un día hábil; y la empresa, por RED, en 3 días hábiles.",
+        "El trabajador entrega la copia a la empresa en 3 días; la empresa la revisa en 48 horas; y la comunica por RED en 5 días hábiles.",
+        "El SPS lo envía a la vez a la empresa y al INSS en 2 días hábiles; la empresa tiene 7 días hábiles para comunicar los datos por RED.",
+        "El SPS lo envía al INSS en 3 días hábiles; el INSS a la empresa, en 5 días naturales; y la empresa, solo si la baja dura más de 15 días."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 7 RD 625/2014):\u003c/strong> el SPS o la mutua remiten el parte al INSS de forma inmediata y, como máximo, el primer día hábil siguiente a su expedición. El INSS comunica los datos a la empresa como máximo el primer día hábil siguiente a su recepción, por lo que el trabajador ya no tiene que entregar la copia. La empresa transmite sus datos por el sistema RED de inmediato y como máximo en \u003cstrong>3 días hábiles\u003c/strong>.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 3 · Control de la incapacidad y partes médicos",
+      "q": "Un operario industrial cumple 365 días de baja por enfermedad común, seguida por el SPS, sin que el INSS le haya dado el alta, y entra en prórroga. Desde el día 366, ¿quién emite los partes y quién le presta la asistencia sanitaria?",
+      "a": [
+        "El SPS sigue emitiendo partes de confirmación cada 35 días y puede dar el alta por curación.",
+        "La mutua asume los partes de confirmación y sustituye al SPS en la asistencia sanitaria.",
+        "El INSS emite partes de confirmación cada 15 días y presta directamente la asistencia sanitaria.",
+        "El SPS deja de emitir partes de confirmación, el control pasa al INSS y el SPS mantiene la asistencia."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 170.2 LGSS y art. 4.4 Orden ESS/1187/2015):\u003c/strong> agotados los 365 días, el SPS deja de expedir partes de confirmación y el control lo ejerce en exclusiva la inspección médica del INSS. El SPS sigue prestando la asistencia sanitaria necesaria. En el último parte antes del día 365, el médico debe informar al trabajador de este cambio (art. 5.3 RD 625/2014).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 4 · Compatibilidades e incompatibilidades",
+      "q": "Hace años a Tomás se le reconoció una incapacidad permanente total para su profesión de albañil. Ahora trabaja como conserje y causa baja por una gripe. ¿Puede cobrar la IT a la vez que la pensión de incapacidad permanente total?",
+      "a": [
+        "No, porque la IT es incompatible con cualquier pensión de incapacidad permanente.",
+        "Sí, porque la IT es compatible con la incapacidad permanente total reconocida para otra profesión.",
+        "Sí, pero la pensión de incapacidad permanente total queda en suspenso mientras dure la baja.",
+        "No, salvo que la nueva baja derive de un accidente de trabajo o enfermedad profesional."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (temario, «Compatibilidades e incompatibilidades»):\u003c/strong> la IT es \u003cstrong>compatible con la incapacidad permanente total para otra profesión\u003c/strong>, porque la baja se produce en una actividad que el pensionista puede ejercer. Es incompatible con la incapacidad permanente total para la misma profesión.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 5 · Compatibilidades e incompatibilidades",
+      "q": "En una oficina del INSS se reciben cuatro consultas de personas en IT. ¿Cuál de ellas tiene una situación incompatible con el subsidio?",
+      "a": [
+        "Ana, que estaba cobrando la prestación contributiva por desempleo total.",
+        "Berta, que cobra una pensión de viudedad desde hace tres años.",
+        "Carlos, que está jubilado parcialmente y trabaja a tiempo parcial.",
+        "Diego, que cobró una indemnización por lesiones permanentes no incapacitantes."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación:\u003c/strong> según la tabla del temario, la IT es \u003cstrong>incompatible con el desempleo total\u003c/strong>: cuando la baja empieza durante el desempleo, la IT se cobra en cuantía igual a la prestación por desempleo (art. 283 LGSS). Es \u003cstrong>compatible\u003c/strong> con las pensiones de viudedad y orfandad, con la jubilación parcial, con el desempleo parcial y con las indemnizaciones por incapacidad permanente parcial o por lesiones permanentes no incapacitantes.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 6 · Compatibilidades e incompatibilidades",
+      "q": "Lidia disfruta de la prestación por nacimiento y cuidado de menor a tiempo parcial, combinándola con su trabajo al 50%, y causa baja por una gastroenteritis. ¿Puede cobrar ambas prestaciones?",
+      "a": [
+        "No, porque la IT es incompatible con cualquier modalidad de la prestación por nacimiento.",
+        "Sí, pero solo si la baja deriva de un accidente de trabajo o de una enfermedad profesional.",
+        "No, porque la IT queda en suspenso hasta que termine el permiso por nacimiento.",
+        "Sí, porque la IT es compatible con la prestación por nacimiento disfrutada a tiempo parcial."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (temario, tabla de compatibilidades):\u003c/strong> la prestación por nacimiento y cuidado de menor es \u003cstrong>compatible con la IT cuando se disfruta a tiempo parcial\u003c/strong> e incompatible cuando se disfruta a tiempo completo.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 7 · La it y las prestaciones por desempleo y por nacimiento",
+      "q": "Un auxiliar de almacén lleva 20 días de baja por enfermedad común cuando termina su contrato temporal. Tendría derecho a 360 días de desempleo contributivo, con una base reguladora de desempleo de 50 €/día. Después del cese sigue 90 días de baja hasta el alta. ¿Cuánto cobra al día esos 90 días y cuántos días de paro le quedan después?",
+      "a": [
+        "37,50 €/día (75%) y conserva los 360 días de paro, porque no se descuenta nada.",
+        "30,00 €/día (60%) y solo se le descuenta la mitad, quedándole 315 días de paro.",
+        "35,00 €/día (70% de la base de desempleo) y le quedan 270 días de paro.",
+        "35,00 €/día en pago delegado por su antigua empresa, y pierde el paro pendiente."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 283.1 LGSS):\u003c/strong> si el contrato se extingue durante una IT por contingencias comunes, se sigue cobrando la IT, en pago directo, \u003cstrong>en cuantía igual a la prestación por desempleo\u003c/strong>: el 70% durante los primeros 180 días y el 60% desde el día 181 (art. 270 LGSS). Ese tiempo \u003cstrong>se descuenta\u003c/strong> del desempleo como ya consumido.\u003cbr>\u003cstrong>Fórmula aplicada:\u003c/strong> cuantía diaria = BR de desempleo × 70% (60% desde el día 181); días de paro que quedan = días reconocidos − días de IT tras el cese.\u003cbr>\u003cstrong>Cálculo:\u003c/strong>\u003cbr>• 50 × 70% = \u003cstrong>35 €/día\u003c/strong>.\u003cbr>• 360 − 90 = \u003cstrong>270 días\u003c/strong> de desempleo pendientes.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 8 · La it y las prestaciones por desempleo y por nacimiento",
+      "q": "Una repartidora sufre un accidente de trabajo y, dos semanas después, vence su contrato temporal. ¿Cómo sigue cobrando la IT y cómo afecta a su futuro paro?",
+      "a": [
+        "Mantiene la cuantía que tenía (75%) en pago directo, sin que se descuente nada del paro.",
+        "Cobra lo que le correspondería de paro en pago directo, y se descuenta del paro ese tiempo.",
+        "Cobra el 80% del IPREM en pago directo y solo conserva la mitad de los días de paro.",
+        "Sigue con el 75% en pago delegado de la antigua empresa, descontándose del paro."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 283.1 LGSS):\u003c/strong> en contingencias profesionales, extinguido el contrato, la IT se sigue cobrando \u003cstrong>en la cuantía reconocida\u003c/strong> hasta su fin. Después pasa a la situación legal de desempleo \u003cstrong>sin que se descuente\u003c/strong> el tiempo de IT posterior al cese. La opción B es la regla de las contingencias comunes.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 9 · La it y las prestaciones por desempleo y por nacimiento",
+      "q": "Un mecánico que cobra el desempleo contributivo total sufre una apendicitis, que es un nuevo proceso de IT y no una recaída. ¿Qué cobra mientras dura el paro, y qué pasa si lo agota estando todavía de baja?",
+      "a": [
+        "Cobra lo mismo que el paro y, agotado este, se extingue la IT por no tener contrato.",
+        "Cobra el 75% de la base de su último empleo y mantiene esa cuantía tras agotar el paro.",
+        "Cobra lo mismo que el paro y, agotado este, sigue cobrando el mismo importe hasta el alta.",
+        "Cobra lo mismo que el paro y, agotado este, pasa al 80% del IPREM sin pagas extra."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 283.2 LGSS):\u003c/strong> la IT que empieza durante el desempleo total se cobra en cuantía igual al desempleo, y el período de paro no se amplía. Si es un \u003cstrong>nuevo proceso\u003c/strong> y se agota el paro estando de baja, pasa a cobrar el \u003cstrong>80% del IPREM mensual, excluida la parte proporcional de pagas extra\u003c/strong>. La opción C es la regla de la recaída (pregunta 40). Estas reglas se aplican también a los fijos discontinuos en inactividad (art. 283.3 LGSS).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 10 · La it y las prestaciones por desempleo y por nacimiento",
+      "q": "Una comercial que cobra el desempleo contributivo total sufre una recaída de una IT que empezó cuando todavía tenía contrato. Agota el paro y sigue de baja. ¿Qué cobra a partir de entonces?",
+      "a": [
+        "Pasa al 80% del IPREM mensual, sin la parte proporcional de pagas extra.",
+        "Sigue cobrando la misma cuantía que venía percibiendo, igual a la del desempleo.",
+        "Nada, porque la IT se extingue al agotarse la prestación por desempleo.",
+        "El 60% de la base mínima de cotización de su último grupo profesional."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 283.2 LGSS):\u003c/strong> en caso de \u003cstrong>recaída\u003c/strong> de un proceso iniciado durante la vigencia del contrato, si se agota el paro estando de baja, \u003cstrong>se mantiene la misma cuantía\u003c/strong> que venía cobrando. Solo en los procesos nuevos se pasa al 80% del IPREM.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 11 · La it y las prestaciones por desempleo y por nacimiento",
+      "q": "Una arquitecta está de baja por enfermedad común en el octavo mes de embarazo, sin haber adelantado el descanso por nacimiento. El parto es el 10 de diciembre. ¿Qué pasa con su IT, y qué ocurre si al terminar el descanso sigue enferma?",
+      "a": [
+        "Cobra a la vez la IT y la prestación por nacimiento, a jornada completa, hasta el alta.",
+        "La IT anterior consume las seis semanas obligatorias y reduce el descanso por nacimiento.",
+        "La IT dura hasta el parto; desde ese día cobra el nacimiento y, al terminar, se reanuda la IT si sigue enferma.",
+        "La IT continúa hasta los 365 días y el descanso por nacimiento empieza al día siguiente del alta."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (temario, «Prestación por nacimiento y cuidado del menor»):\u003c/strong> la IT iniciada antes del parto, sin anticipar el descanso, se mantiene \u003cstrong>hasta el alumbramiento\u003c/strong>. Desde ese día se cobra la prestación por nacimiento y, cuando termina, se \u003cstrong>reanuda la IT\u003c/strong> si persiste la dolencia. Si el parto se produce durante la prórroga de la IT, esta se interrumpe hasta que acabe la prestación por nacimiento.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 12 · Notificación de la enfermedad profesional",
+      "q": "A un soldador, cuya empresa tiene las contingencias profesionales con una mutua, se le diagnostica una hipoacusia profesional. ¿Qué aplicación se usa, quién tramita el parte y quién administra el sistema?",
+      "a": [
+        "CEPROSS; el parte lo tramita la mutua y el sistema lo administra la DG de Ordenación de la Seguridad Social.",
+        "Delt@; el parte lo tramita la empresa y el sistema lo administra la Inspección de Trabajo.",
+        "CEPROSS; el parte lo tramita el servicio de prevención y el sistema lo administra la Tesorería General.",
+        "Sistema RED; el parte lo tramita el médico de atención primaria y el sistema lo administra la Secretaría de Estado."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 4 RD 1299/2006 y arts. 3 y 5 Orden TAS/1/2007):\u003c/strong> las enfermedades profesionales se comunican por \u003cstrong>CEPROSS\u003c/strong>; Delt@ es para los accidentes de trabajo. El parte lo elabora y tramita la \u003cstrong>entidad gestora o la mutua\u003c/strong> que cubre las contingencias profesionales, y la empresa solo facilita la información que se le pide. El sistema lo administra la \u003cstrong>Dirección General de Ordenación de la Seguridad Social\u003c/strong>, y su desarrollo informático corresponde a la GISS.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 13 · Notificación de la enfermedad profesional",
+      "q": "El servicio médico de una empresa colaboradora diagnostica una dermatitis profesional a una trabajadora. ¿Cuál es la secuencia correcta de plazos?",
+      "a": [
+        "Traslado del diagnóstico en 5 días hábiles; comunicación inicial en 10 días naturales; datos completos en 15 días hábiles; fin del proceso en 10 días hábiles.",
+        "Traslado en 1 día hábil; comunicación inicial en 3 días hábiles; datos completos en 5 días hábiles; fin del proceso en 5 días hábiles.",
+        "Traslado en 3 días naturales; comunicación inicial en 5 días hábiles; datos completos en 10 días hábiles desde el diagnóstico; fin en 3 días hábiles.",
+        "Traslado en 3 días hábiles; comunicación inicial en 10 días hábiles; datos completos en 5 días hábiles desde la inicial; fin en 5 días hábiles."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 4 RD 1299/2006 y art. 6 Orden TAS/1/2007):\u003c/strong> todos los plazos son en días hábiles.\u003cbr>• El servicio médico de la empresa colaboradora traslada el diagnóstico en \u003cstrong>3 días\u003c/strong>.\u003cbr>• La comunicación inicial se hace en \u003cstrong>10 días\u003c/strong> desde el diagnóstico.\u003cbr>• Los datos completos se transmiten en \u003cstrong>5 días\u003c/strong> desde la comunicación inicial, no desde el diagnóstico.\u003cbr>• La finalización del proceso se comunica en \u003cstrong>5 días\u003c/strong> desde el hecho que la motive.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 14 · Notificación de la enfermedad profesional",
+      "q": "En una consulta ordinaria, una médica del Sistema Nacional de Salud detecta una enfermedad del anexo 1 del cuadro de enfermedades profesionales. ¿Qué debe hacer y quién más tiene esa obligación?",
+      "a": [
+        "Dar de alta el parte directamente en CEPROSS en 3 días hábiles, igual que la inspección del INSS.",
+        "Comunicarlo a la entidad gestora a través del organismo autonómico y, en su caso, a la mutua; también deben hacerlo los médicos de los servicios de prevención.",
+        "Nada hasta que haya confirmación diagnóstica definitiva; la iniciativa corresponde solo al paciente.",
+        "Comunicarlo a la Inspección de Trabajo en 24 horas, obligación que comparte con los delegados sindicales."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación (art. 5 RD 1299/2006):\u003c/strong> los facultativos del SNS que conozcan una enfermedad del anexo 1 que pueda ser profesional, o una del anexo 2 cuyo origen profesional se sospeche, lo comunican a la entidad gestora a través del organismo competente de la comunidad autónoma y, en su caso, a la mutua. La misma obligación tienen los facultativos de los servicios de prevención.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "Pregunta 15 · Notificación de la enfermedad profesional",
+      "q": "Una empresa industrial no comunica a la autoridad laboral una hipoacusia profesional diagnosticada a uno de sus trabajadores, calificada como grave. ¿Qué infracción comete según la LISOS?",
+      "a": [
+        "Leve, porque se trata de un incumplimiento meramente formal o documental.",
+        "Muy grave, porque se trata siempre de una enfermedad profesional declarada.",
+        "Grave, porque la enfermedad profesional no comunicada tiene calificación grave.",
+        "Ninguna, porque el parte en CEPROSS solo lo tramita la mutua, no la empresa."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "\u003cstrong>Justificación:\u003c/strong> no comunicar una enfermedad profesional a la autoridad laboral es infracción \u003cstrong>leve\u003c/strong> si la enfermedad es leve (art. 11.2 LISOS). Es infracción \u003cstrong>grave\u003c/strong> si es grave, muy grave o mortal, o si no se investiga habiendo daños o indicios de medidas preventivas insuficientes (art. 12.3 LISOS). La opción D confunde el parte en CEPROSS, que tramita la mutua, con la obligación de la empresa de comunicar a la autoridad laboral.",
+      "tip": ""
+    }
+  ]
+}
+</script>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT (MOTOR) — no hace falta tocar nada de aquí abajo
+══════════════════════════════════════════ -->
+<script src="../js/motor-supuesto.js"></script>
+
+<script src="../datos/normas-datos.js"></script>
+<script src="../config/telemetria-config.js"></script>
+<script src="../config/impugnaciones-config.js"></script>
+<script src="../config/sync-config.js"></script>
+<script src="../js/app-supuesto.js" defer></script>
+<script src="../js/app-sync.js" defer></script>
+<script src="../js/app-uso.js" defer></script>
+<script src="../js/app-subrayado.js" defer></script>
+<script src="../js/app-telemetria.js" defer></script>
+<script src="../js/app-impugnar.js" defer></script>
+</body>
+</html>
