@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3d2a20">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Supuestos C1">
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icons/icon-192.png">
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+    <script src="../js/prefs.js"></script>
+    <script src="../js/pwa.js" defer></script>
+    <!--
+        Versión del MOTOR de la plantilla (el código que hace funcionar la
+        página, no los datos del supuesto). El editor de Python la compara
+        con la suya y, si el archivo se quedó atrás, ofrece ponerlo al día
+        al guardar. Subir este número al cambiar el motor.
+    -->
+    <meta name="motor-plantilla" content="10">
+    <title>Incapacidad temporal · El caso de Cristina</title>
+    <link rel="stylesheet" href="../fuentes/fuentes.css">
+
+    <link rel="stylesheet" href="../css/base-supuesto.css">
+    <style>
+        /* Solo lo propio de esta versión del motor: lo común a todos los supuestos
+           está en ../css/base-supuesto.css y el diseño en ../css/tema-supuesto.css. */
+
+        /* Cabecera plegada: la fila del bloque actual ocupa UNA sola línea, por
+           largo que sea el bloque; las casillas que no caben se alcanzan deslizando
+           la fila. Al cambiar de pregunta, la activa se centra sola
+           (ver centrarCasillaActiva). */
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes {
+            flex-wrap: nowrap;
+            overflow-x: auto; overflow-y: hidden;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(var(--gold-rgb),0.45) transparent;
+            padding-bottom: 4px;
+        }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar { height: 5px; }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar-track { background: transparent; }
+        body.nav-plegada .nav-row.fila-actual .nav-row-boxes::-webkit-scrollbar-thumb {
+            background: rgba(var(--gold-rgb),0.45); border-radius: 3px;
+        }
+        /* Sin esto las casillas se encogerían hasta deformarse al no caber */
+        body.nav-plegada .nav-row.fila-actual .nav-box { flex: 0 0 auto; }
+
+        /* ── FORMATO DEL TEXTO ────────────────────────────────────────
+           Negrita, cursiva, subrayado, tachado, resaltado y tamaños de
+           letra que se pueden usar dentro de cualquier texto del supuesto
+           (narración de los hechos, hitos, preguntas, respuestas,
+           motivación legal y consejo). Las escribe el editor de Python
+           con sus botones, pero también valen escritas a mano:
+
+               <b>negrita</b>   <i>cursiva</i>   <u>subrayado</u>
+               <s>tachado</s>   <mark>resaltado</mark>
+               <mark class="mk-verde">resaltado en verde</mark>
+               <span class="fs-l">letra más grande</span>
+        ─────────────────────────────────────────────────────────────── */
+        b, strong { font-weight: 700; }
+        i, em     { font-style: italic; }
+        u         { text-decoration: underline; text-underline-offset: 2px; }
+        s, del, strike { text-decoration: line-through; }
+
+        /* Rotulador. El color de la letra se fija a oscuro porque hay
+           sitios (la cronología, las opciones marcadas) donde el texto es
+           claro y sobre el resaltado no se leería. */
+        mark { background: #ffe9a8; color: #1f2937; padding: 0 3px; border-radius: 3px;
+               box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+        mark.mk-verde { background: #c9f0d2; }
+        mark.mk-azul  { background: #cfe4fb; }
+        mark.mk-rosa  { background: #fbd0e2; }
+
+        /* Tamaños de letra, relativos al texto que los rodea: así una
+           pregunta y un párrafo del enunciado guardan su proporción. */
+        .fs-xs  { font-size: 0.75em; }
+        .fs-s   { font-size: 0.875em; }
+        .fs-m   { font-size: 1em; }
+        .fs-l   { font-size: 1.15em; }
+        .fs-xl  { font-size: 1.35em; }
+        .fs-xxl { font-size: 1.6em; }
+
+        /* ── PÁRRAFOS Y JUSTIFICADO ───────────────────────────────────
+           Los saltos de línea (Enter) que se escriben en el editor se
+           respetan en la página: sin esto el navegador los trata como un
+           espacio y junta todo el texto en un solo párrafo.
+           pre-line conserva los saltos pero sigue colapsando los espacios
+           repetidos, así que el resto del texto se ve igual que antes. */
+        .q-text, .statement p, .feedback-body p, .feedback-body .tip,
+        .tl-item, .ci-q, .ci-law, .ci-tip, .option > span:last-child { white-space: pre-line; }
+
+        /* Justificado: ajusta el párrafo al ancho de la línea. Lo escribe
+           el editor con el botón «Just.»:  <span class="al-j">…</span>
+           (la última línea de cada párrafo queda alineada a la izquierda,
+           como en cualquier procesador de textos). Es un span en bloque y
+           no un div para que sea válido también dentro de un <p>. */
+        .al-j { display: block; text-align: justify; text-justify: inter-word; }
+        /* En la lista de respuestas de la corrección va en línea, para que
+           «A)» no quede solo en una línea y el texto debajo. */
+        .ci-answers .al-j { display: inline; text-align: inherit; }
+
+        /* ── SANGRÍA ──────────────────────────────────────────────────
+           Mete un párrafo más hacia dentro que el anterior, hasta tres
+           niveles. La escribe el editor con los botones «Sang+» y
+           «Sang-» (o con Tab y Mayús+Tab):
+               <span class="sg-1">…</span>   (sg-2, sg-3: más adentro)
+           Puede ir junto al justificado:  class="al-j sg-1" */
+        .sg-1 { display: block; margin-left: 1.5em; }
+        .sg-2 { display: block; margin-left: 3em; }
+        .sg-3 { display: block; margin-left: 4.5em; }
+        .ci-answers .sg-1, .ci-answers .sg-2, .ci-answers .sg-3 { display: inline; margin-left: 0; }
+
+        /* ── TIPOGRAFÍAS ──────────────────────────────────────────────
+           Se eligen en el editor con el menú «Fuente». Las tres últimas
+           ya se cargan arriba desde Google Fonts; cada una lleva una
+           fuente de reserva por si no hubiera conexión. */
+        .ff-sans   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; }
+        .ff-titulo { font-family: 'Playfair Display', Georgia, serif; }
+        .ff-mono   { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.9em; }
+        .ff-mano   { font-family: 'Caveat', 'Segoe Script', cursive; font-size: 1.2em; }
+
+        @media print {
+            body { background: white !important; color: black !important; }
+            #nav-header, #timer, #overlay, #random-modal, .btn-zone, body::before { display:none !important; }
+            .container { max-width:100%; padding:20px; }
+            .statement { box-shadow:none; border:1px solid #ccc; }
+            .question-card { display:block !important; box-shadow:none; border:1px solid #ccc; page-break-inside:avoid; margin-bottom:16px; }
+            .block-header { display:flex !important; box-shadow:none; border:1px solid #ccc; page-break-after:avoid; }
+            .stmt-panel { display:block !important; page-break-after:avoid; }
+            .stmt-foco { display:none !important; }
+            .block-header h3 { color:#000 !important; }
+            .score-bloques .sb-fila { background:#f3f4f6 !important; }
+            .score-bloques .sb-nombre, .score-bloques .sb-detalle, .score-bloques .sb-puntos { color:#111827 !important; }
+            .question-card::before { display:none; }
+            .feedback { display:block !important; }
+            .inst-header { background:#f0f0f0 !important; color:black !important; }
+            .inst-header h1, .inst-header .organismo { color:black !important; }
+            .inst-header::before { display:none; }
+            .progress-bar-wrap { display:none; }
+            .fact-block { border-left-color:#999; }
+            /* El resaltado tiene que salir también en el PDF: por
+               defecto el navegador quita los fondos al imprimir. */
+            mark { -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                   background:#ffe9a8 !important; color:#1f2937 !important; }
+            mark.mk-verde { background:#c9f0d2 !important; }
+            mark.mk-azul  { background:#cfe4fb !important; }
+            mark.mk-rosa  { background:#fbd0e2 !important; }
+            .timeline { display:none; }
+            .option { border-color:#ccc; color:black !important; background:white !important; }
+            .option.correct { background:#e6f4ea !important; border-color:#2d8c5a !important; color:#1a4731 !important; }
+            .option.wrong   { background:#fde8e8 !important; border-color:#8b1a1a !important; color:#8b1a1a !important; }
+            .option.selected:not(.correct):not(.wrong) { background:#f0f4ff !important; border-color:#3b5bdb !important; }
+            .feedback-body { background:#fafafa !important; }
+            .feedback-body .tip { background:#e9f5ee !important; color:#1a4731 !important; }
+            .q-num { color:#ddd !important; }
+            #print-title { display:block !important; }
+        }
+
+        
+    </style>
+    <link rel="stylesheet" href="../css/tema-supuesto.css">
+    <link rel="stylesheet" href="../css/subrayado.css">
+</head>
+<body>
+
+<!-- NAVEGACIÓN -->
+<nav id="nav-header">
+    <div id="nav-boxes"></div>
+
+    <!-- Contador «pregunta actual / total» y respondidas (se rellena solo) -->
+    <div id="nav-contador" aria-live="off"><span id="nav-actual">1/1</span><small id="nav-respondidas"></small></div>
+
+    <button id="fold-btn" class="home-btn" onclick="togglePlegado()"
+            title="Plegar: ver solo el bloque actual" aria-label="Plegar bloques"
+            style="display:none;">⌃</button>
+
+    <button id="home-btn-top" class="home-btn" onclick="goHome()"
+            title="Volver al menú principal" aria-label="Volver al menú principal">🏠</button>
+
+    <div class="settings-wrap">
+        <button id="settings-toggle" onclick="toggleSettings()" title="Configuración del temporizador" aria-label="Configuración" aria-expanded="false" aria-controls="settings-panel">⚙</button>
+        <div id="settings-panel">
+            <div class="settings-title" id="settings-title">Configuración</div>
+            <div class="settings-row" id="row-tiempo">
+                <label for="time-input"><span id="lbl-tiempo">Duración del examen (mm:ss)</span></label>
+                <div class="time-edit-line">
+                    <input type="text" id="time-input" placeholder="30:00">
+                    <button class="btn-mini" onclick="applyTimer()">Aplicar</button>
+                </div>
+            </div>
+            <div class="settings-row settings-check" id="row-corregir">
+                <label>
+                    <input type="checkbox" id="instant-feedback-toggle" onchange="toggleInstantFeedback(this.checked)">
+                    <span id="lbl-corregir">Corregir pregunta a pregunta</span>
+                </label>
+            </div>
+            <!--
+                UNA CASILLA POR BLOQUE. El examen puede tener un bloque o
+                cinco, así que estas casillas las crea sola la página al
+                arrancar (ver montarOpcionesUnaEnUna): una por cada bloque
+                que salga en el intento y que no esté marcado como oculto
+                en el editor. Sin marcar = ese bloque se ve EN CADENA.
+            -->
+            <div class="settings-row" id="row-una">
+                <label><span id="lbl-una">Ver las preguntas de una en una</span></label>
+                <div id="una-por-bloque"></div>
+            </div>
+            <div class="settings-row settings-check settings-sub" id="row-foco">
+                <label>
+                    <input type="checkbox" id="foco-toggle" onchange="toggleModoFoco(this.checked)">
+                    <span id="lbl-foco">Modo foco: solo los hechos de cada pregunta</span>
+                </label>
+            </div>
+            <div class="settings-row settings-check" id="row-qtags">
+                <label>
+                    <input type="checkbox" id="hide-qtags-toggle" onchange="toggleHideQTags(this.checked)">
+                    <span id="lbl-qtags">Ocultar etiquetas de pregunta (q-tag)</span>
+                </label>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- TEMPORIZADOR -->
+<div id="timer" onclick="toggleTimerPause()" title="Clic para pausar / reanudar" role="button" tabindex="0" aria-label="Tiempo restante. Pulsa para pausar o reanudar">
+    <span class="timer-label">TIEMPO RESTANTE</span>
+    <span id="timer-display">30:00</span>
+</div>
+
+<!-- ══════════════════════════════════════════
+     CONTENIDO PRINCIPAL
+══════════════════════════════════════════ -->
+<div class="container">
+
+    <!--
+        Título, referencia, ámbito y minutos NO se editan aquí: se rellenan
+        automáticamente en el arranque a partir de EXAM_CONFIG (al principio
+        de la ZONA EDITABLE del bloque de JavaScript, al final de la
+        página). El nº de preguntas se calcula solo, contando
+        QUESTIONS_BANK. Así solo hay un sitio donde tocar
+        estos datos y nunca queda desactualizado un lugar y otro no.
+    -->
+
+    <!-- Título para impresión -->
+    <div id="print-title" style="text-align:center; margin-bottom:24px; font-family:'Playfair Display',serif;">
+        <h1 id="print-title-h1" style="font-size:1.4rem; color:#3d2a20;"></h1>
+        <p id="print-title-sub" style="font-size:0.85rem; color:#555; margin-top:4px;"></p>
+        <p id="print-fecha" style="font-size:0.8rem; color:#777; margin-top:4px;"></p>
+    </div>
+
+    <!-- CABECERA INSTITUCIONAL -->
+    <header class="inst-header">
+        <img id="inst-logo" class="logo-img" src="" alt="">
+        <div class="organismo" id="inst-organismo"></div>
+        <h1 id="inst-title"></h1>
+        <div class="meta-strip">
+            <span class="meta-pill" id="meta-preguntas"></span>
+            <span class="meta-pill" id="meta-minutos"></span>
+            <span class="meta-pill" id="meta-legislacion"></span>
+            <span class="meta-pill" id="meta-referencia"></span>
+        </div>
+    </header>
+
+    <!--
+        ENUNCIADOS
+        ──────────
+        Ya no hay un panel fijo de enunciado encima de la página: cada
+        enunciado se pinta DENTRO del hilo de preguntas (#quiz-container),
+        justo delante del grupo de preguntas al que pertenece y debajo de
+        la cabecera de su bloque. Así el documento se lee en su orden
+        natural: cabecera del bloque → enunciado 1 → sus preguntas →
+        enunciado 2 → sus preguntas…
+
+        Cada pregunta de QUESTIONS_BANK indica a qué enunciado pertenece
+        mediante "statementId"; una pregunta con statementId null/ausente es
+        una "pregunta suelta" y no muestra ningún bloque de hechos.
+
+        Estructura disponible dentro de cada enunciado (ver STATEMENTS_BANK):
+        - factBlocks[]  → bloques de hechos (borde dorado; "red:true" = borde rojo/crítico)
+                          cada uno con su "id" (H1, H2…) para poder vincularle preguntas
+        - timeline[]    → hitos de la línea de tiempo ("red:true" = hito crítico)
+        - "hidden:true" en cualquier factBlock/hito lo omite del renderizado
+          (útil para preparar variantes de un mismo supuesto sin borrar datos).
+
+        Cada pregunta puede además vincularse a uno o varios bloques de
+        hechos concretos con "factIds": en el MODO FOCO (⚙, dentro de «ver
+        las preguntas de una en una») el enunciado se recorta a esos hechos.
+    -->
+
+    <!-- BARRA DE PROGRESO -->
+    <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+
+    <!-- PREGUNTAS -->
+    <div id="quiz-container"></div>
+
+    <!-- BOTONERA -->
+    <div class="btn-zone" id="btn-zone">
+        <button id="prev-btn" class="btn btn-primary" onclick="move(-1)">← Anterior</button>
+        <button id="next-btn" class="btn btn-primary" onclick="move(1)">Siguiente →</button>
+        <button id="check-btn"   class="btn btn-danger"   onclick="evaluateExam()">✓ Corregir Expediente</button>
+        <button id="print-btn"   class="btn btn-success"  onclick="printResults()">🖨 Imprimir / PDF</button>
+        <button id="restart-btn" class="btn btn-info"     onclick="openRandomModal()">🔀 Nuevo Intento (Aleatorio)</button>
+        <button id="send-btn"    class="btn btn-send"     onclick="enviarResultados()">📤 Enviar Resultados</button>
+        <button id="home-btn-bottom" class="btn btn-info" style="display:none;" onclick="goHome()">🏠 Volver al Menú Principal</button>
+        <!-- Solo en el móvil y tras corregir: abre las demás acciones en una hoja desde abajo -->
+        <button id="more-btn" class="btn btn-info" type="button" onclick="toggleMasAcciones()" aria-expanded="false" aria-controls="btn-zone">⋯ Más</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     OVERLAY — TIEMPO AGOTADO + CORRECCIÓN
+══════════════════════════════════════════ -->
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <button id="overlay-close" onclick="closeOverlay()" title="Cerrar" aria-label="Cerrar">✕</button>
+    <div class="overlay-content">
+
+        <!-- GREMLIN SVG -->
+        <div id="gremlin-wrap">
+          <svg id="gremlin-svg" viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
+            <!-- Monitor -->
+            <rect x="50" y="100" width="110" height="70" rx="6" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+            <rect x="58" y="108" width="94" height="52" rx="3" id="screen-glow" fill="#0ea5e9" opacity="0.85"/>
+            <!-- Pantalla rota -->
+            <path d="M85 120 L105 108 L115 125 L130 112 L120 135 L100 128 Z" fill="#fff" opacity="0.15"/>
+            <text x="80" y="140" font-size="10" fill="white" font-family="monospace" font-weight="bold">ERROR!</text>
+            <!-- Base monitor -->
+            <rect x="96" y="170" width="28" height="8" rx="2" fill="#334155"/>
+            <rect x="88" y="177" width="44" height="5" rx="2" fill="#475569"/>
+            <!-- Cable -->
+            <g id="cable">
+                <path d="M200 155 Q175 160 155 155 Q135 150 110 158" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <!-- Enchufe -->
+                <rect x="196" y="149" width="14" height="12" rx="2" fill="#64748b" stroke="#94a3b8" stroke-width="1"/>
+                <rect x="200" y="145" width="3" height="6" rx="1" fill="#94a3b8"/>
+                <rect x="205" y="145" width="3" height="6" rx="1" fill="#94a3b8"/>
+            </g>
+
+            <!-- GREMLIN cuerpo -->
+            <g id="gremlin-body">
+                <!-- Cuerpo -->
+                <ellipse cx="112" cy="80" rx="28" ry="32" fill="#4ade80"/>
+                <!-- Panza -->
+                <ellipse cx="112" cy="85" rx="18" ry="20" fill="#86efac"/>
+                <!-- Cabeza -->
+                <ellipse cx="112" cy="48" rx="26" ry="24" fill="#4ade80"/>
+                <!-- Orejas -->
+                <ellipse cx="88" cy="45" rx="10" ry="16" fill="#4ade80" transform="rotate(-20, 88, 45)"/>
+                <ellipse cx="136" cy="45" rx="10" ry="16" fill="#4ade80" transform="rotate(20, 136, 45)"/>
+                <ellipse cx="88" cy="45" rx="5" ry="10" fill="#f9a8d4" transform="rotate(-20, 88, 45)"/>
+                <ellipse cx="136" cy="45" rx="5" ry="10" fill="#f9a8d4" transform="rotate(20, 136, 45)"/>
+                <!-- Ojos -->
+                <g id="eye-l">
+                    <ellipse cx="103" cy="46" rx="7" ry="8" fill="white"/>
+                    <ellipse cx="103" cy="48" rx="4" ry="4" fill="#dc2626"/>
+                    <ellipse cx="104" cy="47" rx="1.5" ry="1.5" fill="white"/>
+                </g>
+                <g id="eye-r">
+                    <ellipse cx="121" cy="46" rx="7" ry="8" fill="white"/>
+                    <ellipse cx="121" cy="48" rx="4" ry="4" fill="#dc2626"/>
+                    <ellipse cx="122" cy="47" rx="1.5" ry="1.5" fill="white"/>
+                </g>
+                <!-- Cejas maléficas -->
+                <path d="M96 38 Q100 34 108 36" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <path d="M128 36 Q120 34 116 38" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Nariz -->
+                <ellipse cx="112" cy="54" rx="4" ry="3" fill="#16a34a"/>
+                <circle cx="110" cy="54" r="1" fill="#15803d"/>
+                <circle cx="114" cy="54" r="1" fill="#15803d"/>
+                <!-- Boca maliciosa -->
+                <path d="M100 61 Q112 70 124 61" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Dientes -->
+                <rect x="106" y="61" width="4" height="5" rx="1" fill="white"/>
+                <rect x="112" y="61" width="4" height="5" rx="1" fill="white"/>
+                <!-- Brazos -->
+                <path d="M84 75 Q70 60 60 70" stroke="#4ade80" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <path d="M140 75 Q160 60 170 80" stroke="#4ade80" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <!-- Mano izquierda (agarrando cable) -->
+                <circle cx="60" cy="70" r="8" fill="#4ade80"/>
+                <!-- Garras -->
+                <path d="M54 65 L50 58" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <path d="M56 63 L53 55" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <path d="M60 62 L58 54" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+                <!-- Piernas -->
+                <path d="M100 110 Q95 130 92 140" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
+                <path d="M124 110 Q129 130 132 140" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
+                <!-- Pies -->
+                <ellipse cx="92" cy="143" rx="10" ry="6" fill="#16a34a"/>
+                <ellipse cx="132" cy="143" rx="10" ry="6" fill="#16a34a"/>
+                <!-- Cola -->
+                <path d="M138 100 Q155 90 158 105 Q161 115 148 112" stroke="#4ade80" stroke-width="6" stroke-linecap="round" fill="none"/>
+            </g>
+          </svg>
+        </div>
+
+        <h1 id="overlay-title">¡TIEMPO AGOTADO!</h1>
+        <p class="sub" id="overlay-msg">El tiempo del examen ha concluido. El gremlin ha tirado del cable.<br>A continuación se muestra la corrección completa con motivación legal.</p>
+
+        <!-- Resultado: lo primero que se lee tras el aviso -->
+        <div class="score-banner" id="score-banner" style="display:none;"></div>
+
+        <!-- Botones en overlay: primero «Ver corrección», el resto debajo -->
+        <div class="ov-botones">
+            <button class="btn btn-danger" id="ov-corr-btn" style="display:inline-flex;" onclick="showCorrectionPanel()">✓ Ver Corrección Completa</button>
+            <button class="btn btn-success" id="ov-print-btn" style="display:inline-flex;" onclick="printResults()">🖨 Imprimir / PDF</button>
+            <button class="btn btn-info" id="ov-restart-btn" style="display:inline-flex;" onclick="openRandomModal()">🔀 Repetir (Aleatorio)</button>
+            <button class="btn btn-send" id="ov-send-btn" style="display:inline-flex;" onclick="enviarResultados()">📤 Enviar Resultados</button>
+            <button class="btn btn-info" id="ov-home-btn" style="display:inline-flex;" onclick="goHome()">🏠 Menú Principal</button>
+        </div>
+
+        <!-- Panel corrección completa -->
+        <div id="correction-panel"></div>
+
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL — ELECCIÓN DE ALEATORIEDAD AL REPETIR
+══════════════════════════════════════════ -->
+<div id="random-modal" onclick="if (event.target === this) closeRandomModal();">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="rnd-titulo">
+        <h3 id="rnd-titulo">🔀 Nuevo intento aleatorio</h3>
+        <p id="rnd-sub">¿Cómo quieres repetir el expediente?</p>
+        <button class="btn btn-modal-a" id="rnd-answers" onclick="confirmRestart('answers')">🔁 Mismas preguntas y mismo orden<br><small style="font-weight:400;opacity:0.8;">solo cambia el orden de las respuestas</small></button>
+        <button class="btn btn-modal-b" id="rnd-order" onclick="confirmRestart('order')">🎲 Mismas preguntas en otro orden<br><small style="font-weight:400;opacity:0.8;">salen todas, barajadas dentro de su bloque y su enunciado</small></button>
+        <button class="btn" onclick="closeRandomModal()">Cancelar</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ --><!-- ══════════════════════════════════════════
+     DATOS DEL SUPUESTO  (ZONA EDITABLE)
+     ──────────────────────────────────────────
+     Este bloque JSON es lo ÚNICO que hay que cambiar para crear un
+     supuesto nuevo, y lo edita automáticamente el programa Python
+     "editor_supuestos.py" (interfaz gráfica). No hace falta tocarlo
+     a mano; si se toca, respetar el formato JSON:
+       · los textos van entre comillas dobles "así"
+       · las comillas dobles DENTRO de un texto se escriben \"
+       · true / false / null se escriben en minúscula y sin comillas
+     Estructura:
+       config     → título, referencia, ámbito, minutos, % para APTO y el
+                    encabezado (logo y organismo)
+       tema       → colores de toda la página (fondos, textos, acentos)
+       interfaz   → qué botones se ven y cómo se llaman
+       envio      → dirección del formulario y casilla de cada dato;
+                    "total" = casillas del recuento ABSOLUTO (suma de todos
+                    los bloques) y "enviarTotal" = si se manda o no
+       envioDetalle → (opcional) segundo formulario, el del detalle
+                    pregunta a pregunta que sale solo al corregir. Si no
+                    aparece, se usa el del proyecto, que ya viene puesto
+       bloques    → secciones del examen, en el orden en que salen:
+                    tipo "supuesto" (con enunciados) o tipo "test" (teoría),
+                    con su color, su forma de verse y su baremo
+                    ("cabeceraSobreEnunciado": la barra del bloque va
+                     encima del enunciado; con false baja hasta justo
+                     delante de la primera pregunta)
+       enunciados → bloques de hechos comunes a un grupo de preguntas;
+                    cada bloque de hechos lleva su "id" (H1, H2…)
+       preguntas  → cada pregunta, con el bloque al que pertenece y, si
+                    procede, los "factIds" de los hechos concretos de los
+                    que depende (modo foco del panel ⚙)
+══════════════════════════════════════════ -->
+<script type="application/json" id="datos-supuesto">
+{
+  "config": {
+    "titulo": "Incapacidad temporal · El caso de Cristina",
+    "referencia": "T8 IT IV",
+    "ambito": "TRLGSS (reforma RDL 31/2026)",
+    "minutos": 30,
+    "aptoPorcentaje": 50.0,
+    "respuestas": 0,
+    "corazon": true,
+    "subrayar": true,
+    "justificar": {
+      "enunciado": true,
+      "pregunta": true,
+      "motivacion": true
+    },
+    "panel": {
+      "fuente": {
+        "visible": true
+      },
+      "tema": {
+        "visible": true,
+        "activa": false
+      },
+      "deslizar": {
+        "visible": true,
+        "activa": true
+      },
+      "atajos": {
+        "visible": true
+      }
+    },
+    "logo": "https://academia.ecap.es/pluginfile.php?file=%2F1%2Fcore_admin%2Flogo%2F0x200%2F1782109950%2FACADEMIA%20VIRTUAL%20%281%29.png",
+    "logoAlt": "ECAP - Escuela Ciudadana de Administración Pública",
+    "organismo": "Comunidad ECAP ASS C1"
+  },
+  "tema": {
+    "fondo": "#3d2a20",
+    "barra": "#5c4033",
+    "acento": "#8fc4d9",
+    "acentoClaro": "#b8dceb",
+    "azulProfundo": "#2f6f93",
+    "textoClaro": "#fdf8f0",
+    "tarjeta": "#fffef9",
+    "fondoHechos": "#f7ece7",
+    "texto": "#1a1a2e",
+    "gris": "#4a5568",
+    "rojo": "#8b1a1a",
+    "verde": "#1a4731"
+  },
+  "interfaz": {
+    "botonCasa": {
+      "visible": true,
+      "texto": "🏠",
+      "titulo": "Volver al menú principal",
+      "url": "../index.html"
+    },
+    "botonConfig": {
+      "visible": true,
+      "titulo": "Configuración"
+    },
+    "botonPlegar": {
+      "visible": true,
+      "titulo": "Plegar: ver solo el bloque actual",
+      "plegado": false
+    },
+    "opcionTiempo": {
+      "visible": true,
+      "texto": "Duración del examen (mm:ss)"
+    },
+    "opcionCorregir": {
+      "visible": true,
+      "texto": "Corregir pregunta a pregunta",
+      "activa": false
+    },
+    "opcionUnaEnUna": {
+      "visible": true,
+      "texto": "Ver las preguntas de una en una"
+    },
+    "opcionRepetirRespuestas": {
+      "visible": true,
+      "texto": "🔁 Mismas preguntas y mismo orden"
+    },
+    "opcionRepetirOrden": {
+      "visible": true,
+      "texto": "🎲 Mismas preguntas en otro orden"
+    },
+    "opcionFoco": {
+      "visible": true,
+      "texto": "Modo foco: solo los hechos de cada pregunta",
+      "activa": false
+    },
+    "opcionQtags": {
+      "visible": true,
+      "texto": "Ocultar las etiquetas de pregunta",
+      "activa": false
+    },
+    "btnAnterior": {
+      "visible": true,
+      "texto": "← Anterior"
+    },
+    "btnSiguiente": {
+      "visible": true,
+      "texto": "Siguiente →"
+    },
+    "btnCorregir": {
+      "visible": true,
+      "texto": "✓ Corregir Expediente"
+    },
+    "btnVerCorreccion": {
+      "visible": true,
+      "texto": "✓ Ver Corrección Completa"
+    },
+    "btnImprimir": {
+      "visible": true,
+      "texto": "🖨 Imprimir / PDF"
+    },
+    "btnReintentar": {
+      "visible": true,
+      "texto": "🔀 Nuevo Intento (Aleatorio)"
+    },
+    "btnEnviar": {
+      "visible": true,
+      "texto": "📤 Enviar Resultados"
+    },
+    "btnMenu": {
+      "visible": true,
+      "texto": "🏠 Volver al Menú Principal"
+    }
+  },
+  "envio": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+    "examen": "entry.241409513",
+    "usuario": "entry.1810433543",
+    "tiempoAsignado": "entry.1069013600",
+    "tiempoEmpleado": "entry.815398067",
+    "total": {
+      "preguntas": "entry.771114786",
+      "aciertos": "entry.1903892811",
+      "fallos": "entry.1155230396",
+      "blancos": "entry.943386498",
+      "puntos": ""
+    },
+    "enviarTotal": true
+  },
+  "envioDetalle": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+    "nombre": "entry.315726614",
+    "tiempo": "entry.1329722701",
+    "aciertos": "entry.979170555",
+    "fallos": "entry.1962238201",
+    "preguntas": [
+      "entry.712361381",
+      "entry.709874002",
+      "entry.661924675",
+      "entry.1030651222",
+      "entry.200283712",
+      "entry.134789499",
+      "entry.966701265",
+      "entry.2110630525",
+      "entry.1056110206",
+      "entry.960222499",
+      "entry.1846963224",
+      "entry.900211285",
+      "entry.1003793269",
+      "entry.263573841",
+      "entry.784118366",
+      "entry.1588074600",
+      "entry.1770731044",
+      "entry.211278072",
+      "entry.1659967631",
+      "entry.1690155252",
+      "entry.2143039054",
+      "entry.1904113686",
+      "entry.1470800200",
+      "entry.1255018865",
+      "entry.1513500",
+      "entry.1854371083",
+      "entry.1620187954",
+      "entry.729113678",
+      "entry.293340307",
+      "entry.1724050220",
+      "entry.1062380832",
+      "entry.2085402594",
+      "entry.950414350",
+      "entry.602730095",
+      "entry.614220064",
+      "entry.1856632108",
+      "entry.909455125",
+      "entry.693661547",
+      "entry.632847159",
+      "entry.335441030",
+      "entry.1456618893",
+      "entry.852090648",
+      "entry.589626122",
+      "entry.183473563",
+      "entry.1217213161",
+      "entry.1968115194",
+      "entry.531136136",
+      "entry.1209534835",
+      "entry.1577734057",
+      "entry.312691398",
+      "entry.1116760340",
+      "entry.768501311",
+      "entry.694863628",
+      "entry.673940089",
+      "entry.1533606077",
+      "entry.253021395",
+      "entry.1326657452",
+      "entry.2041886464",
+      "entry.1051043932",
+      "entry.1809273037",
+      "entry.1108878147",
+      "entry.1471749573",
+      "entry.1082014329",
+      "entry.2112539399",
+      "entry.15417682",
+      "entry.2104298979",
+      "entry.949437792",
+      "entry.2071397813",
+      "entry.2001115340",
+      "entry.1445602013",
+      "entry.911131704",
+      "entry.1517320485",
+      "entry.548517073",
+      "entry.932772700",
+      "entry.1987322673",
+      "entry.529360562",
+      "entry.2050801750",
+      "entry.82935037",
+      "entry.48912348",
+      "entry.1553896761",
+      "entry.1016698177",
+      "entry.1584638604",
+      "entry.1327257853",
+      "entry.1726180779",
+      "entry.574614711",
+      "entry.2070952397",
+      "entry.1752221665",
+      "entry.203467465",
+      "entry.470537063",
+      "entry.1753285763",
+      "entry.1200176677",
+      "entry.1600805991",
+      "entry.1986998899",
+      "entry.1552574829",
+      "entry.290117084",
+      "entry.1429046308",
+      "entry.1510972535",
+      "entry.281414865",
+      "entry.673373891",
+      "entry.2071377334"
+    ]
+  },
+  "bloques": [
+    {
+      "id": "B1",
+      "tipo": "supuesto",
+      "titulo": "Incapacidad temporal · El caso de Cristina",
+      "color": "#8fc4d9",
+      "modo": "individual",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "",
+        "aciertos": "",
+        "fallos": "",
+        "blancos": "",
+        "puntos": ""
+      }
+    }
+  ],
+  "enunciados": [
+    {
+      "id": "E1",
+      "number": "1",
+      "title": "El caso de Cristina",
+      "ref": "T8 IT IV",
+      "ambito": "Incapacidad temporal · RDL 31/2026",
+      "factBlocks": [
+        {
+          "id": "H1",
+          "title": "Enunciado común",
+          "paragraphs": [
+            "\u003cstrong>Cristina\u003c/strong> empieza su primera relación laboral el \u003cstrong>1 de febrero de 2027\u003c/strong>. Trabaja como personal sanitario en el \u003cstrong>Hospital Privado San Salud, S.A.\u003c/strong>, una empresa de 120 trabajadores del Régimen General. Su contrato es indefinido, a tiempo completo y con \u003cstrong>retribución mensual\u003c/strong> (12 pagas ordinarias y 2 extraordinarias).",
+            "El Hospital tiene concertadas con \u003cstrong>Mutua Mala Salud\u003c/strong> tanto las \u003cstrong>contingencias comunes\u003c/strong> como las \u003cstrong>profesionales\u003c/strong>. No es empresa colaboradora voluntaria en la gestión de la IT.",
+            "\u003cstrong>Bases de cotización.\u003c/strong> Son iguales por contingencias comunes y profesionales, porque Cristina no hace horas extraordinarias:",
+            "• \u003cstrong>Febrero a mayo de 2027:\u003c/strong> 2.400 €/mes, en alta todos los días de cada mes.",
+            "• \u003cstrong>Junio de 2027:\u003c/strong> 2.550 €/mes, en alta todo el mes.",
+            "\u003cstrong>Criterio de cálculo:\u003c/strong> como la retribución es mensual, cuando una base corresponde a un mes completo en alta se divide entre \u003cstrong>30\u003c/strong>, sean cuales sean los días naturales de ese mes.",
+            "Las 15 preguntas siguen en orden cronológico los distintos episodios de IT de Cristina."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    }
+  ],
+  "preguntas": [
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 1 · Beneficiarios, partes médicos y tramitación telemática",
+      "q": "El \u003cstrong>10 de marzo de 2027\u003c/strong>, cuando Cristina lleva solo 37 días trabajados en toda su vida laboral, su médico de atención primaria le diagnostica una \u003cstrong>menstruación incapacitante secundaria\u003c/strong>. La duración estimada es de \u003cstrong>3 días naturales\u003c/strong> (del 10 al 12 de marzo) y el alta se consigna para el 12 de marzo. ¿Qué afirmación es correcta?",
+      "a": [
+        "No necesita carencia; la baja y el alta se emiten en el mismo acto, con alta hasta 3 días naturales después de la baja, y el Hospital transmite sus datos por RED en 3 días hábiles.",
+        "No necesita carencia; la baja y el alta se emiten en el mismo acto, con alta hasta 3 días naturales después de la baja, y el Hospital transmite sus datos por RED en 5 días hábiles.",
+        "No necesita carencia; la baja y el alta se emiten en el mismo acto, con alta hasta 5 días naturales después de la baja, y el Hospital transmite sus datos por RED en 3 días hábiles.",
+        "Necesita 180 días cotizados en 5 años; la baja y el alta se emiten en el mismo acto, con alta hasta 3 días naturales después, y el Hospital transmite sus datos por RED en 3 días hábiles."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• La menstruación incapacitante secundaria \u003cstrong>no exige carencia\u003c/strong> (art. 172.a) LGSS).\u003cbr>• Con una duración estimada inferior a 5 días, la baja y el alta se emiten en el mismo acto. El alta puede fijarse el mismo día o en cualquiera de los \u003cstrong>3 días naturales siguientes\u003c/strong> (art. 2.3 RD 625/2014).\u003cbr>• Circuito telemático (art. 7 RD 625/2014): el SPS envía el parte al INSS de inmediato o, como máximo, el primer día hábil siguiente; el INSS lo comunica a la empresa como máximo el primer día hábil siguiente; y la empresa transmite sus datos por RED en \u003cstrong>3 días hábiles\u003c/strong> como máximo.\u003cbr>• Cada distractor cambia un solo dato: B pone 5 días por RED, C pone 5 días para el alta y D exige la carencia de la enfermedad común.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 2 · Base reguladora especial, cuantía y responsable del pago",
+      "q": "Sobre esa baja del \u003cstrong>10 al 12 de marzo de 2027\u003c/strong>, ¿cuál es la base reguladora de Cristina, cuánto cobra de subsidio y quién lo paga?",
+      "a": [
+        "Base reguladora de 80 €/día; los tres días al 60%, en total 144 €, a cargo de Mutua Mala Salud en pago delegado, sin salario del Hospital el día 10.",
+        "Base reguladora de 80 €/día; el día 10, salario del Hospital; los días 11 y 12, 96 € a cargo del Hospital, sin compensarlos en las cuotas.",
+        "Base reguladora de 80 €/día; el día 10, salario del Hospital; los días 11 y 12, 96 € que Mutua Mala Salud abona directamente a Cristina (pago directo).",
+        "Base reguladora de 80 €/día; el día 10, salario del Hospital; los días 11 y 12, 96 € a cargo de Mutua Mala Salud, que adelanta el Hospital (pago delegado)."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Base reguladora:\u003c/strong> Cristina ingresó en febrero, el mes anterior al de la baja (marzo). No hay base del mes que fija la regla general (enero), así que se toma la del \u003cstrong>mes anterior a la baja\u003c/strong> (art. 171.3, párrafo primero, LGSS).\u003cbr>• \u003cstrong>Fórmula:\u003c/strong> BR = base de febrero / 30 = 2.400 / 30 = \u003cstrong>80 €/día\u003c/strong> (criterio de 30 fijado en el enunciado).\u003cbr>• \u003cstrong>Situación especial\u003c/strong> (art. 173.1, párrafo tercero, LGSS, tras el RDL 31/2026): el día de la baja paga el Hospital el salario íntegro. Desde el día siguiente cobra el 60% a cargo de la Mutua, en \u003cstrong>pago delegado\u003c/strong>.\u003cbr>• \u003cstrong>Fórmula:\u003c/strong> subsidio = (días de baja − 1) × BR × 60% = 2 × 80 × 0,60 = \u003cstrong>96 €\u003c/strong>.\u003cbr>• Errores de los distractores: A aplica el régimen anterior al RDL (60% desde el día 1: 3 × 48 = 144 €); B confunde con el tramo de los días 4 a 15 de la enfermedad común, que paga la empresa; C pone pago directo.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 3 · Nuevo episodio: recaída, duración máxima y cuantía",
+      "q": "El \u003cstrong>9 de abril de 2027\u003c/strong>, 28 días después del alta anterior, Cristina vuelve a causar baja por menstruación incapacitante secundaria durante \u003cstrong>4 días naturales\u003c/strong> (del 9 al 12 de abril). ¿Cómo se califica este proceso y cuánto cobra de subsidio?",
+      "a": [
+        "Es un proceso nuevo que no computa para la duración máxima; el día 9 cobra salario del Hospital y del 10 al 12 de abril, 192 € a cargo de Mutua Mala Salud.",
+        "Es un proceso nuevo que no computa para la duración máxima; el día 9 cobra salario del Hospital y del 10 al 12 de abril, 144 € a cargo de Mutua Mala Salud.",
+        "Es una recaída del proceso de marzo, cuyos días se acumulan; el día 9 cobra salario del Hospital y del 10 al 12 de abril, 144 € a cargo de Mutua Mala Salud.",
+        "Es un proceso nuevo que no computa para la duración máxima; el día 9 cobra salario del Hospital y del 10 al 12 de abril, 180 € a cargo de Mutua Mala Salud."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• Las bajas por menstruación incapacitante secundaria \u003cstrong>no son recaída\u003c/strong>: cada proceso es nuevo y no computa para la duración máxima ni para la prórroga (art. 169.2 LGSS). Por eso no se acumulan días para llegar al tramo del 75%.\u003cbr>• \u003cstrong>Fórmula:\u003c/strong> subsidio = (4 − 1) × 80 × 60% = 3 × 48 = \u003cstrong>144 €\u003c/strong>. El día 9 es salario del Hospital.\u003cbr>• Errores de los distractores: A cuenta el 60% desde el día 9 (4 × 48 = 192 €); C lo trata como recaída; D aplica el 75% (3 × 60 = 180 €).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 4 · Carencia con días-cuota y efectos sobre el contrato",
+      "q": "El \u003cstrong>10 de julio de 2027\u003c/strong>, el médico de cabecera da a Cristina una baja por \u003cstrong>lumbalgia aguda\u003c/strong>, calificada como \u003cstrong>enfermedad común\u003c/strong>, con una duración estimada de \u003cstrong>45 días naturales\u003c/strong>. En esa fecha acredita \u003cstrong>159 días reales cotizados\u003c/strong> y no tiene empleos anteriores. ¿Cumple la carencia y en qué situación queda su contrato?",
+      "a": [
+        "Cumple, con 185 días computables gracias a los días-cuota; el contrato se suspende y pasa a situación asimilada al alta, manteniéndose la obligación de cotizar.",
+        "Cumple, con 185 días computables gracias a los días-cuota; el contrato se suspende y sigue en alta, pero el Hospital deja de cotizar mientras dure la baja.",
+        "Cumple, con 185 días computables gracias a los días-cuota; el contrato se suspende, sigue en alta y se mantiene la obligación de cotizar de empresa y trabajadora.",
+        "No cumple, porque acredita 159 días y en la IT no se computan días-cuota; el contrato se suspende, sigue en alta y se mantiene la obligación de cotizar."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Días cotizados:\u003c/strong> del 1/2/2027 al 9/7/2027 = 28 + 31 + 30 + 31 + 30 + 9 = \u003cstrong>159 días reales\u003c/strong>, por debajo de los 180 que exige el art. 172.a) LGSS.\u003cbr>• \u003cstrong>Con días-cuota\u003c/strong> (doctrina del Tribunal Supremo, aplicable a la IT): días computables = días reales × 425 / 365 = 159 × 425 / 365 = 185,14 → \u003cstrong>185 ≥ 180\u003c/strong>. Bastan 155 días reales.\u003cbr>• Los episodios de menstruación no interrumpen la cotización.\u003cbr>• \u003cstrong>Efectos:\u003c/strong> la IT suspende el contrato (art. 45.1.c) ET); Cristina sigue \u003cstrong>en alta\u003c/strong>, no en situación asimilada, y persiste la obligación de cotizar (art. 144.4 LGSS).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 5 · Partes de confirmación e informes médicos",
+      "q": "Mientras se tramita como enfermedad común, el SPS gestiona la baja por lumbalgia, cuya duración estimada era de \u003cstrong>45 días\u003c/strong>. Finalmente supera los \u003cstrong>60 días\u003c/strong>. ¿Qué reglas se aplican a los partes de confirmación y a los informes médicos?",
+      "a": [
+        "Primera revisión en 7 días naturales como máximo y partes siguientes cada 28 días como máximo; informe complementario con el segundo parte, actualizado cada dos partes; informe de control trimestral.",
+        "Primera revisión en 7 días naturales como máximo y partes siguientes cada 28 días como máximo; informe complementario con el primer parte, actualizado cada dos partes; informe de control trimestral.",
+        "Primera revisión en 7 días naturales como máximo y partes siguientes cada 14 días como máximo; informe complementario con el segundo parte, actualizado cada dos partes; informe de control trimestral.",
+        "Primera revisión en 14 días naturales como máximo y partes siguientes cada 35 días como máximo; informe complementario con el segundo parte, actualizado cada dos partes; informe de control trimestral."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• Los partes se rigen por la \u003cstrong>duración estimada\u003c/strong> al emitir la baja, que fue de 45 días: proceso de 31 a 60 días. Primera revisión en \u003cstrong>7 días\u003c/strong> como máximo y partes siguientes cada \u003cstrong>28 días\u003c/strong> como máximo (art. 2.3 RD 625/2014).\u003cbr>• Como el proceso del SPS dura más de 30 días, el \u003cstrong>informe complementario\u003c/strong> acompaña al \u003cstrong>segundo\u003c/strong> parte de confirmación y se actualiza cada dos partes (art. 4.1). El \u003cstrong>informe de control\u003c/strong> es \u003cstrong>trimestral\u003c/strong> (art. 4.2).\u003cbr>• La opción D es una trampa: que la baja acabe superando los 60 días no convierte retroactivamente el proceso en uno de larga duración.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 6 · Base reguladora en contingencias comunes y subida salarial retroactiva",
+      "q": "Con Cristina todavía de baja, el \u003cstrong>15 de septiembre de 2027\u003c/strong> se publica el nuevo convenio de sanidad privada, con una subida salarial del \u003cstrong>5% con efectos desde el 1 de junio de 2027\u003c/strong>. ¿Cuál es su base reguladora y debe recalcularse?",
+      "a": [
+        "80 €/día (base de mayo / 30), y debe recalcularse a 84 €/día, porque la subida se retrotrae a una fecha anterior al inicio de la baja.",
+        "85 €/día (base de junio / 30), y debe recalcularse a 89,25 €/día, porque la subida afecta a la base del mes anterior a la baja.",
+        "85 €/día (base de junio / 30), y no se recalcula, porque el convenio se publicó después de iniciarse la baja.",
+        "80 €/día (base de mayo / 30), y no se recalcula, porque la subida, con efectos desde el 1 de junio, no altera la base de mayo."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Fórmula\u003c/strong> (art. 171.2 LGSS, RDL 31/2026): BR = base del mes inmediatamente anterior al mes previo al de la baja / 30. Baja en julio → mes previo, junio → mes anterior, \u003cstrong>mayo\u003c/strong>: 2.400 / 30 = \u003cstrong>80 €/día\u003c/strong>.\u003cbr>• Solo se recalcula la base reguladora cuando la subida retroactiva afecta al mes que sirve de base. Una subida con efectos desde el 1 de junio no altera mayo, así que \u003cstrong>no se recalcula\u003c/strong>.\u003cbr>• Errores de los distractores: A recalcularía sin afectar al mes de referencia; B y C usan junio, que sería la regla del SSA2 sin actualizar.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 7 · Pruebas de la mutua y reconocimiento médico",
+      "q": "El \u003cstrong>2 de agosto de 2027\u003c/strong>, Mutua Mala Salud propone hacer a Cristina una resonancia y sesiones de rehabilitación, y además la cita a un reconocimiento médico. Cristina no acude y la Mutua acuerda la suspensión cautelar del subsidio. El \u003cstrong>8.º día hábil\u003c/strong> siguiente, Cristina justifica debidamente la ausencia. ¿Qué afirmación es correcta?",
+      "a": [
+        "Las pruebas requieren autorización del médico del SPS y consentimiento de Cristina; la cita exige 4 días hábiles de antelación; y, justificada la ausencia, el Hospital abona los atrasos en pago delegado en la nómina siguiente.",
+        "Las pruebas requieren autorización del médico del SPS y consentimiento de Cristina; la cita exige 4 días naturales de antelación; y, justificada la ausencia, la Mutua paga directamente el período suspendido en 15 días.",
+        "Las pruebas requieren autorización del médico del SPS y consentimiento de Cristina; la cita exige 4 días hábiles de antelación; y, justificada la ausencia, la Mutua paga directamente el período suspendido en 15 días.",
+        "Las pruebas solo requieren el consentimiento informado de Cristina; la cita exige 4 días hábiles de antelación; y, justificada la ausencia, la Mutua paga directamente el período suspendido en 15 días."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• En contingencias comunes, la Mutua solo puede hacer pruebas y tratamientos con \u003cstrong>autorización previa del médico del SPS y consentimiento informado\u003c/strong> de la trabajadora (art. 82.4.b) LGSS).\u003cbr>• La cita a reconocimiento exige una antelación mínima de \u003cstrong>4 días hábiles\u003c/strong>. Si no comparece, se suspende cautelarmente el subsidio y tiene \u003cstrong>10 días hábiles\u003c/strong> para justificar la ausencia. Como lo hizo el 8.º día, la justificación está en plazo.\u003cbr>• Al quedar sin efecto la suspensión, la Mutua \u003cstrong>paga directamente\u003c/strong> el período suspendido en \u003cstrong>15 días\u003c/strong> y comunica a la empresa y a la TGSS desde cuándo se repone el pago delegado (art. 175.3 LGSS y art. 9 RD 625/2014).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 8 · Propuesta motivada de alta de la mutua",
+      "q": "El \u003cstrong>25 de agosto de 2027\u003c/strong>, el médico de Mutua Mala Salud considera que Cristina puede trabajar. Envía una \u003cstrong>propuesta motivada de alta\u003c/strong> a la inspección médica del SPS y se lo comunica a la vez a Cristina. Pasan \u003cstrong>5 días\u003c/strong> desde la recepción sin que la inspección resuelva ni comunique nada a la Mutua. ¿Qué puede hacer la Mutua?",
+      "a": [
+        "Pedir el alta al INSS, que debe resolver en 15 días hábiles desde el día siguiente a la recepción de la solicitud.",
+        "Pedir el alta al INSS, que debe resolver en 5 días hábiles desde el día siguiente a la recepción de la solicitud.",
+        "Emitir ella misma el alta médica, puesto que la inspección del SPS no ha contestado en el plazo de 5 días.",
+        "Solo reiterar la propuesta ante la inspección del SPS, que dispone de otros 5 días hábiles para resolver."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• Si la propuesta motivada de alta no se resuelve y notifica en \u003cstrong>5 días\u003c/strong>, la Mutua puede \u003cstrong>pedir el alta al INSS\u003c/strong>, que resuelve en \u003cstrong>5 días hábiles\u003c/strong> desde el día siguiente a la recepción (art. 6 RD 625/2014).\u003cbr>• En contingencias comunes, la Mutua nunca emite el alta directamente.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 9 · Determinación de la contingencia y diferencia de subsidio",
+      "q": "El INSS \u003cstrong>deniega el alta\u003c/strong> que le pidió la Mutua y Cristina sigue de baja. En la historia clínica consta que la lumbalgia empezó de golpe el 10 de julio, durante su turno en la consulta de oftalmología. Sin ninguna ayuda, cargó y trasladó entre dos salas un microscopio quirúrgico oftálmico de más de 40 kg, porque el carro de transporte del equipo llevaba semanas averiado. Por eso, el \u003cstrong>1 de septiembre de 2027\u003c/strong> el \u003cstrong>SPS\u003c/strong> pide al INSS que inicie el procedimiento de \u003cstrong>determinación de la contingencia\u003c/strong> para calificar el proceso como accidente de trabajo.\u003cbr>Hay que suponer que el Hospital ya pagó el salario del día 10 de julio y que la base reguladora es de \u003cstrong>80 €/día\u003c/strong> en ambas contingencias. Indica los plazos de audiencia, quién resuelve y en qué plazo, y la \u003cstrong>diferencia de subsidio\u003c/strong> a favor de Cristina por los \u003cstrong>días 2.º a 20.º de baja\u003c/strong> (del 11 al 29 de julio).",
+      "a": [
+        "Mutua, 4 días hábiles improrrogables; Cristina, 10 días hábiles; resuelve el Director Provincial del INSS en 15 días hábiles; diferencia de 324 €.",
+        "Mutua, 4 días hábiles improrrogables; Cristina, 10 días hábiles; resuelve el Director Provincial del INSS en 15 días hábiles; diferencia de 204 €.",
+        "Mutua, 10 días hábiles; Cristina, 4 días hábiles improrrogables; resuelve el Director Provincial del INSS en 15 días hábiles; diferencia de 324 €.",
+        "Mutua, 4 días hábiles improrrogables; Cristina, 10 días hábiles; resuelve el Equipo de Valoración de Incapacidades en 15 días hábiles; diferencia de 324 €."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Plazos\u003c/strong> (art. 6 RD 1430/2009): lo inició el SPS, así que la \u003cstrong>Mutua\u003c/strong>, que no lo inició, tiene \u003cstrong>4 días hábiles improrrogables\u003c/strong>. \u003cstrong>Cristina\u003c/strong>, que tampoco lo inició, tiene \u003cstrong>10 días hábiles\u003c/strong>. El EVI emite un informe preceptivo y no vinculante, y resuelve el \u003cstrong>Director Provincial del INSS\u003c/strong> en \u003cstrong>15 días hábiles\u003c/strong>.\u003cbr>• \u003cstrong>Fórmula:\u003c/strong> diferencia = (días de AT × BR × 75%) − (días de enfermedad común con subsidio × BR × 60%).\u003cbr>&nbsp;&nbsp;&nbsp;◦ Como accidente de trabajo, días 2 a 20 = 19 días × 60 € = \u003cstrong>1.140 €\u003c/strong>.\u003cbr>&nbsp;&nbsp;&nbsp;◦ Como enfermedad común, días 2 y 3 = 0 €, y días 4 a 20 = 17 días × 48 € = \u003cstrong>816 €\u003c/strong>.\u003cbr>&nbsp;&nbsp;&nbsp;◦ Diferencia: 1.140 − 816 = \u003cstrong>324 €\u003c/strong>.\u003cbr>• La opción B (204 €) olvida que los días 2 y 3 también generan subsidio en el accidente de trabajo: 17 × 60 − 816 = 204.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 10 · Revisión del alta de la mutua y recargo de prestaciones",
+      "q": "El proceso queda declarado \u003cstrong>accidente de trabajo\u003c/strong>, y se abre además un expediente de recargo porque el Hospital no reparó ni sustituyó el carro de transporte del microscopio oftálmico. El \u003cstrong>15 de diciembre de 2027\u003c/strong>, dentro de los primeros 365 días, Mutua Mala Salud da a Cristina el \u003cstrong>alta por curación\u003c/strong>. Ella no está conforme e inicia el procedimiento especial de revisión. ¿Qué afirmación es correcta?",
+      "a": [
+        "Tiene 10 días hábiles para pedirla al INSS; el alta queda en suspenso y la IT se prorroga en pago delegado; la Mutua informa en 4 días y el INSS resuelve en 15; el recargo del 30% al 50% del subsidio corre a cargo de Mutua Mala Salud.",
+        "Tiene 11 días hábiles para pedirla al INSS; el alta queda en suspenso y la IT se prorroga en pago delegado; la Mutua informa en 4 días y el INSS resuelve en 15; el recargo del 30% al 50% del subsidio corre a cargo exclusivo del Hospital.",
+        "Tiene 10 días hábiles para pedirla al INSS; el alta no se suspende y debe reincorporarse mientras se tramita; la Mutua informa en 4 días y el INSS resuelve en 15; el recargo del 30% al 50% del subsidio corre a cargo exclusivo del Hospital.",
+        "Tiene 10 días hábiles para pedirla al INSS; el alta queda en suspenso y la IT se prorroga en pago delegado; la Mutua informa en 4 días y el INSS resuelve en 15; el recargo del 30% al 50% del subsidio corre a cargo exclusivo del Hospital."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• Frente al alta de la Mutua en contingencias profesionales, dentro de los 365 días, se puede pedir la revisión al INSS en \u003cstrong>10 días hábiles\u003c/strong>, comunicándolo al Hospital ese día o el siguiente hábil (art. 4 RD 1430/2009).\u003cbr>• La solicitud \u003cstrong>suspende el alta\u003c/strong> y la IT continúa en pago delegado. El INSS lo comunica a la empresa en 2 días hábiles, la Mutua informa en \u003cstrong>4 días hábiles\u003c/strong> y el INSS resuelve en \u003cstrong>15 días hábiles\u003c/strong>. Si confirma el alta, lo cobrado desde la fecha del alta es indebido.\u003cbr>• El \u003cstrong>recargo\u003c/strong> del 30% al 50% (art. 164 LGSS) se aplica también al subsidio de IT y corre \u003cstrong>a cargo exclusivo del empresario infractor\u003c/strong>.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 11 · Prórroga tácita y alta durante la prórroga",
+      "q": "El INSS resuelve \u003cstrong>mantener la situación de IT\u003c/strong> de Cristina. El \u003cstrong>8 de julio de 2028\u003c/strong> se cumplen \u003cstrong>365 días\u003c/strong> de baja (2028 es bisiesto) y el INSS no emite el alta. El \u003cstrong>20 de agosto de 2028\u003c/strong>, día 408 del proceso, la inspección médica del INSS le notifica un \u003cstrong>alta por mejoría\u003c/strong>, con la que Cristina no está de acuerdo. ¿Qué régimen se aplicó desde el día 365 y qué puede hacer frente a esta alta?",
+      "a": [
+        "Prórroga tácita, sin resolución ni nuevos partes de confirmación, y con la asistencia sanitaria a cargo de la Mutua; puede manifestar disconformidad en 4 días naturales ante la inspección del SPS, y la IT se prorroga mientras tanto.",
+        "Prórroga tácita, sin resolución ni nuevos partes de confirmación, y con la asistencia sanitaria a cargo de la Mutua; puede presentar reclamación previa ante el INSS en 11 días hábiles, que resuelve en 7, sin suspender el alta.",
+        "Prórroga tácita, sin resolución ni nuevos partes de confirmación, y con la asistencia sanitaria a cargo de la Mutua; puede pedir la revisión al INSS en 10 días hábiles, que deja el alta en suspenso mientras se resuelve.",
+        "Prórroga tácita, sin resolución ni nuevos partes de confirmación, y con la asistencia sanitaria a cargo de la Mutua; puede presentar reclamación previa ante el INSS en 11 días hábiles, que suspende el alta hasta que se resuelva."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Fechas:\u003c/strong> día N = 10/7/2027 + (N − 1) días. Día 365 = 10/7/2027 + 364 = \u003cstrong>8/7/2028\u003c/strong>; día 408 = 10/7/2027 + 407 = \u003cstrong>20/8/2028\u003c/strong>.\u003cbr>• Sin alta al cumplir 365 días opera la \u003cstrong>prórroga tácita\u003c/strong> (art. 170.2 LGSS): sin resolución expresa ni nuevos partes de confirmación. Como el proceso es accidente de trabajo, la asistencia sanitaria la presta la \u003cstrong>Mutua\u003c/strong>.\u003cbr>• La disconformidad en 4 días naturales (art. 170.3 LGSS) solo cabe frente al alta emitida el \u003cstrong>día 366\u003c/strong> o el inmediato hábil posterior. Frente a un alta \u003cstrong>durante la prórroga\u003c/strong>, como esta del día 408, procede la \u003cstrong>reclamación previa en 11 días hábiles\u003c/strong>: el INSS resuelve en \u003cstrong>7\u003c/strong>, con silencio negativo, y el alta \u003cstrong>no se suspende\u003c/strong>.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 12 · Recaída tras un alta del INSS y suspensión del derecho",
+      "q": "Cristina se reincorpora el 21 de agosto de 2028. El \u003cstrong>15 de octubre de 2028\u003c/strong>, 56 días después del alta del INSS, la lumbalgia se agrava y acude a \u003cstrong>Mutua Mala Salud\u003c/strong> para pedir una nueva baja. Además, consta que meses atrás abandonó sin causa razonable un tratamiento rehabilitador. ¿Quién puede emitir la nueva baja y qué prevé el art. 175 LGSS para ese abandono?",
+      "a": [
+        "Solo la inspección médica del INSS, por ser la misma patología dentro de los 180 días siguientes a su alta; el abandono del tratamiento permite denegar, anular o suspender el subsidio.",
+        "Mutua Mala Salud, por tratarse de un accidente de trabajo cuya cobertura tiene concertada; el abandono injustificado del tratamiento solo permite suspender el subsidio.",
+        "Solo la inspección médica del INSS, por ser la misma patología dentro de los 180 días siguientes a su alta; el abandono injustificado del tratamiento solo permite suspender el subsidio.",
+        "Solo la inspección médica del INSS, por ser la misma patología dentro de los 180 días siguientes a su alta; el abandono injustificado del tratamiento extingue el subsidio."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Días entre el alta y la nueva baja:\u003c/strong> del 20/8 al 15/10/2028 = 11 + 30 + 15 = 56 días, menos de 180.\u003cbr>• Si el alta la emitió el INSS, su inspección médica es la \u003cstrong>única competente\u003c/strong> para emitir una nueva baja por la misma patología en los \u003cstrong>180 días\u003c/strong> siguientes (art. 170.2 LGSS), aunque sea accidente de trabajo cubierto por la Mutua.\u003cbr>• El art. 175 LGSS distingue dos efectos: el fraude y el trabajo por cuenta propia o ajena permiten denegar, anular o suspender el subsidio; el rechazo o abandono injustificado del tratamiento \u003cstrong>solo permite suspenderlo\u003c/strong>.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 13 · Agotamiento de los 545 días: fecha, pago y cotización",
+      "q": "La inspección del INSS emite la baja por recaída el \u003cstrong>15 de octubre de 2028\u003c/strong> y Cristina ya no recibe el alta. ¿Qué día se agota el plazo máximo de \u003cstrong>545 días\u003c/strong>, y cómo cobra y cotiza a partir de entonces si se le prolongan los efectos económicos hasta la calificación de la IP?",
+      "a": [
+        "El 4 de enero de 2029; a partir de ahí cobra en pago directo de la Mutua y no existe obligación de cotizar.",
+        "El 28 de febrero de 2029; el Hospital sigue en pago delegado y cotizando hasta que se notifique la resolución de IP.",
+        "El 28 de febrero de 2029; a partir de ahí cobra en pago directo de la Mutua, pero se mantiene la obligación de cotizar.",
+        "El 28 de febrero de 2029; a partir de ahí cobra en pago directo de la Mutua y no existe obligación de cotizar."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Fórmula:\u003c/strong> la recaída computa para la duración máxima (art. 169.2 LGSS), pero el período trabajado entre el alta y la recaída \u003cstrong>no computa\u003c/strong>.\u003cbr>&nbsp;&nbsp;&nbsp;◦ Días consumidos: 408 (del 10/7/2027 al 20/8/2028).\u003cbr>&nbsp;&nbsp;&nbsp;◦ Días restantes: 545 − 408 = 137.\u003cbr>&nbsp;&nbsp;&nbsp;◦ Día 545 = 15/10/2028 + (137 − 1) días = \u003cstrong>28/2/2029\u003c/strong>.\u003cbr>• La opción A (4/1/2029) cuenta 545 días seguidos desde la baja inicial, sin descontar el hueco.\u003cbr>• Al cumplirse los 545 días termina \u003cstrong>en todo caso\u003c/strong> el pago delegado del Hospital. Durante la prolongación de efectos económicos (art. 174.5 LGSS), la Mutua paga \u003cstrong>directamente\u003c/strong> y \u003cstrong>no hay obligación de cotizar\u003c/strong>.\u003cbr>• Además, el estado de Cristina se examina en un máximo de \u003cstrong>90 días\u003c/strong>. La demora de la calificación nunca puede superar \u003cstrong>730 días\u003c/strong>. Si se deniega la IP, solo nace un derecho nuevo por la misma patología si pasan \u003cstrong>más de 180 días\u003c/strong> desde la resolución (art. 174 LGSS).",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 14 · IT por contingencia profesional con despido y con parto en prórroga",
+      "q": "Durante la baja por lumbalgia, ya declarada \u003cstrong>accidente de trabajo\u003c/strong> y con una base reguladora de \u003cstrong>80 €/día\u003c/strong>, se plantean dos escenarios alternativos:\u003cbr>1. El Hospital extingue el contrato por causas objetivas. Cristina tenía generados \u003cstrong>240 días\u003c/strong> de desempleo y sigue \u003cstrong>60 días\u003c/strong> de baja tras el despido.\u003cbr>2. Cristina da a luz estando en \u003cstrong>prórroga de IT\u003c/strong>, sin haber adelantado el descanso por nacimiento.\u003cbr>¿Qué combinación es correcta?",
+      "a": [
+        "Cobra 3.360 € (70%, cuantía del desempleo) en pago directo y le quedan 180 días de paro; en el parto, la IT se interrumpe y se reanuda tras el descanso si persiste.",
+        "Cobra 3.600 € (75%) en pago directo y le quedan 180 días de paro, porque se descuentan los 60; en el parto, la IT se interrumpe y se reanuda tras el descanso si persiste.",
+        "Cobra 3.600 € (75%) en pago directo y conserva los 240 días de paro; en el parto, la IT se interrumpe y se reanuda tras el descanso si persiste.",
+        "Cobra 3.600 € (75%) en pago directo y conserva los 240 días de paro; en el parto, la IT se extingue definitivamente y no puede reanudarse tras el descanso."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• \u003cstrong>Escenario 1\u003c/strong> (art. 283.1 LGSS): en contingencias profesionales, la IT se sigue cobrando \u003cstrong>en la cuantía reconocida\u003c/strong>, en pago directo, y \u003cstrong>no se descuenta\u003c/strong> del desempleo.\u003cbr>&nbsp;&nbsp;&nbsp;◦ \u003cstrong>Fórmula:\u003c/strong> días × BR × 75% = 60 × 80 × 0,75 = \u003cstrong>3.600 €\u003c/strong>.\u003cbr>&nbsp;&nbsp;&nbsp;◦ Días de paro: se conservan los \u003cstrong>240\u003c/strong>.\u003cbr>&nbsp;&nbsp;&nbsp;◦ La opción A aplica la regla de las contingencias comunes: 60 × 80 × 70% = 3.360 € y se descuentan 60 días, quedando 180.\u003cbr>• \u003cstrong>Escenario 2:\u003c/strong> si el parto se produce durante la prórroga de la IT, esta \u003cstrong>se interrumpe\u003c/strong> hasta que termina la prestación por nacimiento y se \u003cstrong>reanuda\u003c/strong> después si persiste la incapacidad.",
+      "tip": ""
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": "E1",
+      "factIds": [
+        "H1"
+      ],
+      "tag": "Pregunta 15 · Notificación de la enfermedad profesional (CEPROSS) y sanción",
+      "q": "Más adelante, ya en la unidad de esterilización, Mutua Mala Salud diagnostica a Cristina un \u003cstrong>asma ocupacional\u003c/strong>, calificada como \u003cstrong>enfermedad profesional grave\u003c/strong>. La Mutua pide al Hospital información sobre el puesto para completar el parte, pero el Hospital no la envía a tiempo ni comunica la enfermedad a la autoridad laboral. ¿Qué afirmación es correcta?",
+      "a": [
+        "La Mutua tramita el parte en CEPROSS: comunicación inicial en 10 días hábiles y datos completos en 5 días hábiles desde esa comunicación; sin los datos del Hospital, la Mutua tramita igualmente y avisa a la autoridad competente; la omisión del Hospital es infracción leve.",
+        "La Mutua tramita el parte en CEPROSS: comunicación inicial en 10 días hábiles y datos completos en 5 días hábiles desde esa comunicación; sin los datos del Hospital, la Mutua tramita igualmente y avisa a la autoridad competente; la omisión del Hospital es infracción grave.",
+        "La Mutua tramita el parte en CEPROSS: comunicación inicial en 10 días hábiles y datos completos en 5 días hábiles desde el diagnóstico; sin los datos del Hospital, la Mutua tramita igualmente y avisa a la autoridad competente; la omisión del Hospital es infracción grave.",
+        "La Mutua tramita el parte en CEPROSS: comunicación inicial en 10 días hábiles y datos completos en 5 días hábiles desde esa comunicación; sin los datos del Hospital, el parte queda en suspenso hasta recibirlos; la omisión del Hospital es infracción grave."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 0,
+      "law": "• El parte de enfermedad profesional lo elabora y tramita la \u003cstrong>Mutua\u003c/strong> en \u003cstrong>CEPROSS\u003c/strong>, aplicación administrada por la DGOSS y desarrollada por la GISS (art. 4 RD 1299/2006 y Orden TAS/1/2007).\u003cbr>• \u003cstrong>Plazos:\u003c/strong> comunicación inicial en \u003cstrong>10 días hábiles\u003c/strong> desde el diagnóstico; datos completos en \u003cstrong>5 días hábiles desde la comunicación inicial\u003c/strong>; finalización del proceso en 5 días hábiles. Si la empresa no envía los datos, el parte \u003cstrong>se tramita igualmente\u003c/strong> y se comunica el incumplimiento a la autoridad competente (art. 6 Orden TAS/1/2007).\u003cbr>• Omitir la notificación a la autoridad laboral de una enfermedad profesional \u003cstrong>grave\u003c/strong> es \u003cstrong>infracción grave\u003c/strong> (art. 12.3 LISOS). Si la enfermedad fuera leve, sería infracción leve (art. 11.2).",
+      "tip": ""
+    }
+  ]
+}
+</script>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT (MOTOR) — no hace falta tocar nada de aquí abajo
+══════════════════════════════════════════ -->
+<script src="../js/motor-supuesto.js"></script>
+
+<script src="../datos/normas-datos.js"></script>
+<script src="../config/telemetria-config.js"></script>
+<script src="../config/impugnaciones-config.js"></script>
+<script src="../config/sync-config.js"></script>
+<script src="../js/app-supuesto.js" defer></script>
+<script src="../js/app-sync.js" defer></script>
+<script src="../js/app-uso.js" defer></script>
+<script src="../js/app-subrayado.js" defer></script>
+<script src="../js/app-telemetria.js" defer></script>
+<script src="../js/app-impugnar.js" defer></script>
+</body>
+</html>
