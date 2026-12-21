@@ -7,7 +7,8 @@
 
    Hay una cuenta maestra (la de EDITOR_CLAVE) y las de otros editores, que da de alta la
    maestra desde el propio editor. Para entrar en la maestra no basta la contraseña: además hay
-   que estar conectado a Google Drive con la cuenta de EDITOR_CORREO (ver «exigirGoogle»). Los otros editores publican en su rama
+   que estar conectado a Google Drive con la cuenta de EDITOR_CORREO (ver «exigirGoogle»); a cada
+   uno de los demás se le exige o no lo mismo, con su correo, según decida la maestra. Los otros editores publican en su rama
    («editor-NOMBRE-AAAA-MM-DD») y, solo si la maestra lo permite, directo en la web.
 
    Qué NO se puede hacer aunque alguien consiga entrar: tocar otro repositorio, otra carpeta
@@ -27,7 +28,7 @@
 
    Rutas (todas menos «/» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
      GET  /                            comprueba que está configurado (no enseña ningún valor)
-     POST /entrar    {correo, clave, recordar, google?} → {sesion, caduca, quien}   («google»: el acceso a Drive, solo la maestra)
+     POST /entrar    {correo, clave, recordar, google?} → {sesion, caduca, quien}   («google»: el acceso a Drive, a quien se le exige)
      POST /clave     {actual, nueva, recordar} → {sesion, caduca, quien}   (cambiar la propia)
      GET  /estado                      → {repo, principal, commit, ramas: [{nombre, commit}], quien}
      GET  /arbol?ref=rama  (o ?commit=…)  → {commit, archivos: {ruta: [huella, tamaño]}}
@@ -37,9 +38,9 @@
      GET  /contenido?ruta=…&commit=…   → el archivo tal como estaba en ese momento
      POST /subir     {rama, padre, mensaje, cambios: [{ruta, texto | sha | borrar}]}  → {commit, enlace}
    Solo la cuenta maestra:
-     GET  /cuentas                     → [{correo, nombre, alias, directo, activa, creada, ultimo}]
-     POST /cuentas           {correo, nombre, clave, directo}            → la cuenta nueva
-     POST /cuentas/cambiar   {correo, nombre?, directo?, activa?, clave?} → la cuenta cambiada
+     GET  /cuentas                     → [{correo, nombre, alias, directo, google, activa, creada, ultimo}]
+     POST /cuentas           {correo, nombre, clave, directo, google}    → la cuenta nueva
+     POST /cuentas/cambiar   {correo, nombre?, directo?, google?, activa?, clave?} → la cuenta cambiada
      POST /cuentas/borrar    {correo}
      GET  /comparar?rama=…             → qué trae una rama: {base, delante, commit, archivos, cambios}
      POST /subir con «unir»: rama      → además, deja esa rama como ya pasada a la web
@@ -99,7 +100,7 @@ const alAzar = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
 
 async function crearSesion(env, persona, marca, recordar) {
     const caduca = Math.floor(Date.now() / 1000) + (recordar === true ? SESION_LARGA : SESION_CORTA);
-    const cuerpo = b64u(enc.encode(JSON.stringify({ e: caduca, c: persona.maestra ? null : persona.correo, v: marca, n: alAzar(9) })));
+    const cuerpo = b64u(enc.encode(JSON.stringify({ e: caduca, c: persona.maestra ? null : persona.correo, g: persona.google ? 1 : 0, v: marca, n: alAzar(9) })));
     return { sesion: cuerpo + '.' + b64u(await hmac(env, 'sesion', cuerpo)), caduca, quien: persona };
 }
 /* De quién es la sesión, o null si no vale (caducada, falsa, cuenta quitada o contraseña cambiada) */
@@ -111,7 +112,7 @@ async function deQuien(env, cabecera) {
     if (!s.c) return s.v === await marcaMaestra(env) ? maestra(env) : null;
     if (!env.ALMACEN) return null;
     const [c, k] = await Promise.all([leerCuenta(env, s.c), env.ALMACEN.get('k:' + s.c, 'json')]);
-    return c && c.activa && k && k.v === s.v ? comoPersona(c) : null;
+    return c && c.activa && k && k.v === s.v && (s.g || c.google !== true) ? comoPersona(c) : null;      // si se le exige Google después de entrar, tiene que volver a entrar
 }
 /* Compara las contraseñas sin que el tiempo que tarda diga cuántas letras coinciden */
 async function mismaClave(a, b) {
@@ -126,8 +127,8 @@ async function mismaClave(a, b) {
    mezclada con FIRMA y una sal, nunca tal cual · u: cuándo entró por última vez. Van separados para
    que entrar o cambiar la contraseña no pueda deshacer lo que la maestra acaba de decidir. */
 const correoLimpio = t => String(t || '').trim().toLowerCase();
-const maestra = env => ({ maestra: true, correo: correoLimpio(env.EDITOR_CORREO), nombre: '', alias: '', directo: true });
-const comoPersona = c => ({ maestra: false, correo: c.correo, nombre: c.nombre, alias: c.alias, directo: c.directo === true });
+const maestra = env => ({ maestra: true, correo: correoLimpio(env.EDITOR_CORREO), nombre: '', alias: '', directo: true, google: true });
+const comoPersona = c => ({ maestra: false, correo: c.correo, nombre: c.nombre, alias: c.alias, directo: c.directo === true, google: c.google === true });
 const leerCuenta = (env, correo) => env.ALMACEN.get('c:' + correo, 'json');
 const VUELTAS = 20000;                  // sin FIRMA, que no está en el almacén, no hay nada que adivinar
 async function mezclar(env, clave, sal, vueltas) {
@@ -170,7 +171,7 @@ async function crearCuenta(env, b) {
     /* el alias va en el nombre de sus ramas; no cambia nunca y no se repite */
     const base = nombre.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'persona'; let alias = base;
     for (let i = 2; hay.some(c => c.alias === alias); i++) alias = base + i;
-    const c = { correo, nombre, alias, directo: b.directo === true, activa: true, creada: Date.now() };
+    const c = { correo, nombre, alias, directo: b.directo === true, google: b.google === true, activa: true, creada: Date.now() };
     await ponerClave(env, correo, clave); await env.ALMACEN.put('c:' + correo, JSON.stringify(c));
     return Object.assign(c, { ultimo: null });
 }
@@ -180,6 +181,7 @@ async function cambiarCuenta(env, b) {
     const clave = b.clave === undefined ? null : claveNueva(b.clave), antes = JSON.stringify(c);
     if (b.nombre !== undefined) c.nombre = nombreNuevo(b.nombre);
     if (typeof b.directo === 'boolean') c.directo = b.directo;
+    if (typeof b.google === 'boolean') c.google = b.google;
     if (typeof b.activa === 'boolean') c.activa = b.activa;
     if (clave) await ponerClave(env, correo, clave);
     if (JSON.stringify(c) !== antes) await env.ALMACEN.put('c:' + correo, JSON.stringify(c));
@@ -191,7 +193,7 @@ async function borrarCuenta(env, b) {
     return { borrada: correo };
 }
 
-/* ───────── la cuenta de Google de la maestra ─────────
+/* ───────── la cuenta de Google de la maestra (y de quien ella diga) ─────────
    La página manda el acceso temporal a Drive (el mismo que usa la sincronización de la web) y aquí se
    le pregunta a Google, no a la página, dos cosas: que ese acceso se dio a ESTA web —si no, valdría el que
    alguien hubiera dado a cualquier otra aplicación— y de qué cuenta es. Aquí no se guarda. */
@@ -214,12 +216,12 @@ async function cuentaDeGoogle(env, acceso) {           // → el correo, o null 
     const d = await preguntarAGoogle('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + acceso } });
     return d && d.user && typeof d.user.emailAddress === 'string' && CORREO.test(d.user.emailAddress) ? d.user.emailAddress : null;
 }
-async function exigirGoogle(env, acceso) {
+async function exigirGoogle(env, acceso, suya) {
     const no = (motivo, texto) => new Fallo(403, 'google', texto, { motivo });
     if (!acceso) throw no('falta', 'Falta comprobar tu cuenta de Google.');
     const correo = await cuentaDeGoogle(env, acceso);
     if (!correo) throw no('no_vale', 'La conexión con Google ya no vale.');
-    if (buzon(correo) !== buzon(env.EDITOR_CORREO)) throw no('otra', 'Estás en Google con otra cuenta, y con esa no se puede entrar aquí.');
+    if (buzon(correo) !== buzon(suya)) throw no('otra', 'Estás en Google con otra cuenta, y con esa no se puede entrar aquí.');
 }
 
 /* ───────── intentos fallidos, por dirección de internet y por cuenta ───────── */
@@ -250,8 +252,8 @@ async function olvidarFallos(env, k, f) {
     if (f.n && env.ALMACEN) { try { await env.ALMACEN.delete('f:' + k); } catch (e) { /* idem */ } }
 }
 
-/* Comprueba correo y contraseña contando los fallos (y, en la maestra, la cuenta de Google). Devuelve {persona, marca} */
-async function identificar(req, env, correo, clave, google) {
+/* Comprueba correo y contraseña contando los fallos (y, a quien se le exige, la cuenta de Google). Devuelve {persona, marca} */
+async function identificar(req, env, correo, clave, google, yaDentro) {
     const ip = desdeDonde(req), f = await leerFallos(env, ip, MAX_FALLOS), esMaestra = correo === maestra(env).correo;
     const deCuenta = esMaestra ? null : await leerFallos(env, 'cuenta ' + correo.slice(0, 120), MAX_FALLOS_CUENTA);
     let bien = null;
@@ -259,7 +261,7 @@ async function identificar(req, env, correo, clave, google) {
         if (esMaestra) bien = await mismaClave(clave, env.EDITOR_CLAVE) ? { persona: maestra(env), marca: await marcaMaestra(env) } : null;
         else if (env.ALMACEN) { const marca = await claveDe(env, correo, clave), c = marca && await leerCuenta(env, correo); if (c && c.activa) bien = { persona: comoPersona(c), marca }; else if (c) throw new Fallo(403, 'apagada', 'Esta cuenta está desactivada. Habla con quien lleva la web.'); }
     }
-    if (bien && esMaestra) await exigirGoogle(env, google);
+    if (bien && bien.persona.google && !yaDentro) await exigirGoogle(env, google, bien.persona.correo);
     if (bien) { await olvidarFallos(env, ip, f); return bien; }
     const ahora = await anotarFallo(env, ip, f); if (deCuenta) await anotarFallo(env, 'cuenta ' + correo.slice(0, 120), deCuenta);
     await new Promise(ok => setTimeout(ok, 500));
@@ -272,7 +274,7 @@ async function entrar(req, env) {
 }
 async function cambiarMiClave(req, env, persona) {
     if (persona.maestra) throw new Fallo(400, 'maestra', 'La contraseña maestra se cambia en Cloudflare (EDITOR_CLAVE).');
-    const b = await leerJson(req, 4096); claveNueva(b.nueva); await identificar(req, env, persona.correo, b.actual);
+    const b = await leerJson(req, 4096); claveNueva(b.nueva); await identificar(req, env, persona.correo, b.actual, null, true);
     return crearSesion(env, persona, await ponerClave(env, persona.correo, b.nueva), b.recordar);
 }
 

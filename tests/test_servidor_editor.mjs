@@ -153,7 +153,7 @@ test('la cuenta maestra da de alta a otra persona, que entra con su correo', asy
     const s = await conAna();
     assert.deepEqual([s.ana.correo, s.ana.nombre, s.ana.alias, s.ana.directo, s.ana.activa], ['ana@correo.test', 'Ana Pérez', 'anaperez', false, true]);
     assert.doesNotMatch(JSON.stringify([...s.env.ALMACEN.m]), /la clave de ana/);
-    const e = await s.comoAna(); assert.deepEqual(e.j.quien, { maestra: false, correo: 'ana@correo.test', nombre: 'Ana Pérez', alias: 'anaperez', directo: false });
+    const e = await s.comoAna(); assert.deepEqual(e.j.quien, { maestra: false, correo: 'ana@correo.test', nombre: 'Ana Pérez', alias: 'anaperez', directo: false, google: false });
     assert.equal((await s.pedir('GET', '/estado')).j.quien.alias, 'anaperez');
     s.poner(s.maestra); const l = (await s.pedir('GET', '/cuentas')).j; assert.equal(l.length, 1); assert.ok(l[0].ultimo > Date.now() - 5000); assert.equal(l[0].clave, undefined);
 });
@@ -264,6 +264,16 @@ test('en Gmail los puntos dan igual; cambiar el correo maestro cierra las sesion
     for (const mal of [undefined, '', 'sin arroba']) { s.env.EDITOR_CORREO = mal; const r = await con(s.suyo); assert.equal(r.j.error, 'configuracion'); assert.match(r.j.mensaje, /EDITOR_CORREO/); }
 });
 
-test('a los demás editores no se les pide Google', async () => {
-    const s = await conAna(); s.google.caido = true; assert.equal((await s.comoAna()).estado, 200);
+test('a los demás editores no se les pide Google, salvo que la maestra lo marque', async () => {
+    const s = await conAna(), cambiar = async x => { s.poner(s.maestra); const r = await s.pedir('POST', '/cuentas/cambiar', Object.assign({ correo: 'ana@correo.test' }, x)); s.poner(''); return r.j; };
+    const ana = async google => { const r = await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: ANA.clave, google }); return r.j.sesion ? r.j : r.j.motivo || r.j.error; };
+    assert.equal(s.ana.google, false); s.poner(''); const antes = await ana(); assert.ok(antes.sesion); assert.equal(s.google.peticiones.length, 2);        // solo las de la maestra
+    assert.equal((await cambiar({ google: true })).google, true);
+    s.poner(antes.sesion); assert.equal((await s.pedir('GET', '/estado')).estado, 401); s.poner('');                                                       // la sesión abierta sin Google deja de valer
+    assert.equal(await ana(), 'falta'); assert.equal(await ana(s.suyo), 'otra');                                                                              // ni con la cuenta de Google de la maestra
+    const dentro = await ana(s.google.acceso('ana@correo.test')); s.poner(dentro.sesion); assert.equal((await s.pedir('GET', '/estado')).j.quien.google, true);
+    const nueva = await s.pedir('POST', '/clave', { actual: ANA.clave, nueva: 'otra clave de ana' }); assert.equal(nueva.estado, 200); s.poner(nueva.j.sesion); assert.equal((await s.pedir('GET', '/estado')).estado, 200);
+    assert.equal((await cambiar({ nombre: 'Ana P.' })).google, true);                                                                                       // cambiar otra cosa no lo quita
+    assert.equal((await cambiar({ google: false })).google, false); s.poner((await s.pedir('POST', '/entrar', { correo: 'ana@correo.test', clave: 'otra clave de ana' })).j.sesion); assert.equal((await s.pedir('GET', '/estado')).estado, 200);
+    s.poner(s.maestra); assert.equal((await s.pedir('POST', '/cuentas', { correo: 'eva@correo.test', nombre: 'Eva', clave: 'la clave de eva', google: true })).j.google, true); assert.equal((await s.pedir('GET', '/cuentas')).j.find(c => c.nombre === 'Eva').google, true);
 });

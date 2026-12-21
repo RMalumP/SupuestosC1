@@ -33,9 +33,9 @@ function formularioEntrada(alEntrar, vuelta, suyo) {
     const correo = h('input', { type: 'email', name: 'username', autocomplete: 'username', autofocus: !vuelta && !suyo, autocapitalize: 'off', required: true, value: suyo || (vuelta ? vuelta.correo : '') });
     const clave = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', autofocus: !!(vuelta || suyo), required: true });
     const paso = h('div.paso-google', { role: 'status', hidden: true }), decir = (...x) => { vaciar(paso, ...x); paso.hidden = false; };
-    /* La contraseña es buena, pero falta la cuenta de Google de la maestra: hay que ir a Google y volver */
+    /* La contraseña es buena, pero falta la cuenta de Google (la maestra y a quien ella se lo exige): hay que ir a Google y volver */
     const pedirGoogle = err => {
-        decir(h('p', err.datos.motivo === 'falta' ? 'La contraseña es correcta. Como es la cuenta maestra, falta entrar en Google con ese mismo correo.' : err.message + ' Entra en Google con el correo de la cuenta maestra.'),
+        decir(h('p', err.datos.motivo === 'falta' ? 'La contraseña es correcta. Falta entrar en Google con ese mismo correo.' : err.message + ' Entra en Google con el mismo correo que pones aquí.'),
             boton('Entrar con Google', async () => { try { await texto.terminar(); await borrador(); google.ir(correo.value.trim(), recordar.firstChild.checked); doc.sucio = false; } catch (e) { mal.textContent = e.message; mal.hidden = false; } }, { clase: 'principal' }),
             h('p.menudo', 'Al volver tendrás que escribir otra vez la contraseña.' + (doc.datos && doc.sucio ? ' Lo que tienes sin guardar queda en un borrador.' : '')));
         paso.querySelector('button').focus();
