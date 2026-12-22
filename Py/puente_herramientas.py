@@ -539,6 +539,12 @@ def simulacro_generar(rutas, teoria, casos, titulo="", semilla=None):
 
 
 # ── impugnaciones ───────────────────────────────────────────────────
+def _resuelta(f):
+    """¿Está marcada la casilla «Resuelta» de la hoja? (TRUE, «sí», «x»…)"""
+    v = pub.columna(f, "resuelta").strip().lower()
+    return bool(v) and v not in ("false", "falso", "no", "0")
+
+
 @publica
 def impugnaciones(csv):
     """La hoja de Google, con el supuesto y la pregunta exacta de cada una."""
@@ -549,7 +555,7 @@ def impugnaciones(csv):
                     "ruta": _rel(ruta) if ruta else None, "n": n, "parecido": round(parecido * 100),
                     "pregunta": imp.texto_pregunta(f), "texto": pub.columna(f, "texto", "impugn", "motivo"),
                     "marcada": pub.columna(f, "marcada"), "correcta": pub.columna(f, "correcta"),
-                    "respuesta": pub.columna(f, "respuesta")})
+                    "respuesta": pub.columna(f, "respuesta"), "resuelta": _resuelta(f)})
     return res
 
 
@@ -565,7 +571,8 @@ def impugnaciones_de(csv, datos, ruta):
         _r, n, _p = imp.localizar(f, [(archivo, datos)])
         if n is not None:
             res.append({"clave": imp.clave(f), "n": n, "fecha": pub.columna(f, "marca", "fecha"),
-                        "texto": pub.columna(f, "texto", "impugn", "motivo"), "marcada": pub.columna(f, "marcada")})
+                        "texto": pub.columna(f, "texto", "impugn", "motivo"), "marcada": pub.columna(f, "marcada"),
+                        "resuelta": _resuelta(f)})
     return res
 
 
@@ -779,7 +786,7 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
             "etiquetas": [{"n": donde[k], "texto": t.lower()} for k, x in l.items() for t in _ETIQUETA.findall(x.get("nota", ""))],
             "impugnaciones": []}
     for x in impugnaciones(impugnadas) if impugnadas else []:
-        if x["ruta"] in res and abierta(x["clave"]):
+        if x["ruta"] in res and abierta(x["clave"]) and not x["resuelta"]:
             res[x["ruta"]]["impugnaciones"].append({"n": x["n"], "clave": x["clave"], "texto": x["texto"], "fecha": x["fecha"]})
     return res
 
