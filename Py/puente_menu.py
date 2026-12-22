@@ -177,6 +177,18 @@ def menu_guardar(menu, dentro=None):
 
 
 @publica
+def menu_ocultar(archivo, oculto):
+    """Oculta o enseña un supuesto en el menú de la web, sin abrir la ventana del menú."""
+    antes = foto()
+    ruta, texto, menu = _menu()
+    if not md.ocultar(menu, archivo, oculto):
+        raise estructura.NoSePuede("Ese supuesto no está en el menú.")
+    if md.escribir_texto(texto, menu) != texto:
+        dh.escribir_menu(ruta, texto, menu)
+    return _con_cambios(antes, {})
+
+
+@publica
 def menu_restaurar(archivo, original):
     """Deja la tarjeta de un supuesto como está en `original` (el menú de GitHub), o la quita si
     allí no estaba. Se usa al descartar sus cambios: sin esto quedaría un enlace a nada."""

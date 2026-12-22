@@ -1,5 +1,5 @@
 /* PRUEBAS DEL EDITOR DE LA WEB: que se use sin explicaciones (grupo «uso» de tests/run.js)
-   En el móvil, arreglar una errata y publicarla en seis toques, volver atrás, y botones que se aciertan con el dedo;
+   En el móvil, arreglar una errata y publicarla en cinco toques, volver atrás, y botones que se aciertan con el dedo;
    en el ordenador, los avisos llevan a su sitio, el menú por grupos y el formato junto a lo seleccionado. */
 'use strict';
 const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
@@ -13,15 +13,15 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), p = a.pg = await pagina(m.ctx, BASE), principal = m.gh.o.principal, S = r => datosDe(m.gh.leer(principal, r).toString());
     const antes = m.gh.leer(principal, S1).toString();
     await entrar(p);
-    await probar('móvil: una errata, publicada en seis toques', async () => {
+    await probar('móvil: una errata, publicada en cinco toques', async () => {
         if (!await p.isDisabled('.publicar')) return 'se puede publicar sin haber cambiado nada'; let n = 0; const toca = async s => { await p.click(s); n++; };
         await toca('[data-ruta="' + S1 + '"]'); await p.waitForSelector('.derecha'); if (!/Preguntas/.test(await p.textContent('.barra-movil .abrir-lado')) || !/1 de \d+/.test(await p.textContent('.barra-movil .abrir-lado small'))) return 'el botón de abajo no dice dónde está';
         await toca('.barra-movil .abrir-lado'); await toca('.fila-lista[data-n="4"]'); await enPregunta(p, 5); await toca('.derecha .escribir >> nth=0'); await p.keyboard.type('ERRATA '); await p.waitForFunction(() => /\(1\)/.test(document.querySelector('.publicar').textContent), null, { timeout: 15000 });
-        await toca('.publicar'); if (!await p.locator('dialog label:has-text("Que salga en la web") input').isChecked()) return 'no viene puesto «Que salga en la web»'; await p.waitForSelector('.archivo input:checked'); await toca('dialog .v-pie .principal'); await p.waitForSelector('dialog[open] >> text=en camino');
-        return n === 6 && S(S1).preguntas[4].q.includes('ERRATA') || n;
+        await toca('.publicar'); await p.waitForSelector('#noticia >> text=Se ve en la web'); if (await p.$('dialog[open]')) return 'sale una ventana';
+        return n === 5 && S(S1).preguntas[4].q.includes('ERRATA') || n;
     });
     await probar('volver atrás: la web queda como estaba y el cambio no se pierde', async () => {
-        await ventana(p, 'Volver atrás…'); await p.click('dialog[open]:last-of-type .v-pie .peligro'); await p.waitForFunction(() => !document.querySelector('dialog[open]') && /sin publicar/.test(document.getElementById('estado').textContent));
+        await p.click('#noticia >> text=Volver atrás'); await p.waitForFunction(() => document.getElementById('noticia').hidden && /sin publicar/.test(document.getElementById('estado').textContent));
         return m.gh.leer(principal, S1).toString() === antes && (await doc(p)).datos.preguntas[4].q.includes('ERRATA') && /\(1\)/.test(await p.textContent('.publicar')) || await p.textContent('.publicar');
     });
     await probar('móvil: los botones se aciertan con el dedo y los mensajes no tapan la cabecera', async () => {
@@ -67,6 +67,15 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('un supuesto se fija arriba, y ahí sigue al volver a entrar', async () => {
         const R = 'supuestos/supuesto_2.html'; await y.click('[data-fijar="' + R + '"]'); const primero = () => y.locator('.supuestos section').first().textContent(); if (!/^Fijados/.test(await primero())) return await primero(); await y.reload(); await y.waitForSelector('.tarjeta', { timeout: 60000 }); if (!/^Fijados/.test(await primero())) return 'no se recuerda'; await y.click('[data-fijar="' + R + '"] >> nth=0'); return !/^Fijados/.test(await primero());
+    });
+    await probar('mostrar un supuesto oculto desde su tarjeta, y publicarlo desde la portada', async () => {
+        const M = 'datos/supuestos-datos.js', R = await y.$eval('.tarjeta:has-text("oculto en el menú")', b => b.dataset.ruta), n = await y.locator('.chip >> text=oculto en el menú').count(); await y.click('[data-ocultar="' + R + '"] >> nth=0'); await y.waitForFunction(k => [...document.querySelectorAll('.chip')].filter(x => x.textContent === 'oculto en el menú').length < k, n);
+        if ((await y.textContent('[data-ocultar="' + R + '"] >> nth=0')) !== 'Ocultar') return 'el botón no cambia'; const era = (z.gh.leer(z.gh.o.principal, M).toString().match(/"oculto"/g) || []).length; await y.click('.publicar'); await y.waitForSelector('#noticia >> text=Publicado: Menú de inicio'); return (z.gh.leer(z.gh.o.principal, M).toString().match(/"oculto"/g) || []).length === era - 1;
+    });
+    await probar('un supuesto abierto se publica solo, y lo demás se ofrece después', async () => {
+        const R2 = 'supuestos/supuesto_2.html', R3 = 'supuestos/supuesto_3.html', t = r => datosDe(z.gh.leer(z.gh.o.principal, r).toString()).config.titulo; await abrir(y, 'supuesto_2'); await a.titulo(y, 'El dos nuevo'); await y.waitForFunction(() => /\(1\)|\(2\)/.test(document.querySelector('.publicar').textContent), null, { timeout: 15000 });
+        await abrir(y, 'supuesto_3'); await a.titulo(y, 'El tres nuevo'); await y.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 }); await y.click('.publicar'); await y.waitForSelector('#noticia >> text=Publicado: «El tres nuevo»'); if (t(R3) !== 'El tres nuevo' || t(R2) === 'El dos nuevo') return [t(R2), t(R3)];
+        await y.click('#noticia >> text=/Publicar lo demás/'); await y.waitForSelector('#noticia >> text=Publicado: «supuesto_2»'); await y.click('.cab-volver'); return t(R2) === 'El dos nuevo' && !/lo demás/.test(await y.textContent('#noticia'));
     });
     await probar('«Pendiente» lo junta todo y lleva a la pregunta', async () => { await y.waitForSelector('.util >> text=Pendiente (2)', { timeout: 20000 }); await y.click('.util >> text=Pendiente'); if (await y.locator('.p-fila').count() !== 2) return await y.textContent('.pendiente'); await y.click('.p-fila >> text=/marcan/'); await enPregunta(y, 3); await y.waitForSelector('.problemas.dudosa >> text=/9 marcan la ' + 'ABCDEFG'[mala] + '/'); });
     await probar('cada pregunta dice cuántos la aciertan, y la lista se puede filtrar', async () => {

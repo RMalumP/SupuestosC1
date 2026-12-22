@@ -80,6 +80,14 @@ export function estado(texto, tipo) {
     clearTimeout(espera); if (texto) espera = setTimeout(() => el.classList.remove('visible'), tipo === 'mal' ? 9000 : 5000);
 }
 
+/* Lo que se acaba de hacer, con botones para seguir. No tapa la página: se cierra con «✕» o solo, al rato */
+let esperaNoticia;
+export function cerrarNoticia() { clearTimeout(esperaNoticia); const el = document.getElementById('noticia'); if (el) { el.hidden = true; vaciar(el); } }
+export function noticia(texto, botones) {
+    const el = document.getElementById('noticia'); if (!el) return; clearTimeout(esperaNoticia);
+    vaciar(el, h('span', texto), h('span.botones', botones), boton('✕', cerrarNoticia, { clase: 'b-icono', 'aria-label': 'Cerrar el aviso' })); el.hidden = false; esperaNoticia = setTimeout(cerrarNoticia, 180000);
+}
+
 /* ───────── ventanas ───────── */
 export function ventana({ titulo, cuerpo, botones, ancho, alCerrar, clase }) {
     let hecho; const cerrada = new Promise(ok => { hecho = ok; });

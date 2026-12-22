@@ -12,7 +12,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('versiones de una pregunta: solo cuando cambió, y se recupera ella sola', async () => {
         const html = gh.leer(principal, S1).toString(), p = datosDe(html).preguntas[1], cambia = (v, n, x) => v.replace(JSON.stringify(n).slice(1, -1), JSON.stringify(x).slice(1, -1));
         const v2 = cambia(html, p.q, 'Ahora se pregunta otra cosa: ' + p.q); gh.cambiar(principal, { [S1]: v2 }, 'Otra redacción'); gh.cambiar(principal, { [S1]: v2.replace('"minutos": ', '"minutos": 1') }, 'Solo los minutos');
-        await pg.click('.b-menu'); await pg.click('.menu >> text=Traer lo último'); await pg.waitForFunction(() => /^Traído/.test(document.getElementById('estado').textContent)); await abrir(pg, 'supuesto_1'); await pg.click('.fila-lista[data-n="1"]'); await enPregunta(2); await opcion('Versiones de esta pregunta');
+        await menu(pg, 'Traer lo último'); await pg.waitForFunction(() => /^Traído/.test(document.getElementById('estado').textContent)); await abrir(pg, 'supuesto_1'); await pg.click('.fila-lista[data-n="1"]'); await enPregunta(2); await opcion('Versiones de esta pregunta');
         await pg.waitForSelector('.versiones .menudo >> text=No hay más antiguas'); const filas = await pg.$$eval('.versiones .fila-lista', l => l.map(x => x.textContent)); if (filas.length !== 2 || !/Otra redacción/.test(filas[0]) || !/Inicio/.test(filas[1])) return filas;
         await pg.click('.versiones .fila-lista >> nth=1'); if (!/Ahora se pregunta otra cosa/.test(await pg.textContent('.version .con-cambios del'))) return 'no enseña lo que cambia'; await ventana(pg, 'Recuperar esta'); await pg.waitForFunction(() => !document.querySelector('dialog[open]'));
         return (await q(1)).q === p.q && (await doc(pg)).datos.config.minutos > 100;
@@ -38,8 +38,8 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('arreglo rápido: solo la pregunta; se corrige, se publica y se pasa al editor entero', async () => {
         await pg.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 12000 }); await pg.goto('about:blank'); await pg.goto(BASE + 'editor/?rapido#supuesto_3:2'); await pg.waitForSelector('.derecha .escribir', { timeout: 60000 }); await enPregunta(2);
-        for (const s of ['.lado', '.asi', '.b-menu', '.cab-volver']) if (await pg.isVisible(s)) return 'se ve ' + s; await escribir(pg, 0, 'Corregida deprisa'); await pg.click('.publicar'); await pg.waitForSelector('.archivo input:checked'); await ventana(pg, 'Publicar en la web'); await pg.waitForSelector('dialog >> text=Los cambios están en camino', { timeout: 20000 });
-        if (datosDe(gh.leer(principal, 'supuestos/supuesto_3.html').toString()).preguntas[1].q !== 'Corregida deprisa') return 'no se publica'; await cerrar(); await pg.click('text=Editor entero'); return await pg.isVisible('.lado') && await pg.isVisible('.b-menu') && !/rapido/.test(pg.url()) || pg.url();
+        for (const s of ['.lado', '.asi', '.b-menu', '.cab-volver']) if (await pg.isVisible(s)) return 'se ve ' + s; await escribir(pg, 0, 'Corregida deprisa'); await pg.click('.publicar'); await pg.waitForSelector('#noticia >> text=Cerrar y volver a la web', { timeout: 20000 });
+        if (datosDe(gh.leer(principal, 'supuestos/supuesto_3.html').toString()).preguntas[1].q !== 'Corregida deprisa') return 'no se publica'; await pg.click('text=Editor entero'); return await pg.isVisible('.lado') && await pg.isVisible('.b-menu') && !/rapido/.test(pg.url()) || pg.url();
     });
     ver('sin errores de JavaScript', !pg.errores.filter(e => !/status of (4|501)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores); await m.ctx.close();
 };

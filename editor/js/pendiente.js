@@ -33,7 +33,7 @@ export async function mirar(rutas) {
 }
 
 /* La ventana, con todo junto. ir(ruta, sitio) */
-export function ventanaPendiente(ir) {
+export function ventanaPendiente(ir, impugnaciones) {
     let ver = null; const DE_ETIQUETA = ['#', 'etiqueta'], etiquetas = () => [...new Set(Object.values(todo || {}).flatMap(x => x.etiquetas.map(y => y.texto)))].sort(); const chips = h('div.filtros'), sitio = h('div.pendiente');
     const filas = k => Object.entries(todo || {}).flatMap(([ruta, x]) => x[k].map(y => Object.assign({ ruta, k }, y)));
     const texto = x => x.k === 'dudosas' ? 'Fallan ' + x.fallos + ' de ' + (x.fallos + x.aciertos) + ', y ' + x.veces + ' marcan «' + resumen(x.texto, 90) + '»' : resumen(x.texto.replace(/^Pregunta \d+: /, ''), 170) || '(sin texto)';
@@ -46,5 +46,5 @@ export function ventanaPendiente(ir) {
             return boton([h('b.p-icono', { clase: 'p-' + x.k, title: uno }, icono), h('span', h('b', x.n === null || x.n === undefined ? 'En el supuesto' : 'Pregunta ' + (x.n + 1)), h('span', texto(x)), x.quien && h('small', x.quien))], () => { v.cerrar(null); ir(ruta, x.n === null || x.n === undefined ? ['config'] : ['preguntas', x.n]); }, { clase: 'p-fila' });
         }))), faltan.length > 0 && h('p.menudo', 'No se han podido mirar ' + faltan.join(' ni ') + '.'));
     }
-    const v = ventana({ titulo: 'Pendiente', ancho: 'ancha', cuerpo: [chips, sitio], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }], alCerrar: () => oyentes.delete(pintar) }); pintar(); oyentes.add(pintar);      // lo que se ve puede ser de antes: al terminar de mirar, se repinta
+    const v = ventana({ titulo: 'Pendiente', ancho: 'ancha', cuerpo: [chips, sitio], botones: [{ texto: 'Todas las impugnaciones…', al: w => { w.cerrar(null); impugnaciones(); } }, { texto: 'Cerrar', valor: null, clase: 'principal' }], alCerrar: () => oyentes.delete(pintar) }); pintar(); oyentes.add(pintar);      // lo que se ve puede ser de antes: al terminar de mirar, se repinta
 }
