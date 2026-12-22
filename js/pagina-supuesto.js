@@ -1,7 +1,9 @@
 /* LA PÁGINA DEL EXAMEN · cabecera, reloj, botones y ventanas de un supuesto, en un solo sitio.
-   SupC1.montarExamen(datos) la pone en una página vacía con esos datos (los mismos que lleva cada supuesto en
-   «datos-supuesto») y después carga el motor y lo demás, en orden. La usa «repaso.html», que junta preguntas de
-   varios supuestos. El aspecto está en css/base-supuesto.css, css/pagina-supuesto.css y css/tema-supuesto.css. */
+   Cada archivo de «supuestos/» lleva solo sus datos («datos-supuesto») y enlaza este módulo, que pone la página y
+   carga después el motor y lo demás, en orden. Lo que se cambie aquí cambia en todos a la vez, sin rehacerlos.
+   «repaso.html», que junta preguntas de varios supuestos, no lleva datos: llama a SupC1.montarExamen(datos).
+   El aspecto está en css/base-supuesto.css, css/pagina-supuesto.css y css/tema-supuesto.css.
+   Py/exportar_autonomo.py lee de aquí CUERPO y SCRIPTS para hacer el supuesto de un solo archivo. */
 (function () {
     'use strict';
     var S = window.SupC1 = window.SupC1 || {};
@@ -167,17 +169,26 @@
     </div>
 </div>
 `;
-    var SCRIPTS = ['js/motor-supuesto.js', 'datos/normas-datos.js', 'config/impugnaciones-config.js', 'config/sync-config.js',
-                   'js/app-supuesto.js', 'js/app-sync.js', 'js/app-uso.js', 'js/app-subrayado.js', 'js/app-impugnar.js'];
+    var SCRIPTS = ['js/motor-supuesto.js', 'datos/normas-datos.js', 'config/telemetria-config.js', 'config/impugnaciones-config.js',
+                   'config/sync-config.js', 'js/app-supuesto.js', 'js/app-sync.js', 'js/app-uso.js', 'js/app-subrayado.js',
+                   'js/app-telemetria.js', 'js/app-impugnar.js'];
+
+    // «sin»: los que no se cargan (la vista previa del editor los pone en window.SUPC1_SIN)
+    function montar(sin) {
+        document.body.insertAdjacentHTML('beforeend', CUERPO);
+        SCRIPTS.forEach(function (ruta) {
+            if ((sin && sin.test(ruta)) || document.querySelector('script[src$="' + ruta + '"]')) return;
+            var s = document.createElement('script'); s.src = raiz + ruta; s.async = false;      // en orden, uno detrás de otro
+            document.body.appendChild(s);
+        });
+    }
 
     S.montarExamen = function (datos) {
         var json = document.createElement('script');
         json.type = 'application/json'; json.id = 'datos-supuesto'; json.textContent = JSON.stringify(datos);
-        document.body.insertAdjacentHTML('beforeend', CUERPO); document.body.appendChild(json);
-        SCRIPTS.forEach(function (ruta) {
-            if (document.querySelector('script[src$="' + ruta + '"]')) return;
-            var s = document.createElement('script'); s.src = raiz + ruta; s.async = false;      // en orden, uno detrás de otro
-            document.body.appendChild(s);
-        });
+        document.body.appendChild(json);
+        montar(/telemetria/);        // no es un intento: no se cuenta
     };
+
+    if (document.getElementById('datos-supuesto')) montar(window.SUPC1_SIN);
 })();

@@ -916,7 +916,7 @@
  NUEVO · DISEÑO, FUNCIONES EXTRA Y MENÚ PRINCIPAL
 ────────────────────────────────────────────────────────────────────────────────
 
-  La plantilla (motor 9) ya incluye el diseño nuevo y las funciones extra de la
+  La plantilla ya incluye el diseño nuevo y las funciones extra de la
   web (continuar un intento, repetir falladas, marcar preguntas, tema oscuro…).
   Para que funcionen, el supuesto debe guardarse dentro de la carpeta
   «supuestos/» del proyecto (o en otra del mismo nivel que «Py/»): enlaza a los
@@ -1156,6 +1156,41 @@
      que el panel pida tu cuenta de Google.
 
 ────────────────────────────────────────────────────────────────────────────────
+ EL ARCHIVO DE UN SUPUESTO POR DENTRO
+────────────────────────────────────────────────────────────────────────────────
+
+  Cada archivo de «supuestos/» lleva solo sus datos. La cabecera, los botones, las
+  ventanas y el motor los pone «js/pagina-supuesto.js», el mismo para todos: lo que se
+  cambia ahí cambia en todos los supuestos a la vez, sin rehacerlos. Por eso, un
+  supuesto suelto fuera de la web no se ve: para mandarlo o trabajarlo aparte, «Bajar
+  supuesto completo…» (editor web) o «Exportar autónomo» (el del ordenador).
+
+  Los datos los escribe el editor. Si se tocan a mano, es JSON: los textos entre
+  comillas dobles, las comillas de dentro como \" y true / false / null sin comillas.
+
+    config     → título, referencia, ámbito, minutos, % para APTO y el
+                 encabezado (logo y organismo)
+    tema       → colores de toda la página (fondos, textos, acentos)
+    interfaz   → qué botones se ven y cómo se llaman
+    envio      → dirección del formulario y casilla de cada dato;
+                 "total" = casillas del recuento ABSOLUTO (suma de todos
+                 los bloques) y "enviarTotal" = si se manda o no
+    envioDetalle → (opcional) segundo formulario, el del detalle
+                 pregunta a pregunta que sale solo al corregir. Si no
+                 aparece, se usa el del proyecto, que ya viene puesto
+    bloques    → secciones del examen, en el orden en que salen:
+                 tipo "supuesto" (con enunciados) o tipo "test" (teoría),
+                 con su color, su forma de verse y su baremo
+                 ("cabeceraSobreEnunciado": la barra del bloque va
+                  encima del enunciado; con false baja hasta justo
+                  delante de la primera pregunta)
+    enunciados → bloques de hechos comunes a un grupo de preguntas;
+                 cada bloque de hechos lleva su "id" (H1, H2…)
+    preguntas  → cada pregunta, con el bloque al que pertenece y, si
+                 procede, los "factIds" de los hechos concretos de los
+                 que depende (modo foco del panel ⚙)
+
+────────────────────────────────────────────────────────────────────────────────
  FUNCIONES NUEVAS PARA EL ALUMNO
 ────────────────────────────────────────────────────────────────────────────────
 
@@ -1306,6 +1341,16 @@
        resultados. «Apuntar un fallo» lo deja como nota en la pregunta que tienes delante.
      · Arreglo rápido: en la web, el botón ✏️ de un examen abre solo la pregunta que tienes delante,
        para corregirla y publicarla. Con «Editor entero» se ve todo lo demás.
+     · «Bajar supuesto completo…» (menú): un solo archivo con la página, el motor, las letras y las
+       imágenes dentro. Se abre sin la web. Los datos van arriba del todo, para cambiarlos con el
+       Bloc de notas o el programa que se quiera. Abierto en el ordenador no manda a la hoja el
+       detalle de lo que se corrige.
+     · «Importar supuesto completo…» (menú y portada): trae ese archivo ya cambiado. Dice qué cambia
+       antes de aceptarlo, se puede deshacer y no sale en la web hasta publicar. También puede
+       hacerse con él un supuesto nuevo. Vuelven las preguntas, los enunciados, los bloques, las
+       imágenes, los colores y los botones; el diseño y el código de la página no, porque son los
+       mismos para todos. Si hay un error de escritura, dice en qué línea. En esa ventana se baja
+       también una plantilla vacía.
      · «Banco de preguntas…» (menú y portada): las de todos los supuestos en una lista, sin repetidas.
        Se busca por palabras (también en las respuestas y la motivación), se marcan y se añaden al
        supuesto abierto o empiezan uno nuevo. Las de un caso práctico traen su enunciado.

@@ -60,10 +60,10 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('estadísticas y ayuda', async () => {
         await usar('Estadísticas'); await pg.waitForSelector('dialog .grafico .g-fila'); const barras = await pg.$$eval('dialog .grafico:first-of-type .g-valor', l => l.map(x => x.textContent)); if (!/%/.test(barras[0])) return barras; await pg.click('dialog summary'); await pg.waitForSelector('dialog pre >> text=Letra de la respuesta correcta'); await ventana(pg, 'Cerrar'); await pestana(pg, 'examen'); await pg.keyboard.press('F1'); await pg.waitForSelector('dialog pre >> text=/bloque/i'); const t = await pg.$eval('dialog select', s => s.selectedOptions[0].textContent); await pg.selectOption('dialog select', { label: 'EL MISMO EDITOR, EN LA WEB' }); await pg.waitForSelector('dialog pre >> text=EN QUÉ SE DIFERENCIA'); await ventana(pg, 'Cerrar'); return /COLORES DE LA P/.test(t) || t;
     });
-    await probar('el archivo suelto funciona sin la web', async () => {
-        await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open], #estado:has-text("Guardado")'); if (await pg.$('dialog[open]')) await ventana(pg, 'Guardar de todas formas'); await guardado(pg); await abrir(pg, 'supuesto_1'); const f = await bajar(() => usar('Descargar en un solo archivo')), p2 = await ctx.newPage(), pide = [], errores = []; p2.on('request', r => { if (!/^(data|blob|about):/.test(r.url())) pide.push(r.url()); }); p2.on('pageerror', e => errores.push(e.message));
+    let f; await probar('el archivo suelto funciona sin la web', async () => {
+        await pg.keyboard.press('Control+S'); await pg.waitForSelector('dialog[open], #estado:has-text("Guardado")'); if (await pg.$('dialog[open]')) await ventana(pg, 'Guardar de todas formas'); await guardado(pg); await abrir(pg, 'supuesto_1'); f = await bajar(() => usar('Bajar supuesto completo')); const p2 = await ctx.newPage(), pide = [], errores = []; p2.on('request', r => { if (!/^(data|blob|about):/.test(r.url())) pide.push(r.url()); }); p2.on('pageerror', e => errores.push(e.message));
         await p2.setContent(f.texto); await p2.waitForSelector('.question-card'); const v = await p2.evaluate(() => ({ n: document.querySelectorAll('.question-card').length, radio: getComputedStyle(document.querySelector('.question-card')).borderRadius, letra: document.fonts.size > 0 })); await p2.close();
-        const sobra = pide.filter(u => !/academia\.ecap\.es/.test(u)); return f.nombre === 'supuesto_1_autonomo.html' && v.n === con.preguntas.length && v.radio === '14px' && v.letra && !sobra.length && !errores.filter(e => !/storage/i.test(e)).length || [f.nombre, v, sobra, errores];
+        const sobra = pide.filter(u => !/academia\.ecap\.es/.test(u)); return f.nombre === 'supuesto_1_completo.html' && v.n === con.preguntas.length && v.radio === '14px' && v.letra && !sobra.length && !errores.filter(e => !/storage/i.test(e)).length || [f.nombre, v, sobra, errores];
     });
     await probar('duplicar: supuesto nuevo con lo mismo y sus imágenes', async () => {
         await usar('Duplicar'); await pg.waitForFunction(() => /\(copia\)/.test(document.querySelector('.cab-titulo').textContent)); const d = await doc(pg); if (d.ruta || !d.sucio || d.datos.preguntas.length !== con.preguntas.length) return d.ruta; await pg.keyboard.press('Control+S'); await pg.fill('dialog input.codigo', 'copia_1'); await ventana(pg, 'Guardar'); await guardado(pg);
@@ -84,6 +84,20 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         if (!/sin publicar/.test(await pg.textContent('.cab-info'))) return await pg.textContent('.cab-info'); await abrir(pg, 'supuesto_1'); return (await doc(pg)).datos.preguntas.length === con.preguntas.length;
     });
 
+    await probar('el completo se cambia en el ordenador y se trae: se ve qué cambia y se puede deshacer', async () => {
+        const traer = async texto => { await usar('Importar supuesto completo'); await pg.setInputFiles('dialog input[type=file]', { name: 'mio.html', mimeType: 'text/html', buffer: Buffer.from(texto) }); await pg.waitForSelector('dialog h3, dialog .error'); };
+        await traer(f.texto); if (!/Es igual/.test(await pg.textContent('dialog')) || !await pg.isDisabled('dialog .v-pie .principal')) return 'sin tocar: ' + await pg.textContent('dialog'); await ventana(pg, 'Cancelar');
+        await traer(f.texto.replace('"titulo": ', '"titulo" ')); if (!/en la línea \d+ del archivo/.test(await pg.textContent('dialog .error'))) return await pg.textContent('dialog .error'); await ventana(pg, 'Cancelar');
+        const q = JSON.stringify((await preguntas())[1].q).replace(/</g, '\\u003c'); if (!f.texto.includes(q)) return 'no encuentro la pregunta'; await traer(f.texto.replace(q, '"¿Cambiada en casa?"').replace('</body>', '<p>mío</p></body>'));
+        const t = await pg.textContent('dialog'); if (!/También ha cambiado la página/.test(t) || !await pg.locator('dialog ul.cambios li').count()) return t; await ventana(pg, 'Traer los cambios'); await pg.waitForSelector('#estado:has-text("Traído del archivo")');
+        const d = (await doc(pg)); if (d.datos.preguntas[1].q !== '¿Cambiada en casa?' || d.ruta !== S1 || !d.datos.preguntas[0].imgs[0].src.startsWith('img/supuesto_1/')) return [d.ruta, d.datos.preguntas[1].q, d.datos.preguntas[0].imgs]; await pg.click('[aria-label=Deshacer]'); await pg.waitForFunction(() => /Deshecho/.test(document.getElementById('estado').textContent)); return (await preguntas())[1].q !== '¿Cambiada en casa?';
+    });
+    await probar('traído desde la portada, como supuesto nuevo; y la plantilla vacía', async () => {
+        await guardado(pg).catch(() => {}); await pg.click('.cab-volver'); await pg.waitForSelector('.utiles, dialog[open]'); if (await pg.$('dialog[open]')) await ventana(pg, 'No guardar'); await pg.waitForSelector('.utiles');
+        await pg.click('.inicio-cab >> text=Importar…'); const v = await bajar(() => pg.click('dialog >> text=Bajar una plantilla vacía')); if (v.nombre !== 'plantilla_completo.html') return v.nombre;
+        await pg.setInputFiles('dialog input[type=file]', { name: 'mio.html', mimeType: 'text/html', buffer: Buffer.from(f.texto) }); await pg.click('dialog >> text=Hacer con él un supuesto nuevo'); await ventana(pg, 'Crear el supuesto'); await pg.waitForSelector('#estado:has-text("como supuesto nuevo")');
+        const d = await doc(pg); if (d.ruta !== null || d.datos.preguntas.length !== con.preguntas.length) return [d.ruta, d.datos.preguntas.length]; await pg.click('.cab-volver'); await ventana(pg, 'No guardar'); await pg.waitForSelector('.utiles'); await abrir(pg, 'supuesto_1'); return true;
+    });
     ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 4/.test(e)).length, pg.errores);
     await ctx.close();
 };

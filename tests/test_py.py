@@ -3,6 +3,7 @@
 Se ejecutan con:  python3 tests/test_py.py"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -375,6 +376,37 @@ class Imagenes(unittest.TestCase):
         self.assertIn("it.imagenes", sw)
         self.assertIn("c.add(fresco(u)).catch", sw)           # una imagen que falte no impide instalar
         self.assertIn('cache: "reload"', sw)                  # y se piden sin la caché HTTP del navegador
+
+
+class PaginaUnica(unittest.TestCase):
+    """Los supuestos llevan solo sus datos: la página la pone js/pagina-supuesto.js."""
+    def test_cada_supuesto_es_la_plantilla_con_sus_datos(self):
+        def sin_datos(html):
+            html = datos_html.RE_BLOQUE_JSON.sub(r"\1\3", html)
+            return re.sub(r"<title>.*?</title>", "", html, flags=re.S)
+        plantilla = sin_datos((RAIZ / "Py" / datos_html.PLANTILLA_BASE).read_text(encoding="utf-8"))
+        self.assertLess(len(plantilla), 2500)
+        for p in sorted((RAIZ / "supuestos").glob("*.html")):
+            html = p.read_text(encoding="utf-8")
+            if datos_html.version_motor(html) == MOTOR_ACTUAL:      # uno anterior sigue funcionando; el validador avisa
+                self.assertEqual(sin_datos(html), plantilla, p.name)
+
+    def test_en_un_solo_archivo_va_la_pagina_entera(self):
+        ruta = RAIZ / "supuestos" / "supuesto_0.html"
+        salida, faltan = exportar_autonomo.exportar_html(ruta.read_text(encoding="utf-8"), ruta.parent)
+        self.assertEqual(faltan, [])
+        self.assertIn('<nav id="nav-header">', salida)
+        self.assertIn("/* ../js/app-impugnar.js */", salida)
+        self.assertNotIn("SUPC1_SIN", salida)                 # el módulo ya no hace falta
+        self.assertIsNone(re.search(r"<script[^>]*\bsrc=", salida))
+
+    def test_en_el_editor_web_se_pide_lo_que_falta(self):
+        ruta = RAIZ / "supuestos" / "supuesto_0.html"
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d); (raiz / "supuestos").mkdir(); html = ruta.read_text(encoding="utf-8")
+            self.assertIn("js/pagina-supuesto.js", exportar_autonomo.por_traer(html, raiz / "supuestos", raiz))
+            (raiz / "js").mkdir(); shutil.copy(RAIZ / "js" / "pagina-supuesto.js", raiz / "js")
+            self.assertIn("js/motor-supuesto.js", exportar_autonomo.por_traer(html, raiz / "supuestos", raiz))
 
 
 class SincronizarLocal(unittest.TestCase):

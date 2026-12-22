@@ -21,11 +21,29 @@ _RE_URL = re.compile(r'url\(\s*(["\']?)([^)"\']+)\1\s*\)')
 _RE_IMG = re.compile(r'(<img\b[^>]*\bsrc=)(["\'])([^"\']+)\2', re.I)
 # Imágenes de los supuestos: no son etiquetas del HTML, van en los datos ("src": "img/…").
 _RE_IMG_DATOS = re.compile(r'("src"\s*:\s*")((?:[^"\\]|\\.)+\.(?:png|jpe?g|gif|webp))(")', re.I)
+_RE_PAGINA = re.compile(r'<script\b[^>]*\bsrc=["\']([^"\']*js/)pagina-supuesto\.js["\'][^>]*>\s*</script>', re.I)
 _RE_LOGO = re.compile(r'("logo"\s*:\s*")((?:[^"\\]|\\.)+\.(?:png|jpe?g|gif|webp|svg))(")', re.I)
 
 
 def _local(ref):
     return not re.match(r'^(?:[a-z]+:|//|#)', ref, re.I)
+
+
+def _desplegar(html, carpeta):
+    """La página la pone js/pagina-supuesto.js: en un archivo suelto se escribe entera, con su cuerpo y las
+    etiquetas de sus scripts. Si ese módulo no está en el disco, se queda como estaba."""
+    m = _RE_PAGINA.search(html)
+    modulo = m and (Path(carpeta) / m.group(1) / "pagina-supuesto.js").resolve()
+    if not m or not modulo.is_file():
+        return html
+    js = modulo.read_text(encoding="utf-8")
+    cuerpo = re.search(r"var CUERPO = `(.*?)`;", js, re.S)
+    rutas = re.search(r"var SCRIPTS = \[(.*?)\];", js, re.S)
+    if not cuerpo or not rutas:
+        raise ValueError("js/pagina-supuesto.js ha cambiado: no encuentro CUERPO o SCRIPTS.")
+    raiz = m.group(1)[:-len("js/")]
+    scripts = "\n".join('<script src="%s%s"></script>' % (raiz, r) for r in re.findall(r"'([^']+)'", rutas.group(1)))
+    return html[:m.start()] + cuerpo.group(1) + scripts + html[m.end():]
 
 
 def _data_uri(ruta):
@@ -50,6 +68,7 @@ def por_traer(html, carpeta, raiz):
     estilos, el motor y las fuentes se bajan cuando hacen falta. Las fuentes de una hoja de estilos solo
     se conocen cuando la hoja ya está: hay que volver a preguntar después de traerla."""
     carpeta, raiz, res = Path(carpeta), Path(raiz).resolve(), []
+    html = _desplegar(html, carpeta)
 
     def mirar(ref, desde):
         ref = ref.strip().split("?")[0].split("#")[0]
@@ -82,6 +101,7 @@ def exportar_html(html, carpeta):
     """Devuelve el HTML con todo lo enlazado metido dentro.
     carpeta: la del supuesto, desde la que se resuelven las rutas relativas."""
     carpeta = Path(carpeta)
+    html = _desplegar(html, carpeta)
     faltan = []
 
     def ruta_de(ref):

@@ -703,6 +703,78 @@ class Herramientas(unittest.TestCase):
         self.assertNotRegex(r["html"], r'<script[^>]*\bsrc="\.\./|rel="stylesheet" href="\.\./')
         self.assertIn("font/woff2;base64,", r["html"])
 
+    def _completo(self, **args):
+        ausentes = []
+        for _ in range(8):
+            r = llamar("autonomo", ausentes=ausentes, **args)
+            if "html" in r:
+                return r["html"]
+            for ruta in r["traer"]:
+                if (RAIZ / ruta).is_file():
+                    (COPIA / ruta).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(RAIZ / ruta, COPIA / ruta)
+                else:
+                    ausentes.append(ruta)
+        self.fail("no acaba de reunir las piezas")
+
+    def test_bajar_completo_y_volver_a_traerlo(self):
+        """Lo que vuelve sin tocar es igual; lo cambiado se cuenta; las imágenes y el logotipo recuperan su nombre."""
+        foto_ = COPIA / "supuestos" / "img" / "supuesto_1" / "nomina.png"
+        foto_.parent.mkdir(parents=True, exist_ok=True); foto_.write_bytes(b"\x89PNG una")
+        self.addCleanup(foto_.unlink)
+        d = llamar("abrir", ruta="supuestos/supuesto_1.html")["datos"]
+        d["preguntas"][0]["imgs"] = [{"src": "img/supuesto_1/nomina.png", "pie": "La nómina"}]
+        for n, q in enumerate(d["preguntas"]):
+            q["_k"] = "k%d" % n                                 # la clave que pone el editor web no es un cambio
+        abierto = {"ruta": "supuestos/supuesto_1.html", "datos": d}
+        html = self._completo(datos=d, ruta=abierto["ruta"], fecha="hoy")
+        self.assertLess(html.index('id="datos-supuesto"'), 3000, "los datos van arriba del todo")
+        self.assertEqual(html.count('<script type="application/json" id="datos-supuesto"'), 1)
+        self.assertNotIn("nomina.png", html[:html.index('id="supuesto-descargado"')])
+
+        r = llamar("leer_completo", html=html, abierto=abierto)
+        self.assertEqual((r["ruta"], r["fecha"], r["cambios"], r["cambiadoAqui"], r["paginaCambiada"], r["faltan"], r["imagenes"]),
+                         (abierto["ruta"], "hoy", [], False, False, [], []))
+        self.assertEqual(r["datos"]["preguntas"][0]["imgs"], [{"src": "img/supuesto_1/nomina.png", "pie": "La nómina"}])
+        self.assertEqual(r["datos"]["config"]["logo"], d["config"]["logo"])
+
+        # cambiado con el Bloc de notas (que deja finales de línea de Windows y una marca al principio)
+        otra = "data:image/png;base64,iVBORw0KGgo="
+        viejo = json.dumps(d["preguntas"][1]["q"], ensure_ascii=False).replace("<", "\\u003c")
+        self.assertIn(viejo, html)
+        cambiado = html.replace(viejo, '"¿Otra cosa?"', 1).replace('"pie": "La nómina"\n', '"pie": "La nómina"}, {"src": "%s"\n' % otra, 1)
+        r = llamar("leer_completo", html="\ufeff" + cambiado.replace("\n", "\r\n"), abierto=abierto)
+        self.assertEqual(r["datos"]["preguntas"][1]["q"], "¿Otra cosa?")
+        self.assertTrue(any("regunta" in c for c in r["cambios"]), r["cambios"])
+        self.assertFalse(r["paginaCambiada"])
+        nueva = r["datos"]["preguntas"][0]["imgs"][1]
+        self.assertEqual((nueva["src"], [nueva["origen"]]), ("", r["imagenes"]))
+        self.assertEqual(Path(nueva["origen"]).read_bytes(), b"\x89PNG\r\n\x1a\n")
+
+        # la página tocada no se trae, y se dice; y si aquí también ha cambiado, se avisa
+        r = llamar("leer_completo", html=html.replace("</body>", "<p>mío</p></body>"), abierto=abierto)
+        self.assertTrue(r["paginaCambiada"])
+        d["config"]["titulo"] += " bis"
+        self.assertTrue(llamar("leer_completo", html=html, abierto=abierto)["cambiadoAqui"])
+
+    def test_traer_un_archivo_roto_dice_la_linea(self):
+        html = self._completo(datos=self.d, ruta="supuestos/supuesto_1.html")
+        roto = html.replace('"titulo": ', '"titulo" ', 1)
+        linea = next(i for i, l in enumerate(roto.split("\n"), 1) if '"titulo" ' in l)
+        self.assertIn("línea %d del archivo" % linea, fallo("leer_completo", html=roto))
+        self.assertIn("no se ha encontrado", fallo("leer_completo", html="<p>hola</p>"))
+        self.assertIn("falta la parte", fallo("leer_completo", html='<script id="datos-supuesto">{}</script>'))
+
+    def test_plantilla_vacia_para_el_ordenador(self):
+        r = llamar("leer_completo", html=self._completo())
+        self.assertEqual((r["ruta"], r["archivo"], r["paginaCambiada"]), (None, "", False))
+        self.assertGreater(len(r["datos"]["preguntas"]), 0)
+
+    def test_traer_uno_de_los_de_la_web(self):
+        """También vale el archivo tal como está en GitHub, sin ficha."""
+        r = llamar("leer_completo", html=(COPIA / "supuestos" / "supuesto_2.html").read_text(encoding="utf-8"))
+        self.assertEqual((r["ruta"], r["cambiadoAqui"], r["paginaCambiada"]), (None, False, False))
+
     def test_ayuda(self):
         texto = (RAIZ / "Py" / "INSTRUCCIONES.txt").read_text(encoding="utf-8")
         r = llamar("ayuda", texto=texto, pestana=1)

@@ -653,7 +653,7 @@ def comparar_versiones(antes, ahora, detalle=None):
             lineas.append("Pregunta %d: nueva · %s" % (n + 1, q[:70]))
             continue
         usadas.add(j)
-        otras = sorted((set(pa[j]) | set(p)) - set(nombres))
+        otras = sorted(k for k in (set(pa[j]) | set(p)) - set(nombres) if k != "_k")      # «_k» es del editor web, no del supuesto
         cambios = [nombres.get(k, k) for k in list(nombres) + otras if distinto(pa[j], p, k)]
         if cambios:
             lineas.append("Pregunta %d%s: cambia %s · %s" % (
