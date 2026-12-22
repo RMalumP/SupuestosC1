@@ -13,16 +13,17 @@
      · uso         el editor de la web: que se entienda solo (publicar en seis toques, volver atrás, avisos…)
      · leyes       el editor de la web: artículos del BOE junto a la motivación y qué ha cambiado
      · programar   el editor de la web: banco de preguntas, plantillas propias, publicar a una hora, calendario y dictado
+     · direcciones  el editor de la web: páginas de prueba, con PIN y sin él, y lo que se ve en ellas
      · arreglos    el editor de la web: papelera, versiones de una pregunta, hacerlo como un alumno y arreglo rápido
      · repaso      el editor de la web: estilo, leer e imprimir, etiquetas propias, fechas, letra…
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos|leyes|programar)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos|leyes|programar|direcciones)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
-   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad», «uso», «repaso», «arreglos», «leyes» y «programar»). */
+   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad», «uso», «repaso», «arreglos», «leyes», «programar» y «direcciones»). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -49,7 +50,7 @@ function servidor() {
             let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
             if (PUBLICADO[p] !== undefined) { res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] }); return res.end(PUBLICADO[p]); }
             const f = path.join(RAIZ, p);
-            if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('no'); }
+            if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404, { 'Content-Type': 'text/html' }); return res.end(fs.readFileSync(path.join(RAIZ, '404.html'))); }      // como GitHub Pages
             res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' }); fs.createReadStream(f).pipe(res);
         }).listen(0, '127.0.0.1', () => ok(s));
     });
@@ -1002,7 +1003,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }), leyes: () => require('./editor_leyes.js')({ navegador, BASE, registrar }), programar: () => require('./editor_programar.js')({ navegador, BASE, registrar }) };
+    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }), leyes: () => require('./editor_leyes.js')({ navegador, BASE, registrar }), programar: () => require('./editor_programar.js')({ navegador, BASE, registrar }), direcciones: () => require('./editor_direcciones.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Supuestos C1</title>
+    <!-- Lo enseña GitHub Pages cuando una dirección no existe. Las de prueba (/prueba1 a /prueba5) tampoco
+         existen aquí: las da el servidor del editor (servidor/LEEME-EDITOR.md, «Direcciones de prueba»). -->
+    <script src="/config/sync-config.js"></script>
+    <script>
+        (function () {
+            var m = /^\/prueba([1-5])(\/.*)?$/i.exec(location.pathname), c = window.SUPC1_SYNC;
+            if (m && c && c.editor) location.replace(c.editor.replace(/\/+$/, '') + '/prueba' + m[1] + (m[2] || '/') + location.search);
+        })();
+    </script>
+    <style>
+        :root { color-scheme: light dark; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 17px/1.5 system-ui, sans-serif; background: light-dark(#f3ece4, #1d1511); color: light-dark(#2b2118, #f3ece4); }
+        main { padding: 24px; text-align: center; }
+        h1 { font-size: 1.4rem; margin: 0 0 8px; }
+        a { color: light-dark(#2f6f93, #8fc4d9); }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Esta página no existe</h1>
+        <p><a href="/">Ir al menú de supuestos</a></p>
+    </main>
+</body>
+</html>

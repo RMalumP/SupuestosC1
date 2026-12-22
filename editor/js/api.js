@@ -84,6 +84,9 @@ export const plantillas = () => pedir('/plantillas');
 export const plantilla = id => pedir('/plantillas' + q({ id }));
 export const ponerPlantilla = datos => pedir('/plantillas', { metodo: 'POST', cuerpo: datos });
 export const quitarPlantilla = id => pedir('/plantillas/quitar', { metodo: 'POST', cuerpo: { id } });
+/* Direcciones de prueba de la web (solo la maestra) */
+export const pruebas = () => pedir('/pruebas');
+export const ponerPrueba = datos => pedir('/pruebas', { metodo: 'POST', cuerpo: datos });
 export const idNuevo = () => Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(8))].map(b => (b % 36).toString(36)).join('');
 /* Las dos hojas las piden varios sitios: valen diez minutos, y «true» las vuelve a bajar */
 const unRato = pide => { let p = null, t = 0; return deNuevo => { if (!p || deNuevo || Date.now() - t > 600000) { t = Date.now(); const esta = p = pide(); esta.catch(() => { if (p === esta) p = null; }); } return p; }; };

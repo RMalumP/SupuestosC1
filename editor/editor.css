@@ -264,6 +264,7 @@ textarea { resize: vertical; display: block; } details > .menudo { margin-top: 8
 .normas > .menudo { max-width: none; } .normas .problemas { margin-bottom: 10px; }
 .cuenta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); } .cuenta > div:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .cuenta > .fila { justify-content: flex-end; }
 .cuenta .chips { align-items: center; } .cuenta.apagada b { color: var(--suave); } .cuenta + .fila { margin-top: 12px; } .cambios { margin: 0; padding-left: 18px; font-size: .9rem; }
+.pruebas .cuenta .botones { flex-wrap: wrap; justify-content: flex-end; align-items: center; } .pruebas a.boton { padding: 7px 10px; } .pruebas-ocultos { display: grid; gap: 2px; margin: 4px 0 0 27px; }
 .sin-corte { flex-wrap: nowrap; } .sin-corte button { flex: none; }
 
 .aviso-envios { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 10px 14px; margin: 0 0 14px; border-radius: var(--radio); background: var(--azul-claro); border: 1px solid var(--azul); }

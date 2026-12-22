@@ -427,3 +427,71 @@ test('plantillas propias: las ven todos y cada uno quita las suyas', async () =>
     assert.equal((await s.pedir('POST', '/plantillas/quitar', { id: x.id })).estado, 403); assert.equal((await s.pedir('POST', '/plantillas', Object.assign({}, P, { id: 'plantilla003' }))).estado, 200);
     s.poner(jefa); assert.equal((await s.pedir('GET', '/plantillas')).j.plantillas.every(y => y.mia), true); assert.equal((await s.pedir('POST', '/plantillas/quitar', { id: 'plantilla003' })).estado, 200); assert.equal((await s.pedir('GET', '/plantillas?id=plantilla003')).estado, 404);
 });
+
+/* ───────── direcciones de prueba ───────── */
+const MENU_WEB = '\ufeffvar SUPUESTOS = [\n  // >>> SUPUESTOS\n  {"archivo": "supuesto_1", "titulo": "Uno"},\n  {"archivo": "supuesto_8", "titulo": "Ocho", "oculto": true},\n  {"archivo": "supuesto_9", "oculto": true, "titulo": "Nueve"}\n];\n';
+async function conPruebas() {
+    const s = montar({ ALMACEN: crearAlmacen() }); s.gh.cambiar(PRINCIPAL, { 'index.html': '<!doctype html><html><head></head><body class="x"><p>portada</p></body></html>', 'datos/supuestos-datos.js': MENU_WEB, 'config/sync-config.js': 'window.SUPC1_SYNC = {};', 'editor/index.html': 'editor', 'servidor/editor-worker.mjs': 'x', 'sw.js': 'x', 'calculadora/plazos/index.html': '<body>plazos</body>', 'icons/uno.png': Buffer.from([137, 80, 255, 0]) }); await s.entrar();
+    const ver = async (ruta, op) => { op = op || {}; const r = await servidor.fetch(new Request('https://editor.test' + ruta, { method: op.metodo || 'GET', headers: Object.assign({ 'CF-Connecting-IP': op.ip || '10.8.0.1' }, op.cab), body: op.cuerpo, redirect: 'manual' }), s.env); return { estado: r.status, r, t: await r.text() }; };
+    const pin = (n, valor, a, op) => ver('/prueba' + n + '/pin', Object.assign({ metodo: 'POST', cab: { 'Content-Type': 'application/x-www-form-urlencoded' }, cuerpo: String(new URLSearchParams({ pin: valor, a: a || '/' })) }, op));
+    return Object.assign(s, { ver, pin, poner_: x => s.pedir('POST', '/pruebas', Object.assign({ n: 1, activa: true, nombre: 'Tema <8>', pin: '', rama: '', ocultos: [] }, x)) });
+}
+
+test('pruebas: solo las lleva la maestra, y apagadas no enseñan nada', async () => {
+    const s = await conPruebas(), l = (await s.pedir('GET', '/pruebas')).j; assert.equal(l.pruebas.length, 5); assert.ok(l.pruebas.every(f => !f.activa)); assert.ok(!l.ramas.includes(PRINCIPAL));
+    assert.equal((await s.ver('/prueba1/')).estado, 404); assert.equal((await s.ver('/prueba9/')).estado, 404);
+    for (const mala of [{ n: 6 }, { n: '1' }, { pin: '12' }, { pin: 'abcd' }, { ocultos: ['../x'] }, { ocultos: null }, { capa: { id: 'x', archivos: [] } }, { capa: { id: 'abcdefghij12', archivos: [{ ruta: 'index.html', sha: 'a'.repeat(40) }] } }]) assert.equal((await s.poner_(mala)).estado, 400, JSON.stringify(mala));
+    assert.equal((await s.poner_({ rama: 'no-existe' })).estado, 404);
+    await s.pedir('POST', '/cuentas', { correo: 'eva@correo.test', nombre: 'Eva', clave: 'clave de eva larga', directo: true }); s.poner((await s.pedir('POST', '/entrar', { correo: 'eva@correo.test', clave: 'clave de eva larga' })).j.sesion);
+    assert.equal((await s.pedir('GET', '/pruebas')).estado, 403); assert.equal((await s.poner_({})).estado, 403); s.poner(''); assert.equal((await s.pedir('GET', '/pruebas')).estado, 401);
+});
+
+test('pruebas: la web con los ocultos elegidos, avisando de que es una prueba y sin poder mandar nada fuera', async () => {
+    const s = await conPruebas(); await s.poner_({ ocultos: ['supuesto_8'] });
+    assert.equal((await s.ver('/Prueba1')).r.headers.get('Location'), '/prueba1/');
+    const p = await s.ver('/prueba1/'); assert.equal(p.estado, 200); assert.match(p.t, /<body class="x">\n<div id="barra-prueba"[^>]*>Prueba 1 · Tema &#60;8&#62;/); assert.match(p.t, /portada/);
+    const csp = p.r.headers.get('Content-Security-Policy'); assert.match(csp, /form-action 'self'/); assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com;/); assert.match(p.r.headers.get('X-Robots-Tag'), /noindex/);
+    const m = (await s.ver('/prueba1/datos/supuestos-datos.js')).t; assert.match(m, /"titulo": "Ocho"\}/); assert.match(m, /"supuesto_9", "oculto": true/);
+    await s.poner_({ ocultos: 'todos' }); const todos = await s.ver('/prueba1/datos/supuestos-datos.js'); assert.doesNotMatch(todos.t, /oculto/); assert.match(todos.t, /"archivo": "supuesto_9", "titulo": "Nueve"\}/);
+    assert.match((await s.ver('/prueba1/config/sync-config.js')).t, /clientId = ""/);
+    assert.equal((await s.ver('/prueba1/datos/supuestos-datos.js', { cab: { 'If-None-Match': todos.r.headers.get('ETag') } })).estado, 304);
+    for (const no of ['editor/', 'editor/index.html', 'servidor/editor-worker.mjs', 'sw.js', 'secreto.txt', '..%2fsecreto.txt', '%E0', 'no.html']) assert.equal((await s.ver('/prueba1/' + no)).estado, 404, no);
+    assert.equal((await s.ver('/prueba1/calculadora/plazos')).r.headers.get('Location'), '/prueba1/calculadora/plazos/'); assert.match((await s.ver('/prueba1/calculadora/plazos/')).t, /plazos/);
+    assert.equal((await s.ver('/prueba1/icons/uno.png')).r.headers.get('Content-Type'), 'image/png'); assert.equal((await s.ver('/prueba1/', { metodo: 'DELETE' })).estado, 405);
+    await s.poner_({ activa: false }); assert.equal((await s.ver('/prueba1/')).estado, 404);
+});
+
+test('pruebas: con PIN no se ve ni un archivo sin él; al cambiarlo deja de valer el de antes', async () => {
+    const s = await conPruebas(); await s.poner_({ pin: '0412' });
+    const p = await s.ver('/prueba1/supuestos/supuesto_1.html'); assert.equal(p.estado, 401); assert.match(p.t, /name="a" value="\/supuestos\/supuesto_1\.html"/); assert.doesNotMatch(p.t, /supuesto de prueba/);
+    assert.equal((await s.ver('/prueba1/datos/supuestos-datos.js')).t, 'Falta el PIN');
+    assert.equal((await s.pin(1, '0000')).estado, 401);
+    const e = await s.pin(1, '0412', '/supuestos/supuesto_1.html'); assert.equal(e.estado, 303); assert.equal(e.r.headers.get('Location'), '/prueba1/supuestos/supuesto_1.html');
+    const c = e.r.headers.get('Set-Cookie'); assert.match(c, /Path=\/prueba1;.*HttpOnly; Secure; SameSite=Lax/); assert.doesNotMatch(c, /0412/); const cab = { Cookie: 'otra=1; ' + c.split(';')[0] };
+    assert.match((await s.ver('/prueba1/supuestos/supuesto_1.html', { cab })).t, /supuesto de prueba/);
+    assert.equal((await s.ver('/prueba1/', { cab: { Cookie: 'prueba1=9999999999.' + 'A'.repeat(43) } })).estado, 401);
+    await s.poner_({ n: 2, pin: '0412' }); assert.equal((await s.ver('/prueba2/', { cab: { Cookie: cab.Cookie.replace('prueba1', 'prueba2') } })).estado, 401);
+    assert.equal((await s.pin(1, '0412', '//mala.test')).r.headers.get('Location'), '/prueba1//mala.test'); assert.equal((await s.pin(1, '0412', 'https://mala.test')).r.headers.get('Location'), '/prueba1/');
+    const ahora = Date.now; Date.now = () => ahora() + 8 * 86400000; try { assert.equal((await s.ver('/prueba1/', { cab })).estado, 401); } finally { Date.now = ahora; }
+    await s.poner_({ pin: '9999' }); assert.equal((await s.ver('/prueba1/', { cab })).estado, 401);
+});
+
+test('pruebas: el PIN no se puede adivinar probando', async () => {
+    const s = await conPruebas(); await s.poner_({ n: 3, pin: '0412' });
+    for (let i = 0; i < 5; i++) assert.equal((await s.pin(3, '000' + i)).estado, 401);
+    const x = await s.pin(3, '0412'); assert.equal(x.estado, 429); assert.match(x.t, /Espera 15 minuto/);
+    for (let i = 0; i < 15; i++) assert.equal((await s.pin(3, '000' + i % 10, '/', { ip: '10.8.1.' + i })).estado, 401);
+    assert.equal((await s.pin(3, '0412', '/', { ip: '10.8.2.1' })).estado, 429);
+});
+
+test('pruebas: otra versión de la web, y cambios sin publicar que solo se ven ahí', async () => {
+    const s = await conPruebas(); s.gh.cambiar('funcion/nueva', { 'index.html': '<body>función nueva</body>' }); const antes = s.gh.refs.get(PRINCIPAL);
+    assert.ok((await s.pedir('GET', '/pruebas')).j.ramas.includes('funcion/nueva')); await s.poner_({ rama: 'funcion/nueva' }); assert.match((await s.ver('/prueba1/')).t, /función nueva/);
+    const nuevo = '<body>sin publicar</body>', sha = s.gh.huella(nuevo), foto = Buffer.from([255, 216, 0]), shaFoto = s.gh.huella(foto), id = 'capadeprueba1';
+    await s.pedir('POST', '/programar/archivo?id=' + id + '&sha=' + sha, { content: nuevo, encoding: 'utf-8' }); await s.pedir('POST', '/programar/archivo?id=' + id + '&sha=' + shaFoto, { content: foto.toString('base64'), encoding: 'base64' });
+    const f = (await s.poner_({ capa: { id, archivos: [{ ruta: 'supuestos/supuesto_77.html', sha }, { ruta: 'supuestos/img/supuesto_77/a.png', sha: shaFoto }, { ruta: 'supuestos/supuesto_1.html', sha: null }] } })).j; assert.equal(f.capa.archivos.length, 3);
+    assert.match((await s.ver('/prueba1/supuestos/supuesto_77.html')).t, /sin publicar/); assert.equal((await s.ver('/prueba1/supuestos/img/supuesto_77/a.png')).estado, 200); assert.equal((await s.ver('/prueba1/supuestos/supuesto_1.html')).estado, 404);
+    assert.equal(s.gh.refs.get(PRINCIPAL), antes); assert.ok(![...s.gh.blobs.keys()].includes(sha));                     // en GitHub no hay nada
+    await s.poner_({ nombre: 'Otro' }); assert.match((await s.ver('/prueba1/supuestos/supuesto_77.html')).t, /sin publicar/);
+    await s.poner_({ capa: null }); assert.equal((await s.ver('/prueba1/supuestos/supuesto_77.html')).estado, 404); assert.ok(![...s.env.ALMACEN.m.keys()].some(k => k.startsWith('b:')));
+});
