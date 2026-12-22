@@ -33,4 +33,5 @@ function pintar(cita) {
     return h('div.normas', cita && h('p.problemas', 'Pon con qué nombre sale la norma en «' + cita + '…» y su dirección en el BOE.'), h('p.menudo', 'Cuando la motivación de una respuesta dice «artículo 15.1 … RD 84/1996», la página lo convierte en un enlace al BOE. Hace falta «art.» o «artículo», un número y, a menos de 45 caracteres, uno de los apodos de esta lista. Es la misma para todos los supuestos.'),
         h('div.normas-partes', h('div', buscador, sitio, botones(['＋ Nueva', () => { i = null; pintarTodo(); siglas.focus(); }, 'accion'])), ficha));
 }
-export const enVentana = cita => ventana({ titulo: 'Normas que se enlazan al BOE', ancho: 'grande', clase: 'con-normas', cuerpo: pintar(cita), botones: [{ texto: 'Cerrar', valor: null }] });
+/* leyes: abre «Ha cambiado una ley» */
+export const enVentana = (cita, leyes) => ventana({ titulo: 'Normas que se enlazan al BOE', ancho: 'grande', clase: 'con-normas', cuerpo: pintar(cita), botones: [leyes && { texto: 'Ha cambiado una ley…', al: v => { v.cerrar(null); leyes(); } }, { texto: 'Cerrar', valor: null }].filter(Boolean) });

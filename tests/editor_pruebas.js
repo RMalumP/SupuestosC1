@@ -120,7 +120,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
 
     let rama = '';
     await probar('publicar en una rama aparte: archivos, versión y web intacta', async () => {
-        await pg.click('.publicar'); await pg.click('dialog >> text=Dejarlo para revisar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Dejar para revisar'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
+        await pg.click('.publicar-mas'); await pg.click('dialog >> text=Dejarlo para revisar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Dejar para revisar'); await pg.waitForSelector('#noticia >> text=Ver el cambio en GitHub');
         rama = [...gh.refs.keys()].find(r => /^editor-\d{4}-\d\d-\d\d$/.test(r)); const d = datosDe(gh.leer(rama, 'supuestos/supuesto_3.html').toString()), v = r => /"v([\d.]+)"/.exec(gh.leer(r, 'config/version.js').toString())[1];
         const menu = gh.leer(rama, 'datos/supuestos-datos.js').toString(), uno = Object.keys(gh.archivos(rama)).filter(r => gh.archivos(rama)[r] !== gh.archivos(principal)[r]);
         return d.config.titulo === 'TÍTULO DE PRUEBA' && d.config.minutos === 45 && d.preguntas[0].imgs.length === 1 && menu.includes('TÍTULO DE PRUEBA') && gh.leer(rama, 'supuestos/img/supuesto_3/nomina-de-marzo.png').equals(PIXEL) && v(rama) !== v(principal) && uno.length === 4 && menu.charCodeAt(0) === 0xFEFF && gh.leer(principal, 'supuestos/supuesto_3.html').toString() === antes || uno;
@@ -128,16 +128,15 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('tras publicar, el supuesto figura como subido a su rama', async () => /para revisar/.test(await pg.textContent('.cab-info')) && (await pg.textContent('.publicar')).trim() === 'Publicar');
     await probar('si en la rama ha cambiado lo mismo, no se pisa sin preguntar', async () => {
         await titulo(pg, 'OTRO TÍTULO'); await pg.keyboard.press('Control+S'); await guardado(pg); gh.cambiar(rama, { 'supuestos/supuesto_3.html': gh.leer(rama, 'supuestos/supuesto_3.html').toString().replace('TÍTULO DE PRUEBA', 'DE OTRA PERSONA') });
-        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); const marcado = await pg.isChecked('.archivo.choca input'); if (marcado) return 'venía marcado';
+        await pg.click('.publicar-mas'); await pg.waitForSelector('.archivo.choca'); const marcado = await pg.isChecked('.archivo.choca input'); if (marcado) return 'venía marcado';
         await pg.check('.archivo.choca input'); await ventana(pg, 'Dejar para revisar'); await pg.waitForSelector('dialog[open] >> text=Se van a sustituir cambios'); await ventana(pg, 'Cancelar'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return gh.leer(rama, 'supuestos/supuesto_3.html').toString().includes('DE OTRA PERSONA');
     });
     await probar('fusionado en GitHub, deja de contar como pendiente', async () => {
-        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Dejar para revisar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
+        await pg.click('.publicar-mas'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Dejar para revisar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('#noticia >> text=Ver el cambio en GitHub');
         gh.refs.set(principal, gh.refs.get(rama)); await menu(pg, 'Traer lo último publicado'); await pg.waitForFunction(() => /Publicado/.test(document.querySelector('.cab-info').textContent)); return (await doc(pg)).datos.config.titulo === 'OTRO TÍTULO';
     });
-    await probar('directo a la web: no pregunta otra vez, no crea otra rama y dice cómo volver atrás', async () => {
-        await titulo(pg, 'DIRECTO'); await pg.keyboard.press('Control+S'); await guardado(pg); const n = gh.refs.size; await pg.click('.publicar'); await pg.click('dialog >> text=Que salga en la web'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 2);
-        await ventana(pg, 'Publicar en la web'); await pg.waitForSelector('dialog[open] >> text=Volver atrás…'); await pg.waitForSelector('dialog[open] >> text=Los cambios están en camino'); await ventana(pg, 'Entendido');
+    await probar('directo a la web de un toque: no pregunta nada, no crea otra rama y dice cómo volver atrás', async () => {
+        await titulo(pg, 'DIRECTO'); await pg.keyboard.press('Control+S'); await guardado(pg); const n = gh.refs.size; await pg.click('.publicar'); await pg.waitForSelector('#noticia >> text=Publicado: «DIRECTO»'); await pg.waitForSelector('#noticia >> text=Volver atrás'); if (await pg.$('dialog[open]')) return 'sale una ventana';
         return gh.refs.size === n && datosDe(gh.leer(principal, 'supuestos/supuesto_3.html').toString()).config.titulo === 'DIRECTO' && /Publicado/.test(await pg.textContent('.cab-info'));
     });
 
@@ -153,7 +152,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const p2 = await pagina(ctx, BASE); await p2.fill('input[type=email]', env.EDITOR_CORREO); await p2.fill('input[type=password]', env.EDITOR_CLAVE); await p2.click('form button[type=submit]'); await p2.click('text=Usarlo aquí'); await p2.waitForSelector('.tarjeta', { timeout: 60000 }); await pg.waitForSelector('text=se ha abierto en otra pestaña'); await p2.close(); await pg.reload(); await pg.waitForSelector('.tarjeta', { timeout: 60000 });
     });
     await probar('si caduca la sesión, se pide la contraseña sin perder lo abierto', async () => {
-        await abrir(pg, 'supuesto_1'); await titulo(pg, 'SIGO AQUÍ'); await pg.keyboard.press('Control+S'); await guardado(pg); env.FIRMA = 'g'.repeat(48); await pg.click('.publicar'); await pg.waitForSelector('dialog[open] input[type=password]');
+        await abrir(pg, 'supuesto_1'); await titulo(pg, 'SIGO AQUÍ'); await pg.keyboard.press('Control+S'); await guardado(pg); env.FIRMA = 'g'.repeat(48); await pg.click('.publicar-mas'); await pg.waitForSelector('dialog[open] input[type=password]');
         await pg.fill('dialog[open] input[type=password]', env.EDITOR_CLAVE); await pg.click('dialog[open] form button[type=submit]'); await pg.waitForSelector('.archivo input:checked'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return (await doc(pg)).datos.config.titulo === 'SIGO AQUÍ';
     });
     ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 40[139]|serviceWorker/.test(e)).length, pg.errores.filter(e => !/status of 40[139]|serviceWorker/.test(e)));

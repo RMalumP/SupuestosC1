@@ -99,12 +99,14 @@ pueden leer.
 
 - **Se guarda solo** en ese navegador al parar de escribir. La web no cambia. «Guardar» solo sale en un
   supuesto nuevo o cuando hay algo que decidir; si cierras sin guardar, queda un borrador.
-- **Publicar** lo lleva a GitHub, a elegir:
-  - **Que salga en la web**: se ve en uno o dos minutos. En la ventana de después está **Volver atrás…**, que
-    deja la web como estaba; tus cambios siguen en el editor, sin publicar;
+- **Publicar** lo pone en la web de un toque: se ve en uno o dos minutos. Con un supuesto abierto sale ese;
+  desde la portada, todo lo que esté sin publicar. El aviso de después tiene **Volver atrás**, que deja la web
+  como estaba; tus cambios siguen en el editor, sin publicar.
+- La flecha **▾** de al lado (en el móvil, «Menú → Publicar de otra forma…») deja elegir los archivos y además:
   - **Dejarlo para revisar**: va a una rama aparte (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras
     desde «Editores».
   - **Que salga solo a una hora**: lo saca el servidor, aunque no haya nadie con el editor abierto.
+- **Mostrar** y **Ocultar**, al lado de cada supuesto en la portada, lo ponen o lo quitan del menú de la web.
 - Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio y las
   normas se juntan solos.
 - Con el editor del ordenador se puede seguir trabajando igual. Antes de cambiar de uno a otro,
@@ -119,7 +121,7 @@ servidor lo mire, hay que ponerle un reloj, **una sola vez**:
 1. En Cloudflare, abre el servidor `supuestosc1-editor` → **Settings** → **Triggers** → **Cron Triggers** y
    añade uno.
 2. Escribe `*/10 * * * *` (cada diez minutos) y guarda. Es gratis.
-3. Puede tardar hasta un cuarto de hora en empezar. Entonces, en el editor, al pulsar «Publicar» se puede
+3. Puede tardar hasta un cuarto de hora en empezar. Entonces, en el editor, al pulsar la flecha **▾** de «Publicar» se puede
    elegir **Que salga solo a una hora**. Hasta que suene por primera vez sale apagado, y lo dice.
 
 A saber:

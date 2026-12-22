@@ -1,6 +1,7 @@
 /* PUBLICAR · lleva a GitHub lo que se ha guardado en este navegador.
+   «Publicar» lo pone en la web de un toque; la ventana, para elegir archivos, dejarlo para revisar o ponerle hora.
    Quien no sube a GitHub («propone») usa esta misma ventana para mandárselo a la maestra. */
-import { h, ventana, confirmar, avisar, estado, entrada, campo, boton, vaciar, prefs, ocupado, casilla } from './ui.js';
+import { h, ventana, confirmar, avisar, estado, entrada, campo, boton, vaciar, prefs, ocupado, casilla, noticia, cerrarNoticia } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import { doc, avisar as avisarDoc } from './documento.js';
@@ -8,7 +9,7 @@ import * as api from './api.js';
 import { guardar, nombreDe, abrir, cuandoSale } from './archivo.js';
 import { rapido } from './aspecto.js';
 
-const TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
+const DE_SUPUESTO = /^supuestos\/[^/]+\.html$/, TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
 export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Normas' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
 export const cuantos = () => [...proyecto.p.locales.keys()].filter(r => proyecto.estadoDe(r) === 'pendiente').length;
 function sugerir(l) {
@@ -21,9 +22,44 @@ export const paraCampo = d => new Date(d.getTime() - d.getTimezoneOffset() * 600
 /* Se mira cada vez, no al cargar la página: entonces todavía no se sabe quién va a entrar */
 const luego = () => api.quien().maestra ? 'La web no cambia hasta que la pases tú, en «Editores».' : 'La web no cambia hasta que lo revise quien la lleva.';
 
+/* Los errores que no se pueden publicar, de todas esas páginas */
+async function gravesDe(rutas) {
+    const malos = [];
+    for (const r of rutas.filter(x => DE_SUPUESTO.test(x) && proyecto.huellaAqui(x))) { try { (await py.llamar('graves', { ruta: r })).forEach(x => malos.push(nombreDe(r) + ': ' + x)); } catch (e) { malos.push(nombreDe(r) + ': ' + e.message); } }
+    return malos;
+}
+const listaDe = malos => malos.slice(0, 6).join('  ·  ') + (malos.length > 6 ? '  …' : '');
+/* Ya ha salido: no hace falta que salga otra vez a su hora */
+async function sinRepetir(rutas) { const { sobran } = proyecto.yaProgramado(rutas); if (sobran.length) await proyecto.quitarProgramadas(sobran).catch(() => {}); }
+
+/* ───────── de un toque ─────────
+   Con un supuesto abierto sale ese, con el menú y las normas; desde la portada, todo. Si hay algo que decidir se
+   abre la ventana: lo mismo cambiado en dos sitios, o un menú que lleva también otro supuesto nuevo o borrado
+   (si el abierto ya estaba en la web, sale él y el menú se queda para después). */
+export const deUnToque = () => !proyecto.p.quien.propone && proyecto.p.rama === proyecto.p.principal && proyecto.destinos().some(d => d.clave === 'principal');
+let enMarcha = false;
 export async function publicar() {
+    if (!deUnToque()) return elegirYPublicar(); if (enMarcha) return; enMarcha = true;
+    try { if ((doc.sucio || doc.solo) && !await guardar({ callado: true })) return; await aLaWeb(false); } catch (e) { avisar('No se ha podido publicar', e.message); } finally { enMarcha = false; }
+}
+async function aLaWeb(todo, repetido) {
+    cerrarNoticia(); if (!proyecto.p.locales.size) return estado('No hay nada que publicar: está todo publicado.');
+    const r = await ocupado('Publicando…', async decir => {
+        const destino = await proyecto.mirar(proyecto.p.principal), filas = proyecto.pendientes(destino).filter(f => !f.ya), mias = filas.filter(f => proyecto.estadoDe(f.ruta) === 'pendiente'); if (!mias.length) return { elegir: true };
+        const este = !todo && mias.find(f => f.ruta === doc.ruta), va = f => rutas.includes(f.ruta); let rutas = proyecto.conImagenes(mias.map(f => f.ruta).filter(x => !este || x === doc.ruta || !/^supuestos\//.test(x)), filas);
+        const menuDeOtro = () => rutas.includes(proyecto.MENU) && filas.some(f => DE_SUPUESTO.test(f.ruta) && f.tipo !== 'modificado' && !va(f)); if (este && este.tipo === 'modificado' && menuDeOtro()) rutas = rutas.filter(x => x !== proyecto.MENU);
+        if (filas.some(f => f.choca && va(f)) || menuDeOtro()) return { elegir: true };
+        const malos = await gravesDe(rutas); if (malos.length) return { malos };
+        const l = filas.filter(va); try { return { rutas, hecho: await proyecto.publicar({ destino, rutas, mensaje: sugerir(l), subirVersion: prefs.leer('subirVersion', true), avance: decir }) }; } catch (e) { if (e.codigo === 'ha_cambiado' && !repetido) return { otraVez: true }; throw e; }
+    });
+    if (r.otraVez) return aLaWeb(todo, true); if (r.elegir) return elegirYPublicar();
+    if (r.malos) return avisar('No se ha publicado', 'Hay errores graves; arréglalos antes.\n\n' + r.malos.slice(0, 8).map(x => '· ' + x).join('\n\n'));
+    await sinRepetir(r.rutas); avisarDoc('estado'); hecho(r.hecho, 'principal', r.rutas);
+}
+
+export async function elegirYPublicar() {
     const maestra = api.quien().maestra, LUEGO = luego(), manda = !!proyecto.p.quien.propone, VERBO = manda ? 'Enviar' : 'Publicar', verbo = VERBO.toLowerCase(), AHI = manda ? 'lo que ya has enviado' : 'esa rama';
-    if (doc.sucio || doc.solo) { if (!await guardar({ callado: true })) return; }      // el guardado automático no quita las imágenes que sobran ni avisa de los errores
+    cerrarNoticia(); if (doc.sucio || doc.solo) { if (!await guardar({ callado: true })) return; }      // el guardado automático no quita las imágenes que sobran ni avisa de los errores
     if (!proyecto.p.locales.size) return estado('No hay nada que ' + verbo + ': está todo ' + (manda ? 'enviado' : 'publicado') + '.');
     const destinos = proyecto.destinos().sort((a, b) => (b.clave === 'principal') - (a.clave === 'principal')), prefe = prefs.leer('destino', destinos[0].clave); let clave = destinos.some(d => d.clave === prefe) ? prefe : destinos[0].clave, destino = null, filas = [], marcadas = new Set(), tocado = false, turno = 0;
     const TEXTO = { envio: () => ['A quien lleva la web', 'Lo revisa y decide qué se publica. No se sube nada a GitHub.'], dia: r => ['Dejarlo para revisar', LUEGO + ' Se guarda en la rama ' + r + '.'], actual: r => ['Dejarlo en la rama con la que trabajas', LUEGO + ' Es ' + r + '.'], principal: () => ['Que salga en la web', 'Se ve en uno o dos minutos. Si te arrepientes, podrás volver atrás.'], hora: () => ['Que salga solo a una hora', proyecto.hayReloj() ? 'Sale aunque no tengas el editor abierto.' : 'Falta poner el reloj en Cloudflare: está en la guía servidor/LEEME-EDITOR.md, «Publicar a una hora».'] };
@@ -63,9 +99,7 @@ export async function publicar() {
             const { estorban } = proyecto.yaProgramado(rutas); if (estorban.length) return fallar('Parte de esto ya está programado para el ' + cuandoSale(estorban[0].cuando) + (estorban[0].mia ? ', junto con otras cosas. Quítalo antes en «Calendario».' : ' por otra persona.'));
         }
         if (!repetido) {
-            const malos = [];
-            for (const r of rutas.filter(x => /^supuestos\/[^/]+\.html$/.test(x) && proyecto.huellaAqui(x))) { try { (await py.llamar('graves', { ruta: r })).forEach(x => malos.push(nombreDe(r) + ': ' + x)); } catch (e) { malos.push(nombreDe(r) + ': ' + e.message); } }
-            if (malos.length) return fallar('Hay errores graves; arréglalos antes de ' + verbo + '. ' + malos.slice(0, 6).join('  ·  ') + (malos.length > 6 ? '  …' : ''));
+            const malos = await gravesDe(rutas); if (malos.length) return fallar('Hay errores graves; arréglalos antes de ' + verbo + '. ' + listaDe(malos));
             const pisa = filas.filter(f => f.choca && rutas.includes(f.ruta));
             if (pisa.length && !await confirmar('Se van a sustituir cambios', 'Esto ha cambiado también en ' + (manda ? AHI : '«' + destino.rama + '»') + ' y se quedará lo de aquí:\n\n' + pisa.map(f => '· ' + nombre(f.ruta)).join('\n\n'), VERBO + ' lo mío', true)) return;
         }
@@ -76,8 +110,8 @@ export async function publicar() {
                 avisarDoc('estado'); v.cerrar(null); return estado(f ? 'Programado: saldrá solo el ' + cuandoSale(f.cuando) + '.' : 'No había nada que programar: ya estaba igual en la web.');
             }
             const r = await ocupado(manda ? 'Enviando…' : 'Publicando…', decir => proyecto.publicar({ destino, rutas, mensaje: mensaje.value.trim() || sugerir(filas.filter(f => rutas.includes(f.ruta))), subirVersion: version.firstChild.checked, avance: decir }));
-            if (clave === 'principal') { const { sobran } = proyecto.yaProgramado(rutas); if (sobran.length) await proyecto.quitarProgramadas(sobran).catch(() => {}); }      // ya ha salido: no hace falta que salga otra vez
-            if (!manda) prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave);
+            if (clave === 'principal') await sinRepetir(rutas);
+            if (!manda) prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave, rutas);
         } catch (e) {
             // Alguien ha publicado mientras tanto: se vuelve a mirar y, si no toca lo mismo, se sigue solo
             if (e.codigo === 'ha_cambiado' && !repetido) { const antes = marcadas; await mirar(); if (!filas.some(f => f.choca && antes.has(f.ruta))) { marcadas = new Set([...antes].filter(r => filas.some(f => f.ruta === r && !f.ya))); pintar(); if (marcadas.size) return subir(true); } }
@@ -86,14 +120,15 @@ export async function publicar() {
     }
     mirar();
 }
-async function atras(r, v) {
-    if (!await confirmar('Volver atrás', 'La web vuelve a quedar como estaba antes de esta publicación.\n\nLo que has cambiado no se pierde: sigue aquí, sin publicar.', 'Volver atrás', true)) return;
-    try { await ocupado('Volviendo a lo de antes…', () => proyecto.volverAtras(r)); v.cerrar(null); avisarDoc('estado'); estado('La web vuelve a como estaba. Tus cambios siguen aquí, sin publicar.'); } catch (e) { estado(e.message, 'mal'); avisar('No se ha podido volver atrás', e.message); }
+/* La web vuelve a quedar como estaba. No hace falta preguntar: lo cambiado sigue aquí y se puede publicar otra vez */
+async function atras(r) {
+    cerrarNoticia(); try { await ocupado('Volviendo a lo de antes…', () => proyecto.volverAtras(r)); avisarDoc('estado'); estado('La web vuelve a como estaba. Tus cambios siguen aquí, sin publicar.'); } catch (e) { avisar('No se ha podido volver atrás', e.message); }
 }
-function hecho(r, clave) {
+function hecho(r, clave, rutas) {
     if (clave === 'envio') return estado('Enviado. Lo verá quien lleva la web; si lo publica, aquí saldrá como publicado.');
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
-    const web = clave === 'principal', n = r.version ? ' Versión ' + r.version.despues + '.' : '';
-    const v = ventana({ titulo: web ? 'Publicado' : 'Guardado para revisar', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Está en la rama «' + r.rama + '».' + n + ' ' + luego()), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub'))], botones: [web && { texto: 'Volver atrás…', al: () => atras(r, v) }, { texto: 'Entendido', valor: true, clase: 'principal' }].filter(Boolean) });
-    v.cerrada.then(x => { if (x && rapido()) close(); });      // venía de la web a arreglar una pregunta: se vuelve allí
+    const n = r.version ? ' Versión ' + r.version.despues + '.' : ''; if (clave !== 'principal') return noticia('Guardado para revisar en la rama «' + r.rama + '».' + n + ' ' + luego(), [h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub')]);
+    const l = rutas.filter(x => DE_SUPUESTO.test(x)), que = l.length === 1 ? '«' + (l[0] === doc.ruta ? doc.datos.config.titulo || nombre(l[0]) : nombre(l[0])) + '»' : l.length ? l.length + ' supuestos' : nombre(rutas[0]), quedan = cuantos();
+    noticia([h('b', 'Publicado: ' + que + '.'), ' Se ve en la web en uno o dos minutos.' + n], [boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
+        rapido() && boton('Cerrar y volver a la web', () => close(), { clase: 'principal' })]);      // venía de la web a arreglar una pregunta: se vuelve allí
 }

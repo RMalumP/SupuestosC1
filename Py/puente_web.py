@@ -168,7 +168,7 @@ def supuestos():
         res.append({"ruta": "supuestos/%s.html" % archivo, "archivo": archivo,
                     "titulo": it.get("titulo") or archivo, "ref": it.get("ref") or "",
                     "desc": it.get("desc") or "", "grupo": it.get("grupo") or "Sin poner en el menú",
-                    "oculto": bool(it.get("oculto"))})
+                    "oculto": bool(it.get("oculto")), "enMenu": archivo in en_menu})
     return res
 
 

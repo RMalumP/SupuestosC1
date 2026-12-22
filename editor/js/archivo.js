@@ -45,12 +45,18 @@ alCambiar(() => { clearTimeout(esperaSolo); if (doc.sucio && seGuardaSolo()) esp
 
 export const cuandoSale = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\.(?=,)/, '');
 /* ───────── lista de supuestos (al entrar y en «Abrir») ───────── */
+/* Enseñarlo u ocultarlo en la portada de la web, sin pasar por «Menú de inicio» */
+async function ensenarEnLaWeb(x, si) {
+    const r = await py.llamar('menu_ocultar', { archivo: x.archivo, oculto: !si }); await proyecto.recoger(r.cambios); x.oculto = !si; avisarDoc('estado');
+    estado('«' + x.titulo + '» ' + (si ? 'saldrá' : 'dejará de salir') + ' en el menú de la web. ' + proyecto.comoSale());
+}
 export async function lista(alElegir, alBuscar) {
     const [todos, borradores] = await Promise.all([py.llamar('supuestos'), almacen.todos('borradores')]);
     const sitio = h('div.supuestos'), conBorrador = new Set(borradores.map(b => b.clave)), nuevo = borradores.find(b => !b.ruta);
     const manda = !!proyecto.p.quien.propone, SITUACION = { pendiente: manda ? 'Sin enviar' : 'Sin publicar', subido: manda ? 'Enviados a revisión' : 'Para revisar', programado: 'Programados', mirar: 'Con algo que mirar' }, filtros = h('div.filtros', { role: 'group', 'aria-label': 'Ver solo' }); let ultima = '', solo = null;
     const esta = (x, k) => k === 'mirar' ? pendiente.cuantosDe(x.ruta) > 0 : proyecto.estadoDe(x.ruta) === k;
     const fijar = x => { const l = prefs.leer('fijados', []), y = l.includes(x.ruta); prefs.poner('fijados', y ? l.filter(r => r !== x.ruta) : l.concat(x.ruta)); pintar(ultima); const b = sitio.querySelector('[data-fijar="' + x.ruta + '"]'); if (b) b.focus(); estado(y ? 'Ya no está fijado.' : 'Fijado arriba, en este navegador.'); };
+    const cambiarVista = async x => { try { await ensenarEnLaWeb(x, x.oculto); pintar(ultima); const b = sitio.querySelector('[data-ocultar="' + x.ruta + '"]'); if (b) b.focus(); } catch (e) { estado(e.message, 'mal'); } };
     const pintar = q => {
         ultima = q; const hay = Object.keys(SITUACION).filter(k => k === solo || todos.some(x => esta(x, k)));
         vaciar(filtros, hay.length > 0 && [boton('Todos', () => { solo = null; pintar(ultima); }, { clase: 'filtro-chip', 'aria-pressed': String(!solo) }), hay.map(k => boton(SITUACION[k] + ' (' + todos.filter(x => esta(x, k)).length + ')', () => { solo = solo === k ? null : k; pintar(ultima); }, { clase: 'filtro-chip', 'aria-pressed': String(solo === k) }))]); filtros.hidden = !hay.length;
@@ -61,6 +67,7 @@ export async function lista(alElegir, alBuscar) {
                 const e = proyecto.estadoDe(x.ruta);
                 return h('div.con-fijar', h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), x.ref && h('span.menudo', x.ref),
                     h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), e === 'programado' && h('span.chip.subido', 'sale el ' + cuandoSale(proyecto.programadoDe(x.ruta).cuando)), pendiente.etiquetas(x.ruta))),
+                    alBuscar && x.enMenu && boton(x.oculto ? 'Mostrar' : 'Ocultar', () => cambiarVista(x), { clase: 'ver-ocultar', 'data-ocultar': x.ruta, 'aria-label': (x.oculto ? 'Mostrar en la web «' : 'Ocultar en la web «') + x.titulo + '»', title: x.oculto ? 'Que salga en el menú de la web' : 'Que no salga en el menú de la web (se sigue abriendo con su enlace)' }),
                     boton(fijos.includes(x.ruta) ? '★' : '☆', () => fijar(x), { clase: 'fijar', 'data-fijar': x.ruta, 'aria-pressed': String(fijos.includes(x.ruta)), 'aria-label': (fijos.includes(x.ruta) ? 'Quitar de arriba «' : 'Fijar arriba «') + x.titulo + '»', title: fijos.includes(x.ruta) ? 'Quitar de arriba' : 'Fijar arriba' }));
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
