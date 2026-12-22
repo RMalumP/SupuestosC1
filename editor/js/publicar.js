@@ -6,6 +6,7 @@ import * as proyecto from './proyecto.js';
 import { doc, avisar as avisarDoc } from './documento.js';
 import * as api from './api.js';
 import { guardar, nombreDe, abrir } from './archivo.js';
+import { rapido } from './aspecto.js';
 
 const TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
 export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Normas' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
@@ -82,4 +83,5 @@ function hecho(r, clave) {
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const web = clave === 'principal', n = r.version ? ' Versión ' + r.version.despues + '.' : '';
     const v = ventana({ titulo: web ? 'Publicado' : 'Guardado para revisar', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Está en la rama «' + r.rama + '».' + n + ' ' + luego()), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub'))], botones: [web && { texto: 'Volver atrás…', al: () => atras(r, v) }, { texto: 'Entendido', valor: true, clase: 'principal' }].filter(Boolean) });
+    v.cerrada.then(x => { if (x && rapido()) close(); });      // venía de la web a arreglar una pregunta: se vuelve allí
 }

@@ -372,11 +372,54 @@ def repetidas(datos, ruta=None, otros=True):
 @publica
 def leer_version(datos, html):
     """Una versión de GitHub: sus datos y en qué se diferencia de lo que hay ahora en el editor."""
+    suyos = _datos_de(html)
+    return {"datos": suyos, "cambios": herr.comparar_versiones(_entrada(datos), suyos)}
+
+
+def _datos_de(html):
     with tempfile.TemporaryDirectory() as carpeta:
         archivo = Path(carpeta) / "version.html"
         archivo.write_text(html, encoding="utf-8")
-        suyos = dh.leer_html(archivo)[0]
-    return {"datos": suyos, "cambios": herr.comparar_versiones(_entrada(datos), suyos)}
+        return dh.leer_html(archivo)[0]
+
+
+# Lo que es de la pregunta en sí. Dónde va (bloque, enunciado, hechos) es de ahora: el de entonces puede no existir ya
+_DE_LA_PREGUNTA = ("q", "a", "c", "correctas", "multiple", "respuestas", "law", "tip", "imgs", "imgsLaw")
+
+
+@publica
+def pregunta_en_version(html, q, n):
+    """Cómo era en esa versión la pregunta que ahora dice q y es la número n: {n, pregunta}, o None si no estaba."""
+    suyas = _datos_de(html)["preguntas"]
+    i = notas_situar({"preguntas": suyas}, {"x": {"q": q, "n": n}})["x"]
+    return None if i is None else {"n": i, "pregunta": {k: suyas[i][k] for k in _DE_LA_PREGUNTA}}
+
+
+@operacion
+def poner_pregunta(datos, i, pregunta, mensaje):
+    estructura._uno(datos["preguntas"], i, "ninguna pregunta").update({k: pregunta[k] for k in _DE_LA_PREGUNTA})
+    return {"pregunta": i, "marcadas": [i], "mensaje": mensaje}
+
+
+@operacion
+def recuperar_pregunta(datos, pregunta, n=0):
+    """Una pregunta de la papelera, otra vez en su sitio; si su bloque o su enunciado ya no están, en el primero."""
+    p, cuantas = json.loads(json.dumps(pregunta)), len(datos["preguntas"])
+    p.pop("_k", None)
+    bid, sid = estructura.lugar_nuevo(datos, min(max(n - 1, 0), cuantas - 1) if cuantas else None)
+    enun = next((e for e in datos["enunciados"] if e["id"] == p["statementId"]), None)
+    if not any(b["id"] == p["bloqueId"] for b in datos["bloques"]) or (p["statementId"] and not enun):
+        p.update(bloqueId=bid, statementId=sid, factIds=[])
+    else:
+        p["factIds"] = [x for x in p["factIds"] if enun and any(h["id"] == x for h in enun["factBlocks"])]
+    if n <= 0 < cuantas:                                       # era la primera
+        datos["preguntas"].insert(0, p)
+        estructura.ordenar_preguntas(datos)
+        donde = estructura._donde(datos, [p])
+        res = {"pregunta": donde[0], "marcadas": donde}
+    else:
+        res = estructura.meter_preguntas(datos, [p], min(n, cuantas) - 1)
+    return dict(res, mensaje="Recuperada: es la pregunta %d." % (res["pregunta"] + 1))
 
 
 # Lo que ningún editor pone en un texto: si una página de otra persona lo trae, no se publica

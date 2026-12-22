@@ -2,16 +2,17 @@
      locales     archivos guardados aquí y aún sin publicar      { ruta, bytes | null, sha, base, subido, t }
      borradores  el supuesto abierto, con lo que no se ha guardado { clave, datos, t, … }
      blobs       copia de los archivos bajados de GitHub          { sha, bytes }
+     papelera    preguntas y supuestos borrados                   { id, que, titulo, ruta, datos, t, … } (papelera.js)
    Aquí nunca va la sesión: vive en api.js. */
-const CAJONES = { locales: 'ruta', borradores: 'clave', blobs: 'sha' };
-let base = null; const memoria = { locales: new Map(), borradores: new Map(), blobs: new Map() };
+const CAJONES = { locales: 'ruta', borradores: 'clave', blobs: 'sha', papelera: 'id' };
+let base = null; const memoria = { locales: new Map(), borradores: new Map(), blobs: new Map(), papelera: new Map() };
 export let soloMemoria = false;
 
 /* Cada cuenta tiene lo suyo, aunque compartan ordenador */
 export async function abrir(alias) {
     try {
         base = await new Promise((ok, mal) => {
-            const p = indexedDB.open('editor-supuestos' + (alias ? '-' + alias : ''), 1);
+            const p = indexedDB.open('editor-supuestos' + (alias ? '-' + alias : ''), 2);
             p.onupgradeneeded = () => Object.entries(CAJONES).forEach(([n, k]) => { if (!p.result.objectStoreNames.contains(n)) p.result.createObjectStore(n, { keyPath: k }); });
             p.onsuccess = () => ok(p.result); p.onerror = () => mal(p.error); p.onblocked = () => mal(new Error('bloqueada'));
         });

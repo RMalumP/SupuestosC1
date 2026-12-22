@@ -8,8 +8,9 @@ import { estado, apartados } from './ui.js';
 
 /* base: la huella del archivo cuando se abrió o se guardó (para saber si ha cambiado por otro lado)
    solo: lo último se ha guardado solo; antes de publicar hay que guardarlo del todo (archivo.js)
+   nombre: el que se propone al guardar uno nuevo (el que tenía, si viene de la papelera)
    vuelta: sube con cada cambio (para saber si se ha seguido escribiendo mientras se guardaba) */
-export const doc = { datos: null, ruta: null, modo: 'json', atrasado: false, sucio: false, solo: false, vuelta: 0, base: null, sel: null };
+export const doc = { datos: null, ruta: null, modo: 'json', atrasado: false, sucio: false, solo: false, nombre: null, vuelta: 0, base: null, sel: null };
 /* Cada pregunta lleva una clave «_k» mientras está abierta: así se la reconoce aunque se mueva o cambie su
    texto (notas, impugnaciones). No llega nunca al archivo: la quita imagenes.para_guardar en Python. */
 let cuentaClaves = 0;
@@ -24,7 +25,7 @@ let ultima = '', pasos = [], rehechos = [], esperaPaso, esperaBorrador;
 export const puede = () => ({ deshacer: pasos.length > 0 || (doc.datos && JSON.stringify(doc.datos) !== ultima), rehacer: rehechos.length > 0 });
 
 export function poner(d, sucio) {
-    doc.datos = claves(d.datos); doc.ruta = d.ruta; doc.modo = d.modo; doc.atrasado = d.atrasado; doc.sucio = !!sucio; doc.solo = false; doc.vuelta++;
+    doc.datos = claves(d.datos); doc.ruta = d.ruta; doc.modo = d.modo; doc.atrasado = d.atrasado; doc.nombre = null; doc.sucio = !!sucio; doc.solo = false; doc.vuelta++;
     doc.sel = { examen: 'datos', ajustes: 'opciones', bloque: 0, enunciado: 0, hecho: 0, hito: 0, pregunta: 0, marcadas: [0], filtro: 'Todas', buscar: '' };
     ultima = JSON.stringify(doc.datos); pasos = []; rehechos = []; clearTimeout(esperaPaso); clearTimeout(esperaBorrador);
     avisar('todo');
