@@ -40,7 +40,7 @@ export function pintar() {
         const n = suyas(e);
         if (await confirmar('Borrar enunciado', '¿Borrar «' + resumen(e.title, 60) + '»?' + (n.length ? '\n\nLas preguntas ' + n.join(', ') + ' se quedarán sueltas, sin hechos.' : ''), 'Borrar', true)) operar('enunciado_borrar', { i });
     }
-    const mas = boton('⋯', () => menu(mas, [{ texto: 'Duplicar', al: () => operar('enunciado_duplicar', { i }) }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === d.enunciados.length - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { clase: 'b-icono', 'aria-label': 'Más acciones del enunciado', 'aria-haspopup': 'menu' });
+    const mas = boton('Opciones', () => menu(mas, [{ texto: 'Duplicar', al: () => operar('enunciado_duplicar', { i }) }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === d.enunciados.length - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones del enunciado', 'aria-haspopup': 'menu' });
     const nombre = h('span', resumen(nombreEnunciado(e.title), 70)), n = suyas(e);
     const campoDe = clave => {
         const [, titulo, tecnico, html, ayuda] = def.camposEnunciado.find(c => c[0] === clave);
@@ -51,7 +51,7 @@ export function pintar() {
         })) });
     };
     const ficha = [
-        h('div.cab-ficha', h('h2.titulo-ficha', e.id + ' · ', nombre), h('div.botones', mas)),
+        h('div.cab-ficha', h('h2.titulo-ficha', e.id + ' · ', nombre), barra(), h('div.botones', mas)),
         h('p.menudo.bajo-titulo', n.length ? (n.length === 1 ? 'Lo usa la pregunta ' : 'Lo usan las preguntas ') + n.join(', ') + '.' : 'Ninguna pregunta usa todavía este enunciado: se elige en cada pregunta.'),
         h('div.grupo', campoDe('title')),
         hechos(e, i), hitos(e, i),
@@ -79,7 +79,7 @@ function hechos(e, i) {
         const mas = boton('⋯', () => menu(mas, [
             { texto: 'Hecho desencadenante (borde rojo y ⚠)', marcada: !!b.red, al: () => { b.red = !b.red; pintaMarcas(); tocar(); } }, { texto: 'No mostrarlo en la página', marcada: !!b.hidden, al: () => { b.hidden = !b.hidden; pintaMarcas(); tocar(); } }, { texto: '＋ Imagen…', al: () => fotos.elegir() }, '-',
             { texto: 'Subir', apagado: k === 0, al: () => operar('hecho_mover', { i, k, paso: -1 }) }, { texto: 'Bajar', apagado: k === total - 1, al: () => operar('hecho_mover', { i, k, paso: 1 }) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { clase: 'b-icono', 'aria-label': 'Más acciones del hecho ' + b.id, 'aria-haspopup': 'menu' });
-        pintaMarcas(); caja_.append(h('div.cab-hecho', rotulo, entrada(b.title, v => { b.title = v.trim(); tocar(); }, { clase: 'discreto', placeholder: 'Título del hecho', 'aria-label': 'Título del hecho ' + b.id, 'data-foco': 'hecho-t-' + k }), marcas, mas), texto.nodo, fotos, barra()); return caja_;
+        pintaMarcas(); caja_.append(h('div.cab-hecho', rotulo, entrada(b.title, v => { b.title = v.trim(); tocar(); }, { clase: 'discreto', placeholder: 'Título del hecho', 'aria-label': 'Título del hecho ' + b.id, 'data-foco': 'hecho-t-' + k }), marcas, mas), texto.nodo, fotos); return caja_;
     };
     const caja = h('div.hechos-lista', e.factBlocks.map(uno));
     if (total > 1) arrastrable(caja, { fila: '.hecho', asa: '.asa', soltar: (de, junto, despues) => { const a = puesto(de, junto, despues); if (a !== de) operar('hecho_llevar', { i, k: de, a }); } });
@@ -97,5 +97,5 @@ function hitos(e, i) {
     };
     const caja = h('div.hitos', e.timeline.map(uno));
     if (total > 1) arrastrable(caja, { fila: '.hito', asa: '.asa', soltar: (de, junto, despues) => { const a = puesto(de, junto, despues); if (a !== de) operar('hito_llevar', { i, k: de, a }); } });
-    return h('section.parte', h('div.cab-parte', h('h3', 'Línea de tiempo'), h('span.menudo', total ? 'Sale debajo de los hechos.' : 'Si el caso no lleva cronología, déjala vacía.')), total > 0 && h('div.grupo', caja, barra()), boton('＋ Fecha', () => nuevoHito(i), { clase: 'accion' }));
+    return h('section.parte', h('div.cab-parte', h('h3', 'Línea de tiempo'), h('span.menudo', total ? 'Sale debajo de los hechos.' : 'Si el caso no lleva cronología, déjala vacía.')), total > 0 && h('div.grupo', caja), boton('＋ Fecha', () => nuevoHito(i), { clase: 'accion' }));
 }

@@ -1190,7 +1190,7 @@
   En  supuestosc1.com/editor/  está este mismo editor, sin instalar nada: se entra con
   correo y contraseña desde cualquier ordenador, tableta o móvil. Usa los mismos .py de
   esta carpeta, así que revisa y guarda igual. Los dos se pueden usar a la vez: lo que se
-  publica con uno se ve en el otro al traer lo último de GitHub. Ponerlo en marcha se hace
+  publica con uno se ve en el otro al traer lo último publicado. Ponerlo en marcha se hace
   una sola vez y está explicado en servidor/LEEME-EDITOR.md.
 
   Para entrar en la cuenta maestra no basta la contraseña: además hay que estar conectado a
@@ -1202,14 +1202,21 @@
        «Preguntas» y «Ajustes» (colores, botones y envío, que casi nunca se tocan). Lo de la
        pestaña 6 es el contador de avisos de arriba, que se pone al día al escribir. Normas, menú
        de inicio, impugnaciones, simulacro y editores están en la portada, porque son de toda
-       la web. Lo demás está en un solo «Menú».
+       la web. Lo demás está en un solo «Menú»: lo de cada día arriba y el resto en tres
+       grupos que se abren ahí mismo (Herramientas, Este supuesto y Preferencias).
      · Se guarda solo en ese navegador a los pocos segundos de parar de escribir; la web no
        cambia hasta pulsar «Publicar». «Guardar» solo sale cuando hay algo que decidir: un
        supuesto nuevo, sin nombre todavía, o uno que hay que poner al día.
-     · «Publicar» pregunta dónde: en una rama aparte (la web no cambia hasta que la pases
-       tú) o directo a la web. No hace falta git ni la carpeta PARA_SUBIR.
+     · «Publicar» pregunta una sola cosa: «Que salga en la web» o «Dejarlo para revisar» (va a
+       una rama y la web no cambia hasta que la pases tú, en «Editores»). Recién publicado,
+       «Volver atrás…» deja la web como estaba, sin perder lo que has cambiado. No hace falta
+       git ni la carpeta PARA_SUBIR.
+     · Pulsar un aviso lleva a su pregunta.
+     · El bloque, el enunciado, los hechos y la etiqueta de una pregunta están en una línea,
+       encima; «Cambiar» los abre. «Leer» enseña el enunciado ahí mismo.
+     · Al seleccionar un texto, los botones de formato salen al lado. En el móvil, abajo.
      · En pantallas anchas, «Así se ve» enseña al lado la pregunta tal como quedará, y cambia
-       mientras se escribe. En las demás está el botón «Ver».
+       mientras se escribe. En las demás está el botón «Vista previa» («Vista», en el móvil).
      · Al volver a la ventana mira si alguien ha publicado: si no tienes nada abierto lo trae
        solo, y si no, avisa.
      · Las versiones anteriores salen de GitHub (lo publicado), no de la carpeta .historial.
@@ -1227,7 +1234,7 @@
      · Cambiar el bloque, el enunciado o la etiqueta de varias preguntas a la vez: «Marcar», o
        Ctrl o Mayús y un clic.
      · Buscar en todos los supuestos: desde la portada, o en Ctrl+F «En todos los supuestos…».
-     · Notas de revisión en una pregunta (⋯ → «Poner nota de revisión…»): las ven los demás
+     · Notas de revisión en una pregunta («Opciones» → «Poner nota de revisión…»): las ven los demás
        editores y en la web no salen.
      · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta.
      · Estadísticas dibujadas, y «Qué preguntas se fallan más», con los exámenes ya hechos.

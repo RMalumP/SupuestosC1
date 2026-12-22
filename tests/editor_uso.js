@@ -1,0 +1,59 @@
+/* PRUEBAS DEL EDITOR DE LA WEB: que se use sin explicaciones (grupo «uso» de tests/run.js)
+   En el móvil, arreglar una errata y publicarla en seis toques, volver atrás, y botones que se aciertan con el dedo;
+   en el ordenador, los avisos llevan a su sitio, el menú por grupos y el formato junto a lo seleccionado. */
+'use strict';
+const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
+
+module.exports = async function ({ navegador, BASE, registrar }) {
+    const a = ayudas('uso', registrar), { ver, probar, doc, abrir, pestana, menu, ventana } = a;
+    const enPregunta = (pg, n) => pg.waitForFunction(k => document.querySelector('.titulo-ficha').textContent.startsWith('Pregunta ' + k + ' '), n), S1 = 'supuestos/supuesto_1.html';
+    const limpios = pg => !pg.errores.filter(e => !/status of (4|501)|serviceWorker|from origin 'null'/.test(e)).length;
+
+    /* ── móvil ── */
+    const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), p = a.pg = await pagina(m.ctx, BASE), principal = m.gh.o.principal, S = r => datosDe(m.gh.leer(principal, r).toString());
+    const antes = m.gh.leer(principal, S1).toString();
+    await entrar(p);
+    await probar('móvil: una errata, publicada en seis toques', async () => {
+        if (!await p.isDisabled('.publicar')) return 'se puede publicar sin haber cambiado nada'; let n = 0; const toca = async s => { await p.click(s); n++; };
+        await toca('[data-ruta="' + S1 + '"]'); await p.waitForSelector('.derecha'); if (!/Preguntas/.test(await p.textContent('.barra-movil .abrir-lado')) || !/1 de \d+/.test(await p.textContent('.barra-movil .abrir-lado small'))) return 'el botón de abajo no dice dónde está';
+        await toca('.barra-movil .abrir-lado'); await toca('.fila-lista[data-n="4"]'); await enPregunta(p, 5); await toca('.derecha .escribir >> nth=0'); await p.keyboard.type('ERRATA '); await p.waitForFunction(() => /\(1\)/.test(document.querySelector('.publicar').textContent), null, { timeout: 15000 });
+        await toca('.publicar'); if (!await p.locator('dialog label:has-text("Que salga en la web") input').isChecked()) return 'no viene puesto «Que salga en la web»'; await p.waitForSelector('.archivo input:checked'); await toca('dialog .v-pie .principal'); await p.waitForSelector('dialog[open] >> text=en camino');
+        return n === 6 && S(S1).preguntas[4].q.includes('ERRATA') || n;
+    });
+    await probar('volver atrás: la web queda como estaba y el cambio no se pierde', async () => {
+        await ventana(p, 'Volver atrás…'); await p.click('dialog[open]:last-of-type .v-pie .peligro'); await p.waitForFunction(() => !document.querySelector('dialog[open]') && /sin publicar/.test(document.getElementById('estado').textContent));
+        return m.gh.leer(principal, S1).toString() === antes && (await doc(p)).datos.preguntas[4].q.includes('ERRATA') && /\(1\)/.test(await p.textContent('.publicar')) || await p.textContent('.publicar');
+    });
+    await probar('móvil: los botones se aciertan con el dedo y los mensajes no tapan la cabecera', async () => {
+        const mal = await p.evaluate(() => [...document.querySelectorAll('.cabecera button, .barra-movil button, .derecha .cab-ficha button')].filter(b => b.offsetParent).map(b => [b.textContent, b.getBoundingClientRect()]).filter(x => x[1].width < 41 || x[1].height < 41).map(x => x[0] + ' ' + Math.round(x[1].width) + '×' + Math.round(x[1].height))), e = await p.locator('#estado').boundingBox();
+        return !mal.length && e.y > 600 || [mal, e];
+    });
+    await probar('móvil: «Deshacer» está en la barra de abajo', async () => { await p.click('.barra-movil [aria-label=Deshacer]'); await p.waitForFunction(() => !document.querySelector('.derecha .escribir').textContent.includes('ERRATA')); });
+    await probar('móvil: la barra de formato sale abajo y no tapa la casilla en la que se escribe', async () => {
+        await p.click('.derecha .escribir >> nth=0'); const b = await p.locator('.cab-ficha .barra').boundingBox(), c = await p.locator('.derecha .escribir >> nth=0').boundingBox(); return b && b.y > 780 && b.width > 380 && c.y + c.height < b.y || [b, c];
+    });
+    await probar('móvil: lo de toda la web, en la primera fila de la portada', async () => { await p.click('.cab-volver'); const y = async s => (await p.locator(s).first().boundingBox()).y; return await y('.utiles .util') < await y('.tarjeta'); });
+    ver('móvil: sin errores de JavaScript', limpios(p), p.errores); await m.ctx.close();
+
+    /* ── ordenador ── */
+    const o = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(o.ctx, BASE); await entrar(pg); await abrir(pg, 'supuesto_1');
+    await probar('un aviso lleva a su pregunta', async () => {
+        await pg.click('.b-avisos'); const f = pg.locator('dialog .hallazgo:has-text("Ir a la pregunta")').last(), n = +/Ir a la pregunta (\d+)/.exec(await f.textContent())[1]; await f.click(); await enPregunta(pg, n); return !await pg.$('dialog[open]') && n > 1 || n;
+    });
+    await probar('lo del bloque y el enunciado, en una línea; se cambia con «Cambiar»', async () => {
+        if (await pg.isVisible('.fichitas')) return 'salen sin pedirlos'; if (!/todos los hechos|hechos? /.test(await pg.textContent('.caso-datos'))) return await pg.textContent('.caso-datos');
+        await pg.click('.caso-datos >> text=Cambiar'); await pg.waitForSelector('.fichitas select'); await pg.click('.izquierda [data-n="0"]'); await enPregunta(pg, 1); if (!await pg.isVisible('.fichitas')) return 'se cierra al pasar de pregunta'; await pg.click('.caso-datos >> text=Cerrar'); return !await pg.isVisible('.fichitas');
+    });
+    await probar('el menú, por grupos: lo de cada día a la vista y lo demás se abre ahí mismo', async () => {
+        await pg.click('.b-menu'); const n = (await pg.$$('.menu button:visible')).length; if (await pg.isVisible('.menu >> text=Estadísticas…')) return 'está todo abierto'; await pg.click('.menu-grupo >> text=Herramientas'); await pg.waitForSelector('.menu >> text=Estadísticas…'); await pg.keyboard.press('Escape'); return !await pg.$('.menu') && n < 20 || n;
+    });
+    await probar('el formato sale junto a lo seleccionado, y pone negrita', async () => {
+        await pg.locator('.derecha .escribir').nth(1).dblclick(); await pg.waitForSelector('.burbuja:not([hidden])'); const b = await pg.locator('.burbuja').boundingBox(), s = await pg.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.x, y: r.y, b: r.bottom }; });
+        if (Math.min(Math.abs(b.y + b.height - s.y), Math.abs(b.y - s.b)) > 24) return ['lejos', b, s]; await pg.locator('.burbuja button').first().click(); const l = (await doc(pg)).datos.preguntas[0].a[0]; await pg.keyboard.press('ArrowRight'); await pg.waitForFunction(() => { const x = document.querySelector('.burbuja'); return !x || x.hidden; }); return /<(b|strong)>|sg-/.test(l) || l;
+    });
+    await probar('«Así se ve» va al enunciado que se está editando', async () => {
+        await pestana(pg, 'enunciados'); await pg.click('.izquierda .fila-lista >> nth=2'); const quiero = (await doc(pg)).datos, id = quiero.enunciados[2].id, n = quiero.preguntas.findIndex(q => q.statementId === id) + 1;
+        const marco = () => pg.frames().find(f => f !== pg.mainFrame()); const lee = async () => { try { return await marco().evaluate(() => document.body.innerText.slice(0, 200)); } catch (e) { return ''; } }; for (let i = 0; i < 50 && !(await lee()).includes(n + '/'); i++) await pg.waitForTimeout(150); return n > 0 && (await lee()).includes(n + '/') || [n, await lee()];
+    });
+    ver('ordenador: sin errores de JavaScript', limpios(pg), pg.errores); await o.ctx.close();
+};

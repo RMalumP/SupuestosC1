@@ -172,18 +172,30 @@ export async function publicar({ destino, rutas, mensaje, subirVersion, avance }
         if (!esImagen(x.ruta)) { cambios.push({ ruta: x.ruta, texto: deBytes((destino.juntos[x.ruta] || x).bytes) }); continue; }
         avance('Subiendo ' + x.ruta.split('/').pop() + '…'); const r = await api.subirImagen(base64(x.bytes)); cambios.push({ ruta: x.ruta, sha: r.sha });
     }
+    const antes = {}; cambios.forEach(c => { antes[c.ruta] = (destino.archivos[c.ruta] || [null])[0]; });      // para poder volver atrás
     let version = null;
     if (subirVersion) {
         const publicada = p.principal === destino.rama || destino.nueva ? destino.archivos : (await api.arbol(p.principal)).archivos;
         version = await siguienteVersion([destino.archivos, publicada]); cambios.push({ ruta: VERSION, texto: version.texto });
     }
     if (!cambios.length) return { sinCambios: true, version: null };
-    avance('Guardando en GitHub…');
+    avance('Guardando…');
     const r = await api.subir({ rama: destino.rama, padre: destino.commit, mensaje, cambios });
     for (const x of juntos) { const j = destino.juntos[x.ruta]; x.bytes = j.bytes; x.sha = j.sha; await py.escribir([[x.ruta, x.bytes]]); enPython.set(x.ruta, x.sha); }
     for (const x of lista) { x.subido = Object.assign({}, x.subido, { [destino.rama]: x.sha }); if (p.locales.has(x.ruta)) await almacen.poner('locales', x); }
     if (destino.rama === p.rama) await actualizar(p.rama);
-    return Object.assign(r, { version });
+    return Object.assign(r, { version, antes });
+}
+/* Vuelve a dejar la web como estaba antes de publicar eso. Lo cambiado no se pierde: queda otra vez aquí, sin publicar */
+export async function volverAtras({ antes, commit, rama, version }) {
+    const a = await api.arbol(rama), rutas = Object.keys(antes).filter(r => (a.archivos[r] || [null])[0] !== antes[r]);
+    if (a.commit !== commit) throw new Error('Alguien ha publicado después. Para no pisar lo suyo, vuelve atrás desde «Versiones anteriores».');
+    const cambios = rutas.map(r => antes[r] ? { ruta: r, sha: antes[r] } : { ruta: r, borrar: true }), mios = [];
+    for (const r of rutas) { const sha = (a.archivos[r] || [null])[0]; mios.push({ ruta: r, sha, base: antes[r], bytes: sha ? await bajar(sha) : null, subido: {}, t: Date.now() }); }
+    if (version) cambios.push({ ruta: VERSION, texto: (await siguienteVersion([a.archivos])).texto });
+    await api.subir({ rama, padre: a.commit, mensaje: 'Vuelvo a la versión anterior', cambios });
+    for (const x of mios) { p.locales.set(x.ruta, x); await almacen.poner('locales', x); }
+    if (rama === p.rama) await actualizar(p.rama);
 }
 
 /* ───────── pasar a la web lo de una rama o lo que ha mandado un editor (solo la maestra) ─────────

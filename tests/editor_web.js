@@ -68,7 +68,8 @@ function ayudas(grupo, registrar) {
     /* En el móvil, los apartados están detrás del botón de abajo */
     const pestana = async (pg, k) => { if (!await pg.isVisible('#tab-' + k)) await pg.click('.barra-movil .abrir-lado'); await pg.click('#tab-' + k); };
     const titulo = async (pg, t) => { await pestana(pg, 'examen'); await pg.locator('.izquierda .fila-lista').first().click(); await pg.fill('.derecha input >> nth=0', t); };
-    const menu = async (pg, texto) => { await pg.click('.b-menu'); await pg.click('.menu >> text=' + texto); };
+    /* Lo que no se usa a diario está en un grupo del menú, que hay que abrir */
+    const menu = async (pg, texto) => { await pg.click('.b-menu'); const fila = pg.locator('.menu >> text=' + texto).first(); for (const g of await pg.$$('.menu-grupo')) { if (await fila.isVisible()) break; await g.click(); } await fila.click(); };
     const escribir = async (pg, i, texto) => { const z = pg.locator('.derecha .escribir').nth(i); await z.click(); await pg.keyboard.press('Control+A'); await pg.keyboard.type(texto); };
     const ventana = (pg, boton) => pg.click('dialog[open] .v-pie button:has-text("' + boton + '")');
     const guardado = pg => pg.waitForFunction(() => /^(Guardado|●)/.test(document.getElementById('estado').textContent) && !document.title.startsWith('●'));

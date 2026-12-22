@@ -60,7 +60,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('añadir, mover, duplicar y borrar preguntas', async () => {
         const n = (await doc(pg)).datos.preguntas.length; await pg.click('.izquierda >> text=＋ Pregunta'); await pg.waitForFunction(() => document.activeElement.classList.contains('escribir')); await pg.keyboard.type('Nueva');
         let d = await doc(pg); if (d.datos.preguntas.length !== n + 1 || d.datos.preguntas[5].q !== 'Nueva' || d.sel.pregunta !== 5) return [d.datos.preguntas.length, d.sel];
-        await pg.focus('.izquierda .lista'); await pg.keyboard.press('Alt+ArrowUp'); await pg.waitForFunction(() => /Pregunta 5/.test(document.querySelector('.titulo-ficha').textContent)); await pg.click('.derecha .cab-ficha >> text=⋯'); await pg.click('.menu >> text=Duplicar'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n + 2);
+        await pg.focus('.izquierda .lista'); await pg.keyboard.press('Alt+ArrowUp'); await pg.waitForFunction(() => /Pregunta 5/.test(document.querySelector('.titulo-ficha').textContent)); await pg.click('.derecha .cab-ficha >> text=Opciones'); await pg.click('.menu >> text=Duplicar'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n + 2);
         await pg.locator('.izquierda .fila-lista').nth(4).click({ modifiers: ['Control'] }); await pg.click('.derecha .botones >> text=Borrar'); await ventana(pg, 'Borrar'); await pg.waitForFunction(k => document.querySelectorAll('.izquierda .fila-lista').length === k, n);
         d = await doc(pg); return d.datos.preguntas.length === n && !d.datos.preguntas.some(q => q.q === 'Nueva') || d.sel;
     });
@@ -71,7 +71,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('bloques: teoría nueva, renombrar y volver atrás', async () => {
         await pestana(pg, 'examen'); await pg.click('text=＋ Teoría'); await pg.waitForFunction(() => document.querySelectorAll('.izquierda .bloque').length === 2); await pg.fill('.derecha input.codigo.corto', 'TEO'); await pg.keyboard.press('Enter'); await pg.waitForFunction(() => /^TEO/.test(document.querySelector('.titulo-ficha').textContent));
-        const b = (await doc(pg)).datos.bloques[1]; if (b.id !== 'TEO' || b.tipo !== 'test') return b; await pg.click('.derecha .cab-ficha >> text=⋯'); await pg.click('.menu >> text=Borrar…'); await ventana(pg, 'Borrar'); await pg.waitForFunction(() => document.querySelectorAll('.izquierda .bloque').length === 1);
+        const b = (await doc(pg)).datos.bloques[1]; if (b.id !== 'TEO' || b.tipo !== 'test') return b; await pg.click('.derecha .cab-ficha >> text=Opciones'); await pg.click('.menu >> text=Borrar…'); await ventana(pg, 'Borrar'); await pg.waitForFunction(() => document.querySelectorAll('.izquierda .bloque').length === 1);
     });
     await probar('enunciados: párrafos de los hechos y línea de tiempo', async () => {
         await pestana(pg, 'enunciados'); await escribir(pg, 0, 'Uno'); await pg.keyboard.press('Enter'); await pg.keyboard.press('Enter'); await pg.keyboard.type('Dos'); const p = (await doc(pg)).datos.enunciados[0].factBlocks[0].paragraphs; if (p.join('|') !== 'Uno|Dos') return p;
@@ -105,7 +105,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
 
     await probar('se guarda solo al parar, y al recargar sigue ahí por la misma pregunta', async () => {
-        await pg.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 12000 }); if (!/Guardado, sin publicar/.test(await pg.textContent('.cab-info')) || await pg.isVisible('.guardar')) return await pg.textContent('.cab-info'); pg.on('dialog', d => d.accept());
+        await pg.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 12000 }); if (!/Sin publicar/.test(await pg.textContent('.cab-info')) || await pg.isVisible('.guardar')) return await pg.textContent('.cab-info'); pg.on('dialog', d => d.accept());
         await pg.reload(); await pg.waitForSelector('.derecha', { timeout: 60000 }); const d = await doc(pg); return d.datos.config.titulo === 'TÍTULO DE PRUEBA' && !d.sucio && d.sel.pregunta === 1 && !await pg.$('dialog[open]') || d.sel;
     });
     await probar('si se cierra antes de que se guarde solo, queda el borrador', async () => {
@@ -120,25 +120,25 @@ module.exports = async function ({ navegador, BASE, registrar }) {
 
     let rama = '';
     await probar('publicar en una rama aparte: archivos, versión y web intacta', async () => {
-        await pg.click('.publicar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
+        await pg.click('.publicar'); await pg.click('dialog >> text=Dejarlo para revisar'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 3); await ventana(pg, 'Dejar para revisar'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
         rama = [...gh.refs.keys()].find(r => /^editor-\d{4}-\d\d-\d\d$/.test(r)); const d = datosDe(gh.leer(rama, 'supuestos/supuesto_3.html').toString()), v = r => /"v([\d.]+)"/.exec(gh.leer(r, 'config/version.js').toString())[1];
         const menu = gh.leer(rama, 'datos/supuestos-datos.js').toString(), uno = Object.keys(gh.archivos(rama)).filter(r => gh.archivos(rama)[r] !== gh.archivos(principal)[r]);
         return d.config.titulo === 'TÍTULO DE PRUEBA' && d.config.minutos === 45 && d.preguntas[0].imgs.length === 1 && menu.includes('TÍTULO DE PRUEBA') && gh.leer(rama, 'supuestos/img/supuesto_3/nomina-de-marzo.png').equals(PIXEL) && v(rama) !== v(principal) && uno.length === 4 && menu.charCodeAt(0) === 0xFEFF && gh.leer(principal, 'supuestos/supuesto_3.html').toString() === antes || uno;
     });
-    await probar('tras publicar, el supuesto figura como subido a su rama', async () => /Subido/.test(await pg.textContent('.cab-info')) && (await pg.textContent('.publicar')).trim() === 'Publicar');
+    await probar('tras publicar, el supuesto figura como subido a su rama', async () => /para revisar/.test(await pg.textContent('.cab-info')) && (await pg.textContent('.publicar')).trim() === 'Publicar');
     await probar('si en la rama ha cambiado lo mismo, no se pisa sin preguntar', async () => {
         await titulo(pg, 'OTRO TÍTULO'); await pg.keyboard.press('Control+S'); await guardado(pg); gh.cambiar(rama, { 'supuestos/supuesto_3.html': gh.leer(rama, 'supuestos/supuesto_3.html').toString().replace('TÍTULO DE PRUEBA', 'DE OTRA PERSONA') });
         await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); const marcado = await pg.isChecked('.archivo.choca input'); if (marcado) return 'venía marcado';
-        await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=Se van a sustituir cambios'); await ventana(pg, 'Cancelar'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return gh.leer(rama, 'supuestos/supuesto_3.html').toString().includes('DE OTRA PERSONA');
+        await pg.check('.archivo.choca input'); await ventana(pg, 'Dejar para revisar'); await pg.waitForSelector('dialog[open] >> text=Se van a sustituir cambios'); await ventana(pg, 'Cancelar'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return gh.leer(rama, 'supuestos/supuesto_3.html').toString().includes('DE OTRA PERSONA');
     });
     await probar('fusionado en GitHub, deja de contar como pendiente', async () => {
-        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Publicar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
-        gh.refs.set(principal, gh.refs.get(rama)); await menu(pg, 'Traer lo último de GitHub'); await pg.waitForFunction(() => /Igual que en GitHub/.test(document.querySelector('.cab-info').textContent)); return (await doc(pg)).datos.config.titulo === 'OTRO TÍTULO';
+        await pg.click('.publicar'); await pg.waitForSelector('.archivo.choca'); await pg.check('.archivo.choca input'); await ventana(pg, 'Dejar para revisar'); await ventana(pg, 'Publicar lo mío'); await pg.waitForSelector('dialog[open] >> text=Ver el cambio en GitHub'); await ventana(pg, 'Entendido');
+        gh.refs.set(principal, gh.refs.get(rama)); await menu(pg, 'Traer lo último publicado'); await pg.waitForFunction(() => /Publicado/.test(document.querySelector('.cab-info').textContent)); return (await doc(pg)).datos.config.titulo === 'OTRO TÍTULO';
     });
-    await probar('directo a la web pide confirmación y no crea otra rama', async () => {
-        await titulo(pg, 'DIRECTO'); await pg.keyboard.press('Control+S'); await guardado(pg); const n = gh.refs.size; await pg.click('.publicar'); await pg.click('text=/^Directo a la web/'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 2);
-        await ventana(pg, 'Publicar'); await pg.waitForSelector('dialog[open] >> text=sin pasar por otra rama'); await pg.click('dialog[open]:last-of-type .v-pie .principal'); await pg.waitForSelector('dialog[open] >> text=Los cambios están en camino'); await ventana(pg, 'Entendido');
-        return gh.refs.size === n && datosDe(gh.leer(principal, 'supuestos/supuesto_3.html').toString()).config.titulo === 'DIRECTO' && /Igual que en GitHub/.test(await pg.textContent('.cab-info'));
+    await probar('directo a la web: no pregunta otra vez, no crea otra rama y dice cómo volver atrás', async () => {
+        await titulo(pg, 'DIRECTO'); await pg.keyboard.press('Control+S'); await guardado(pg); const n = gh.refs.size; await pg.click('.publicar'); await pg.click('dialog >> text=Que salga en la web'); await pg.waitForFunction(() => document.querySelectorAll('.archivo input:checked').length === 2);
+        await ventana(pg, 'Publicar en la web'); await pg.waitForSelector('dialog[open] >> text=Volver atrás…'); await pg.waitForSelector('dialog[open] >> text=Los cambios están en camino'); await ventana(pg, 'Entendido');
+        return gh.refs.size === n && datosDe(gh.leer(principal, 'supuestos/supuesto_3.html').toString()).config.titulo === 'DIRECTO' && /Publicado/.test(await pg.textContent('.cab-info'));
     });
 
     await probar('supuesto nuevo: nombre, alta en el menú y lista', async () => {

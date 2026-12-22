@@ -69,9 +69,10 @@ export function color(valor, defecto, alCambiar, etiqueta) {
 
 /* Los textos de Python hablan de las pestañas numeradas del editor de escritorio; aquí se dice el apartado */
 const APARTADOS = ['', 'Examen', 'Examen', 'Enunciados', 'Preguntas', 'Ajustes', 'Avisos', 'Normas'];
-export const apartados = t => String(t).replace(/\((?:pestaña|apartado general de la pestaña) (\d)\)/g, (m, n) => '(' + APARTADOS[n] + ')').replace(/la pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»').replace(/pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»');
+export const apartados = t => String(t).replace(/\((?:pestaña|apartado general de la pestaña) (\d)\)/g, (m, n) => '(' + APARTADOS[n] + ')').replace(/la pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»').replace(/pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»')
+    .replace(/(la cita «[^»]*») no lleva ninguna norma conocida \(Normas\): no se enlazará al BOE/g, 'no reconozco la ley de $1: no tendrá enlace al BOE');
 
-/* ───────── avisos de una línea (salen sobre el título, en la cabecera) ───────── */
+/* ───────── avisos de una línea (salen sobre el título, en la cabecera; en el móvil, encima de la barra de abajo) ───────── */
 let espera;
 export function estado(texto, tipo) {
     const el = document.getElementById('estado'); if (!el) return;
@@ -114,19 +115,28 @@ export function pedir(titulo, texto, valor, si) {
 /* ───────── menú desplegable ───────── */
 let abierto = null;
 export function cerrarMenu() { if (abierto) { const a = abierto; abierto = null; a.el.remove(); a.b.setAttribute('aria-expanded', 'false'); } }
+/* Una fila {grupo, filas} es un título que se abre ahí mismo; al abrir uno se cierra el otro */
 export function menu(b, filas, opciones) {
     if (abierto && abierto.b === b) { cerrarMenu(); return; }
     cerrarMenu();
-    const el = h('div.menu', { role: 'menu', clase: (opciones && opciones.clase) || '' }, filas.filter(Boolean).map(f => f === '-' ? h('hr') : f.titulo ? h('p.menu-titulo', f.titulo) : boton([h('span', f.texto), f.tecla && h('kbd', f.tecla)], () => { cerrarMenu(); f.al(); }, Object.assign({ role: 'menuitem', clase: f.clase || '', disabled: !!f.apagado }, f.marcada === undefined ? {} : { role: 'menuitemcheckbox', 'aria-checked': String(!!f.marcada) }))));
+    const fila = f => !f ? null : f === '-' ? h('hr') : f.titulo ? h('p.menu-titulo', f.titulo) : f.grupo ? grupoDe(f) : boton([h('span', f.texto), f.tecla && h('kbd', f.tecla)], () => { cerrarMenu(); f.al(); }, Object.assign({ role: 'menuitem', clase: f.clase || '', disabled: !!f.apagado }, f.marcada === undefined ? {} : { role: 'menuitemcheckbox', 'aria-checked': String(!!f.marcada) }));
+    const grupoDe = f => {
+        const dentro = h('div.menu-dentro', { role: 'group', 'aria-label': f.grupo, hidden: true }, f.filas.map(fila)), t = boton([h('span', f.grupo), h('span.flecha', '▸')], () => { const abre = dentro.hidden; el.querySelectorAll('.menu-dentro').forEach(x => { x.hidden = true; x.previousSibling.setAttribute('aria-expanded', 'false'); }); dentro.hidden = !abre; t.setAttribute('aria-expanded', String(abre)); colocar(); if (abre) dentro.lastChild.scrollIntoView({ block: 'nearest' }); }, { clase: 'menu-grupo', 'aria-expanded': 'false', role: 'menuitem' });
+        return [t, dentro];
+    };
+    const el = h('div.menu', { role: 'menu', clase: (opciones && opciones.clase) || '' }, filas.map(fila));
     if (opciones && opciones.sinFoco) el.addEventListener('pointerdown', e => e.preventDefault());
     (b.closest('dialog') || document.body).append(el);
-    const r = b.getBoundingClientRect(), w = el.offsetWidth, a = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
-    el.style.top = (r.bottom + a + 8 > innerHeight && r.top > a + 8 ? r.top - a - 4 : Math.min(r.bottom + 4, Math.max(8, innerHeight - a - 8))) + 'px';
+    function colocar() {
+        const r = b.getBoundingClientRect(), w = el.offsetWidth, a = el.offsetHeight;
+        el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+        el.style.top = (r.bottom + a + 8 > innerHeight && r.top > a + 8 ? r.top - a - 4 : Math.min(r.bottom + 4, Math.max(8, innerHeight - a - 8))) + 'px';
+    }
+    colocar();
     abierto = { el, b }; b.setAttribute('aria-expanded', 'true');
     if (!(opciones && opciones.sinFoco)) { const p = el.querySelector('button:not(:disabled)'); if (p) p.focus(); }
     el.addEventListener('keydown', e => {
-        const l = [...el.querySelectorAll('button:not(:disabled)')], i = l.indexOf(document.activeElement);
+        const l = [...el.querySelectorAll('button:not(:disabled)')].filter(x => x.offsetParent), i = l.indexOf(document.activeElement);
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarMenu(); b.focus(); }
     });

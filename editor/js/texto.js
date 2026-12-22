@@ -312,6 +312,21 @@ export function barra() {
     el.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });      // no se pierde el cursor al pulsar
     barras.add(el); return el;
 }
+/* Al seleccionar con el ratón, la barra sale además junto a lo seleccionado. En las pantallas táctiles no: ahí ya sale el menú del móvil */
+let burbujita = null, pulsado = false; const CON_RATON = matchMedia('(hover: hover) and (min-width: 860px)');
+export function burbuja() {
+    if (burbujita) burbujita.remove(); burbujita = barra(); burbujita.classList.add('burbuja'); burbujita.hidden = true; document.body.append(burbujita);
+}
+function moverBurbuja() {
+    if (!burbujita) return; const c = cajaActiva(), s = getSelection();
+    if (pulsado || !CON_RATON.matches || !c || c.enCrudo || c.zona !== document.activeElement || c.nodo.closest('dialog') || !s.rangeCount || s.isCollapsed) { if (!pulsado) burbujita.hidden = true; return; }
+    const r = s.getRangeAt(0).getBoundingClientRect(); if (!r.width && !r.height) return; const fuera = c.nodo.closest('#cuerpo'), alto = fuera ? fuera.getBoundingClientRect() : { top: 0, bottom: innerHeight }; burbujita.hidden = r.bottom < alto.top || r.top > alto.bottom; if (burbujita.hidden) return;
+    const a = burbujita.offsetHeight, sube = r.top - a - 8, techo = alto.top + 56;      // debajo de la cabecera de la ficha
+    burbujita.style.left = Math.max(8, Math.min(r.left, innerWidth - burbujita.offsetWidth - 8)) + 'px'; burbujita.style.top = (sube >= techo ? sube : Math.min(r.bottom + 8, innerHeight - a - 8)) + 'px';
+}
+document.addEventListener('pointerdown', e => { if (burbujita && !burbujita.contains(e.target)) { pulsado = !!e.target.closest('.escribir'); if (!e.target.closest('.menu')) burbujita.hidden = true; } });
+document.addEventListener('pointerup', () => { pulsado = false; setTimeout(moverBurbuja); });
+document.addEventListener('scroll', () => moverBurbuja(), true); document.addEventListener('focusout', () => setTimeout(moverBurbuja));
 function refrescarBarras() {
     const c = cajaActiva(); let f = {};
     if (c && !c.enCrudo) { if (c.proximo) c.proximo.forEach(ap => { f[M.grupo(ap)] = ap; }); else { const { lineas, sel } = c.leer(); f = M.formatoEn(lineas, sel); } }
@@ -320,4 +335,4 @@ function refrescarBarras() {
         el.querySelectorAll('[data-g]').forEach(b => { const si = !!f[b.dataset.g]; b.classList.toggle('puesto', si); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(si)); });
     });
 }
-document.addEventListener('selectionchange', () => { const c = cajaActiva(); if (c && c.zona === document.activeElement) { if (c.proximo) { const { sel } = c.leer(), k = sel.a.l + ':' + sel.a.o; if (c.enProximo && c.enProximo !== k) c.proximo = null; c.enProximo = c.proximo ? k : null; } else c.enProximo = null; refrescarBarras(); } });
+document.addEventListener('selectionchange', () => { const c = cajaActiva(); if (c && c.zona === document.activeElement) { if (c.proximo) { const { sel } = c.leer(), k = sel.a.l + ':' + sel.a.o; if (c.enProximo && c.enProximo !== k) c.proximo = null; c.enProximo = c.proximo ? k : null; } else c.enProximo = null; refrescarBarras(); moverBurbuja(); } });
