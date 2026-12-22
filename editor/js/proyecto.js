@@ -222,6 +222,14 @@ export async function programar({ destino, rutas, mensaje, subirVersion, cuando,
 }
 export async function quitarProgramadas(l) { for (const f of l) await api.quitarProgramada(f.id); return mirarProgramadas(); }
 
+/* ───────── direcciones de prueba ───────── lo guardado aquí sin publicar, tal como está ahora: {id, archivos} para el servidor */
+export const sinPublicar = () => [...p.locales.values()].filter(x => x.sha !== huellaGitHub(x.ruta) && x.ruta !== VERSION);
+export async function mandarAPrueba(avance) {
+    const id = api.idNuevo(), l = sinPublicar();
+    for (const x of l) if (x.sha) { avance('Enviando ' + x.ruta.split('/').pop() + '…'); await (esImagen(x.ruta) ? api.programarArchivo(id, x.sha, base64(x.bytes), 'base64') : api.programarArchivo(id, x.sha, deBytes(x.bytes), 'utf-8')); }
+    return { id, archivos: l.map(x => ({ ruta: x.ruta, sha: x.sha })) };
+}
+
 /* Vuelve a dejar la web como estaba antes de publicar eso. Lo cambiado no se pierde: queda otra vez aquí, sin publicar */
 export async function volverAtras({ antes, commit, rama, version }) {
     const a = await api.arbol(rama), rutas = Object.keys(antes).filter(r => (a.archivos[r] || [null])[0] !== antes[r]);

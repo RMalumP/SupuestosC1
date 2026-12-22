@@ -25,7 +25,7 @@
      REPO           (texto)   usuario/repositorio
      ORIGENES       (texto)   webs desde las que se puede usar, separadas por comas
      GOOGLE_CLIENT_ID (texto, opcional) solo si cambia el «clientId» de config/sync-config.js
-     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar, lo programado, las plantillas propias y los intentos fallidos. Sin él solo entra la maestra
+     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar, lo programado, las plantillas propias, las direcciones de prueba y los intentos fallidos. Sin él solo entra la maestra
    Pasos completos en servidor/LEEME-EDITOR.md.
 
    Rutas (todas menos «/», «/editor» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
@@ -74,6 +74,11 @@
    Plantillas propias (un enunciado, un bloque o una pregunta guardados para otra vez). Las ven todos los que tienen cuenta:
      GET  /plantillas                  → {plantillas: [{id, que, titulo, detalle, nombre, mia, fecha}]}      GET /plantillas?id=…  → su contenido
      POST /plantillas        {id, que, titulo, detalle, datos}      POST /plantillas/quitar  {id}
+   Direcciones de prueba: la web con otra versión o con supuestos ocultos a la vista, con PIN o sin él. Solo las lleva la maestra:
+     GET  /pruebas                     → {pruebas: [{n, activa, nombre, pin, rama, ocultos, capa, fecha}], ramas: [nombre]}
+     POST /pruebas           {n, activa, nombre, pin, rama, ocultos: "todos" | [supuesto], capa?: null | {id, archivos: [{ruta, sha}]}}  → la dirección
+                                       («capa»: cambios sin publicar que se ven solo ahí; antes se mandan con /programar/archivo)
+     GET  /prueba1/… a /prueba5/…      la web de prueba. Es lo único, con «/», que se ve sin sesión: basta la dirección y, si tiene, su PIN
 ════════════════════════════════════════════════════════════════ */
 const API = 'https://api.github.com';
 const SESION_CORTA = 12 * 3600, SESION_LARGA = 30 * 24 * 3600;      // segundos
@@ -723,6 +728,110 @@ async function quitarPlantilla(env, persona, b) {
     if (!x.mia) throw new Fallo(403, 'permiso', 'Esa plantilla es de otra persona.'); await env.ALMACEN.delete('t:' + b.id); return { quitada: b.id };
 }
 
+/* ───────── direcciones de prueba ─────────
+     x:N          qué se ve en /pruebaN y con qué PIN
+     b:ID:HUELLA  los archivos sin publicar que se le hayan puesto (como en lo programado)
+   Se sirve la web de una rama, retocada: con los supuestos ocultos elegidos a la vista y sin mandar nada fuera. Va
+   en la dirección de este servidor, así que lo que se guarda en el navegador no se mezcla con el progreso de verdad. */
+const PRUEBAS = 5, PIN_DIAS = 7, MAX_CAPA = 60, SIN_NADA = { activa: false, nombre: '', pin: '', rama: '', ocultos: [], capa: null, fecha: 0 };
+const TIPOS_WEB = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff2: 'font/woff2' };
+const tipoWeb = ruta => TIPOS_WEB[(/\.(\w+)$/.exec(ruta) || [])[1]];
+const FUERA_DE_PRUEBA = /^(\.|editor\/|Py\/|servidor\/|tests\/|node_modules\/|package|404\.html$|sw\.js$)/;      // sin «sw.js» no queda copia en el aparato cuando se apaga la dirección
+const leerPrueba = async (env, n) => Object.assign({ n }, SIN_NADA, n >= 1 && n <= PRUEBAS && env.ALMACEN ? await env.ALMACEN.get('x:' + n, 'json') : null);
+
+async function pruebas(env) {
+    conAlmacen(env); const publicada = await principal(env), [l, refs] = await Promise.all([Promise.all(Array.from({ length: PRUEBAS }, (_, i) => leerPrueba(env, i + 1))), githubJson(env, '/branches?per_page=100')]);
+    return { pruebas: l, ramas: refs.map(r => r.name).filter(r => r !== publicada) };
+}
+async function ponerPrueba(env, b) {
+    conAlmacen(env); const n = b.n, pin = String(b.pin || '').trim(), rama = String(b.rama || ''), ocultos = b.ocultos === 'todos' ? 'todos' : b.ocultos;
+    if (!Number.isInteger(n) || n < 1 || n > PRUEBAS) throw new Fallo(400, 'prueba', 'Esa dirección de prueba no existe.');
+    if (pin && !/^\d{4,8}$/.test(pin)) throw new Fallo(400, 'pin', 'El PIN tiene que tener entre 4 y 8 cifras.');
+    if (ocultos !== 'todos' && !(Array.isArray(ocultos) && ocultos.length <= 200 && ocultos.every(x => /^[\w-]{1,80}$/.test(x)))) throw new Fallo(400, 'ocultos', 'No se entiende qué supuestos ocultos se quieren ver.');
+    if (rama && !await cabeza(env, rama)) throw new Fallo(404, 'no_existe', 'La versión «' + rama + '» ya no existe.');
+    const antes = await leerPrueba(env, n); let { capa } = antes;
+    if (b.capa !== undefined) {
+        const l = b.capa && b.capa.archivos;
+        if (b.capa && !(ID.test(b.capa.id || '') && Array.isArray(l) && l.length && l.length <= MAX_CAPA && l.every(a => a && permitida(a.ruta) && (a.sha === null || HUELLA.test(a.sha || ''))))) throw new Fallo(400, 'capa', 'No se entienden los cambios que se quieren probar.');
+        capa = b.capa ? { id: b.capa.id, fecha: Date.now(), archivos: l.map(a => ({ ruta: a.ruta, sha: a.sha })) } : null;
+    }
+    const f = { n, activa: b.activa === true, nombre: recortar(b.nombre, 60), pin, rama, ocultos, capa, fecha: Date.now() }; await env.ALMACEN.put('x:' + n, JSON.stringify(f));
+    if (antes.capa && (!capa || capa.id !== antes.capa.id)) await quitarBultos(env, { id: antes.capa.id, cambios: antes.capa.archivos });
+    return f;
+}
+
+/* Lo que se pide a GitHub se recuerda en la caché de Cloudflare (en las pruebas no la hay): una página son muchos archivos */
+async function recordado(sitio, clave, segundos, pide) {
+    const cache = typeof caches === 'undefined' ? null : caches.default, k = sitio + '/_recordado/' + clave;
+    const hay = cache && await cache.match(k); if (hay) return hay.arrayBuffer();
+    const x = await pide(), cuerpo = typeof x === 'string' ? enc.encode(x) : x;
+    if (cache) await cache.put(k, new Response(cuerpo, { headers: { 'Cache-Control': 'max-age=' + segundos } })); return cuerpo;
+}
+/* Todos los archivos de una rama con su huella. Un cambio en ella se ve en medio minuto */
+async function archivosDe(env, sitio, rama) {
+    const commit = dec.decode(await recordado(sitio, 'rama/' + encodeURIComponent(rama), 30, async () => { const c = await cabeza(env, rama); if (!c) throw new Fallo(404, 'no_existe', 'La versión que se iba a probar ya no existe.'); return c; }));
+    return JSON.parse(dec.decode(await recordado(sitio, 'arbol/' + commit, DIA, async () => {
+        const j = await githubJson(env, '/git/trees/' + commit + '?recursive=1'), a = {}; j.tree.forEach(t => { if (t.type === 'blob' && tipoWeb(t.path) && !FUERA_DE_PRUEBA.test(t.path)) a[t.path] = t.sha; }); return JSON.stringify(a);
+    })));
+}
+
+const escapar = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+/* «form-action» y «connect-src» impiden que un examen de prueba llegue a la hoja de resultados o a las impugnaciones, sea cual sea la versión */
+const CAB_PRUEBA = Object.assign({}, CABECERAS, { 'Referrer-Policy': 'same-origin', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "form-action 'self'; connect-src 'self' https://api.github.com; worker-src 'none'; manifest-src 'none'; base-uri 'none'; frame-ancestors 'self'" });
+function hoja(estado, titulo, cuerpo) {
+    return new Response('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapar(titulo) + '</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.5 system-ui,sans-serif;background:light-dark(#f3ece4,#1d1511);color:light-dark(#2b2118,#f3ece4)}main{box-sizing:border-box;width:min(400px,100% - 32px);padding:28px 24px;border-radius:16px;background:light-dark(#fffef9,#2b2019);box-shadow:0 8px 30px rgba(0,0,0,.18)}h1{font-size:1.35rem;margin:0 0 8px}p{margin:0 0 14px}label{display:block;font-weight:700;margin:0 0 6px}input,button{box-sizing:border-box;width:100%;min-height:50px;border-radius:10px;font:inherit}input{border:1px solid #8a6f5c;padding:0 14px;font-size:1.5rem;letter-spacing:.3em;text-align:center;background:transparent;color:inherit}button{margin-top:14px;border:0;background:#2f6f93;color:#fff;font-weight:700;cursor:pointer}a{color:light-dark(#2f6f93,#8fc4d9)}.mal{color:light-dark(#8b1a1a,#ffb4a8);font-weight:700}</style><main><h1>' + escapar(titulo) + '</h1>' + cuerpo + '</main></html>', { status: estado, headers: Object.assign({ 'Content-Type': TIPOS_WEB.html }, CAB_PRUEBA) });
+}
+const hojaPin = (f, a, mal, estado) => hoja(estado || 401, f.nombre || 'Página de prueba ' + f.n, '<form method="post" action="/prueba' + f.n + '/pin"><p>Esta página de prueba pide un PIN.</p><label for="pin">PIN</label><input id="pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="8" required autofocus' + (mal ? ' aria-describedby="mal"' : '') + '><input type="hidden" name="a" value="' + escapar(a) + '">' + (mal ? '<p class="mal" id="mal" role="alert" style="margin:12px 0 0">' + escapar(mal) + '</p>' : '') + '<button>Entrar</button></form>');
+const irse = (a, cab) => new Response(null, { status: 303, headers: Object.assign({}, CAB_PRUEBA, { Location: a }, cab) });
+/* Haber acertado el PIN queda firmado en una «cookie» de esa dirección; al cambiar el PIN deja de valer */
+const firmaPin = async (env, f, hasta) => b64u(await hmac(env, 'prueba', f.n + '\n' + f.pin + '\n' + hasta));
+async function conPin(env, f, req) {
+    const m = new RegExp('(?:^|;\\s*)prueba' + f.n + '=(\\d{10})\\.([\\w-]{43})(?:;|$)').exec(req.headers.get('Cookie') || '');
+    return !!m && +m[1] > Date.now() / 1000 && mismaClave(m[2], await firmaPin(env, f, m[1]));
+}
+async function mirarPin(req, env, f) {
+    if (+req.headers.get('Content-Length') > 2000) throw new Fallo(413, 'grande', 'Eso no es un PIN.');
+    const b = new URLSearchParams((await req.text()).slice(0, 2000)), a = /^\/[\w./-]{0,200}$/.test(b.get('a') || '') ? b.get('a') : '/', deIp = 'prueba ' + f.n + ' ' + desdeDonde(req), deTodos = 'prueba ' + f.n;
+    let x, y; try { [x, y] = [await leerFallos(env, deIp, MAX_FALLOS), await leerFallos(env, deTodos, MAX_FALLOS_CUENTA)]; } catch (e) { return hojaPin(f, a, e.message, e.estado); }
+    if (!f.pin || await mismaClave((b.get('pin') || '').trim(), f.pin)) {
+        await olvidarFallos(env, deIp, x); const hasta = Math.floor(Date.now() / 1000) + PIN_DIAS * DIA;
+        return irse('/prueba' + f.n + a, { 'Set-Cookie': 'prueba' + f.n + '=' + hasta + '.' + await firmaPin(env, f, hasta) + '; Path=/prueba' + f.n + '; Max-Age=' + PIN_DIAS * DIA + '; HttpOnly; Secure; SameSite=Lax' });
+    }
+    await anotarFallo(env, deIp, x); await anotarFallo(env, deTodos, y); return hojaPin(f, a, 'Ese PIN no es.');
+}
+/* En el menú hay una línea por supuesto: a los elegidos se les quita «oculto» */
+export const descubrir = (menu, cuales) => menu.split('\n').map(x => { const m = /^\s*\{.*"archivo":\s*"([\w-]+)".*\},?\s*$/.exec(x); return m && (cuales === 'todos' || cuales.includes(m[1])) ? x.replace(/,\s*"oculto":\s*true/, '').replace(/"oculto":\s*true\s*,\s*/, '') : x; }).join('\n');
+function retocar(f, ruta, t) {
+    if (ruta === MENU) return descubrir(t, f.ocultos);
+    if (ruta === 'config/sync-config.js') return t + '\nif (window.SUPC1_SYNC) { window.SUPC1_SYNC.clientId = ""; window.SUPC1_SYNC.editor = ""; }      // página de prueba: ni Drive ni botón «Editar»\n';
+    if (ruta === 'config/telemetria-config.js') return t + '\nif (window.SUPC1_TELEMETRIA) window.SUPC1_TELEMETRIA.activa = false;      // página de prueba\n';
+    if (!/\.html$/.test(ruta)) return t;
+    return t.replace(/<body[^>]*>/i, x => x + '\n<div id="barra-prueba" role="note" style="position:relative;z-index:1;padding:7px 60px;background:#ffd54a;color:#2b2118;font:600 14px/1.35 system-ui,sans-serif;text-align:center">Prueba ' + f.n + (f.nombre ? ' · ' + escapar(f.nombre) : '') + '<span style="font-weight:400"> · Nada de lo que hagas aquí se envía ni cuenta en tu progreso</span></div>'
+        /* si la página empieza con una cabecera fija, la barra va debajo: encima la descolocaría */
+        + '<script>document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("barra-prueba"),c=b.nextElementSibling;while(c&&/^(SCRIPT|STYLE)$/.test(c.tagName))c=c.nextElementSibling;if(c&&/sticky|fixed/.test(getComputedStyle(c).position))c.after(b)})</script>');
+}
+async function servirPrueba(req, env, url, m) {
+    const f = await leerPrueba(env, +m[1]), base = '/prueba' + f.n, resto = m[2] || '/', aLaWeb = '<p><a href="' + escapar(origenes(env)[0] || '/') + '">Ir a la web</a></p>';
+    if (!f.activa) return hoja(404, 'Esta página de prueba no está en marcha', '<p>Puede que ya haya terminado la prueba.</p>' + aLaWeb);
+    if (url.pathname !== base + resto) return irse(base + resto + url.search);                     // «/Prueba1», o sin la barra final
+    if (req.method === 'POST' && resto === '/pin') return mirarPin(req, env, f);
+    if (!['GET', 'HEAD'].includes(req.method)) return hoja(405, 'Eso no se puede hacer aquí', aLaWeb);
+    let ruta; try { ruta = decodeURIComponent(resto.slice(1)); } catch (e) { ruta = '?'; } if (!ruta || ruta.endsWith('/')) ruta += 'index.html';
+    if (f.pin && !await conPin(env, f, req)) return /\.html$/.test(ruta) || !tipoWeb(ruta) ? hojaPin(f, resto === '/pin' ? '/' : resto) : new Response('Falta el PIN', { status: 401, headers: CAB_PRUEBA });
+    const hay = await archivosDe(env, url.origin, f.rama || await principal(env)), puesta = f.capa && f.capa.archivos.find(a => a.ruta === ruta), sha = puesta ? puesta.sha : hay[ruta];
+    if (!sha && hay[ruta + '/index.html']) return irse(base + '/' + ruta + '/');
+    if (!sha) return hoja(404, 'Esa página no está en esta prueba', '<p><a href="' + base + '/">Volver al menú</a></p>');
+    const marca = sha + '-' + f.fecha, cab = Object.assign({}, CAB_PRUEBA, { 'Content-Type': tipoWeb(ruta), 'Cache-Control': 'private, no-cache', ETag: '"' + marca + '"' });
+    if ((req.headers.get('If-None-Match') || '').includes(marca)) return new Response(null, { status: 304, headers: cab });
+    let cuerpo;
+    if (puesta) {
+        const x = await env.ALMACEN.get('b:' + f.capa.id + ':' + sha, 'json'); if (!x) throw new Fallo(404, 'falta_archivo', 'No se encuentra ' + nombreDe(ruta) + ' en el servidor. Vuelve a poner tus cambios en esta prueba desde el editor.');
+        cuerpo = x.encoding === 'base64' ? Uint8Array.from(atob(x.content), c => c.charCodeAt(0)) : enc.encode(x.content);
+    } else cuerpo = await recordado(url.origin, 'archivo/' + sha, 30 * DIA, async () => (await github(env, '/git/blobs/' + sha, { crudo: true })).arrayBuffer());
+    if (/\.(html|js)$/.test(ruta)) cuerpo = retocar(f, ruta, new TextDecoder('utf-8', { ignoreBOM: true }).decode(cuerpo));
+    return new Response(req.method === 'HEAD' ? null : cuerpo, { status: 200, headers: cab });
+}
+
 async function atender(req, env, url, cors) {
     const ruta = url.pathname, q = url.searchParams, metodo = req.method;
     const falta = faltaConfiguracion(env);
@@ -736,6 +845,11 @@ async function atender(req, env, url, cors) {
         if (metodo === 'GET' && ruta === '/cuentas') return json(await listarCuentas(env), 200, cors);
         const que = metodo === 'POST' && { '/cuentas': crearCuenta, '/cuentas/cambiar': cambiarCuenta, '/cuentas/borrar': borrarCuenta }[ruta];
         if (que) return json(await que(env, await leerJson(req, 4096)), 200, cors);
+    }
+    if (ruta === '/pruebas') {
+        if (!persona.maestra) throw new Fallo(403, 'permiso', 'Solo la cuenta maestra puede llevar las direcciones de prueba.');
+        if (metodo === 'GET') return json(await pruebas(env), 200, cors);
+        if (metodo === 'POST') return json(await ponerPrueba(env, await leerJson(req, 65536)), 200, cors);
     }
     if (ruta.startsWith('/envios')) {
         if (!persona.maestra) throw new Fallo(403, 'permiso', 'Solo la cuenta maestra revisa lo que mandan los editores.');
@@ -788,6 +902,10 @@ export default {
             return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Servidor del editor</title><p style="font:16px sans-serif;margin:2em">'
                 + (falta.length ? 'Servidor del editor: falta configurar ' + falta.join(', ') + '.' : 'Servidor del editor: funciona.') + '</p>',
             { status: falta.length ? 500 : 200, headers: Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, CABECERAS) });
+        }
+        const prueba = /^\/prueba(\d{1,3})(\/.*)?$/i.exec(url.pathname);
+        if (prueba) {
+            try { return await servirPrueba(req, env, url, prueba); } catch (e) { return hoja(e instanceof Fallo ? e.estado : 500, 'La página de prueba ha fallado', '<p>' + escapar(e instanceof Fallo ? e.message : 'Prueba otra vez en un minuto.') + '</p>'); }
         }
         const origen = req.headers.get('Origin') || '';
         if (!origenes(env).includes(origen)) return json({ error: 'origen', mensaje: 'Esta web no puede usar el servidor del editor.' }, 403);

@@ -30,6 +30,7 @@ import { papelera } from './papelera.js';
 import { banco } from './banco.js';
 import { plantillas } from './plantillas.js';
 import { calendario } from './calendario.js';
+import { pruebas } from './pruebas.js';
 import { leyes } from './leyes.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
@@ -112,7 +113,7 @@ function filasMenu() {
             { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, { texto: 'Descargar en un solo archivo…', al: util.autonomo },
             doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
         { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
-        { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro) }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Calendario…', al: calendario },
+        { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro) }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Calendario…', al: calendario }, api.quien().maestra && { texto: 'Direcciones de prueba…', al: pruebas },
         { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => archivo.nuevo() }, { texto: 'Traer lo último publicado', al: () => archivo.traer() }, '-', ...(hay ? [] : preferencias.filas.slice(0, 2)),
         { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
 }

@@ -48,6 +48,7 @@ function crearGitHub(opciones) {
         let m;
         if (metodo === 'GET') {
             if (r === '') return json({ default_branch: o.principal });
+            if (r === '/branches') return json([...refs.keys()].map(name => ({ name })));
             if ((m = /^\/git\/matching-refs\/heads\/(.*)$/.exec(r))) return json([...refs].filter(([n]) => n.startsWith(m[1])).map(([n, s]) => ({ ref: 'refs/heads/' + n, object: { sha: s } })));
             if ((m = /^\/git\/ref\/heads\/(.+)$/.exec(r))) return refs.has(m[1]) ? json({ object: { sha: refs.get(m[1]) } }) : json({ message: 'Not Found' }, 404);
             if ((m = /^\/git\/commits\/(\w+)$/.exec(r))) return commits.has(m[1]) ? json({ tree: { sha: commits.get(m[1]).arbol } }) : json({}, 404);
@@ -99,12 +100,12 @@ function crearAlmacen() {
 }
 
 /* Los archivos del proyecto que ve el editor, más uno que NO debe ver */
-function archivosDelProyecto(raiz) {
+function archivosDelProyecto(raiz, carpetas) {
     const res = { 'index.html': 'portada' };
     const mirar = d => fs.readdirSync(path.join(raiz, d), { withFileTypes: true }).forEach(e => {
         const r = d + '/' + e.name; if (e.isDirectory()) mirar(r); else res[r] = fs.readFileSync(path.join(raiz, r));
     });
-    ['supuestos', 'datos', 'config'].forEach(mirar);
+    (carpetas || ['supuestos', 'datos', 'config']).forEach(mirar);
     return res;
 }
 module.exports = { crearGitHub, crearAlmacen, archivosDelProyecto, huella };

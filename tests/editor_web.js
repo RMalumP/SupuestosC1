@@ -34,7 +34,8 @@ async function montar(navegador, BASE, opciones) {
         if (u.origin === origen || u.protocol === 'blob:' || u.protocol === 'data:') return r.continue();
         if (u.href.startsWith(CDN)) { const f = path.join(PYODIDE, u.pathname.split('/').pop()); return r.fulfill({ status: 200, contentType: TIPOS[path.extname(f)], headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(f) }); }
         if (u.origin === API) {
-            const cuerpo = p.postDataBuffer(), s = await servidor.fetch(new Request(u, { method: p.method(), headers: Object.assign({}, p.headers(), { origin: origen, 'cf-connecting-ip': '10.0.0.1' }), body: cuerpo && cuerpo.length ? cuerpo : undefined }), env);
+            const cuerpo = p.postDataBuffer(), s = await servidor.fetch(new Request(u, { method: p.method(), headers: Object.assign({}, await p.allHeaders(), { origin: origen, 'cf-connecting-ip': '10.0.0.1' }), body: cuerpo && cuerpo.length ? cuerpo : undefined, redirect: 'manual' }), env);
+            if (s.status === 303) return r.fulfill(Object.assign(irA(s.headers.get('Location')), { headers: s.headers.has('Set-Cookie') ? { 'Set-Cookie': s.headers.get('Set-Cookie') } : {} }));
             return r.fulfill({ status: s.status, headers: Object.fromEntries(s.headers), body: Buffer.from(await s.arrayBuffer()) });
         }
         if (u.origin === SESION) {

@@ -131,6 +131,28 @@ A saber:
 - Si GitHub no contesta, se intenta otra vez durante seis horas.
 - En **Calendario** se cambia la hora o se quita. Lo escrito no se pierde.
 
+## Direcciones de prueba
+
+Hay cinco: `https://supuestosc1.com/prueba1` a `/prueba5`. Se llevan en el editor, en **Direcciones de prueba**
+(solo la cuenta maestra). No hay que configurar nada más en Cloudflare que tener el servidor al día. Cada una se
+enciende y se apaga por separado, tiene **su PIN** (de 4 a 8 cifras) **o ninguno**, y enseña la web con lo que elijas:
+
+- **Otra versión de la web**: una rama de GitHub, para probar una función nueva antes de publicarla.
+- **Supuestos ocultos**: los que marques, o todos, salen en su menú.
+- **Lo que tienes sin publicar**: se guarda una copia en el almacén del servidor y se ve solo ahí.
+
+A saber:
+
+- **El PIN cierra esa dirección, no GitHub.** El repositorio es público: un supuesto oculto que ya está subido, o
+  una rama, los encuentra quien los busque allí. Lo que no debe ver nadie todavía, ponlo «sin publicar».
+- Al entrar se pasa a `editor-api.supuestosc1.com/prueba1/`. Así lo que se guarda al hacer un examen no se mezcla con
+  el progreso de verdad. Tampoco se manda nada: ni resultados, ni impugnaciones, ni la copia de Google Drive.
+  La página de los supuestos dice «enviado» como siempre, pero no llega.
+- El PIN se recuerda siete días en cada aparato. Si lo cambias, hay que volver a escribirlo. Cinco fallos seguidos
+  (o veinte entre todos) hacen esperar 15 minutos.
+- Encender, apagar o cambiar algo puede tardar un minuto en notarse.
+- El editor no se abre dentro de una prueba, y ahí la web no se instala ni funciona sin conexión.
+
 ## Poner al día el servidor
 
 Cuando cambia `servidor/editor-worker.mjs` hay que volver a pegarlo: en Cloudflare, el servidor
@@ -147,6 +169,7 @@ faltan solo estas cosas:
   servidor se los pide al servicio de datos abiertos del BOE, que es público y no necesita contraseña. Sin
   esto, queda el enlace para abrir el artículo en boe.es.
 - **Publicar a una hora**: además hay que poner el reloj (justo aquí encima).
+- **Direcciones de prueba** (justo aquí encima): sin esto, `/prueba1` no se abre.
 - **Plantillas propias**: los enunciados, bloques y preguntas que guardas para otra vez. Van al almacén.
 - **Pendiente**: las notas que han puesto los demás en todos los supuestos (sin esto salen solo las de ese
   navegador; lo demás sí sale).
