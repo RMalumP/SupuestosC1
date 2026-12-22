@@ -11,7 +11,7 @@ import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
 
-export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ramas: [], locales: new Map(), quien: api.quien(), envio: null, envios: [] };
+export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ramas: [], locales: new Map(), quien: api.quien(), envio: null, envios: [], programadas: null };
 const ENVIO = 'envío', enviado = ruta => p.quien.propone && p.envio ? p.envio.archivos[ruta] : undefined;      // no puede ser el nombre de una rama
 const enPython = new Map();                                           // ruta → huella de lo que tiene Python en su copia
 const DE_TEXTO = r => /^supuestos\/[^/]+\.html$/.test(r) || /^datos\/[^/]+\.js$/.test(r) || r === 'config/version.js' || r === 'config/impugnaciones-config.js';
@@ -116,14 +116,14 @@ export async function descartarSupuesto(ruta) {
 }
 /* GitHub ha cambiado un archivo que aquí también está cambiado */
 export const chocaAlAbrir = ruta => { const x = p.locales.get(ruta); return !!x && x.base !== huellaGitHub(ruta) && !Object.values(x.subido || {}).includes(huellaGitHub(ruta)); };
-export const estadoDe = ruta => { const x = p.locales.get(ruta), f = enviado(ruta); if (x && p.quien.propone) return f && f.sha === x.sha ? 'subido' : 'pendiente'; return !x ? '' : Object.values(x.subido || {}).includes(x.sha) ? 'subido' : 'pendiente'; };
+export const estadoDe = ruta => { const x = p.locales.get(ruta), f = enviado(ruta); if (x && p.quien.propone) return f && f.sha === x.sha ? 'subido' : 'pendiente'; return !x ? '' : programadoDe(ruta) ? 'programado' : Object.values(x.subido || {}).includes(x.sha) ? 'subido' : 'pendiente'; };
 
 /* ───────── publicar ───────── */
 export function destinos() {
     if (p.quien.propone) return [{ clave: 'envio', rama: ENVIO }];
     const d = [{ clave: 'dia', rama: ramaDia() }];
     if (p.rama !== p.principal && p.rama !== ramaDia()) d.push({ clave: 'actual', rama: p.rama });
-    return p.quien.directo ? d.concat({ clave: 'principal', rama: p.principal }) : d;
+    return p.quien.directo ? d.concat({ clave: 'principal', rama: p.principal }, p.programadas && (hayReloj() || p.quien.maestra) ? { clave: 'hora', rama: p.principal, apagado: !hayReloj() } : []) : d;
 }
 /* Cómo está la rama donde se va a publicar: {nueva, commit, archivos}. Una rama del día que no existe sale de la publicada. */
 export async function mirar(rama) {
@@ -186,6 +186,42 @@ export async function publicar({ destino, rutas, mensaje, subirVersion, avance }
     if (destino.rama === p.rama) await actualizar(p.rama);
     return Object.assign(r, { version, antes });
 }
+/* ───────── publicar a una hora ─────────
+   Lo programado se queda en el servidor, que lo saca a su hora aunque no haya nadie con el editor abierto.
+   p.programadas: {reloj, programadas}, o null si el servidor es de antes y no sabe. */
+const DE = 'programado:';
+export const esperan = () => (p.programadas ? p.programadas.programadas : []).filter(x => x.estado === 'espera');
+export const hayReloj = () => !!p.programadas && p.programadas.reloj > Date.now() - 3 * 3600000;
+export const programadoDe = ruta => { const x = p.locales.get(ruta), k = x && Object.keys(x.subido || {}).find(y => y.startsWith(DE) && x.subido[y] === x.sha), f = k && esperan().find(y => DE + y.id === k); return f || null; };
+export async function mirarProgramadas() {
+    try { p.programadas = await api.programadas(); } catch (e) { if (['ruta', 'sin_almacen'].includes(e.codigo)) p.programadas = null; else throw e; }
+    const vivas = new Set(esperan().map(x => DE + x.id)), hechas = new Set((p.programadas ? p.programadas.programadas : []).filter(x => x.estado === 'hecha').map(x => DE + x.id));
+    for (const x of p.locales.values()) {                                 // lo que ya salió, se quitó o falló deja de estar «programado»
+        const viejas = Object.keys(x.subido || {}).filter(k => k.startsWith(DE) && !vivas.has(k)); if (!viejas.length) continue;
+        x.subido = Object.assign({}, x.subido); viejas.forEach(k => { if (hechas.has(k)) x.subido[p.principal] = x.subido[k]; delete x.subido[k]; }); await almacen.poner('locales', x);
+    }
+    return p.programadas;
+}
+/* Lo programado antes con los mismos supuestos: {sobran, estorban}. Lo que solo trae archivos de estos sobra; lo demás hay que mirarlo */
+export function yaProgramado(rutas) {
+    const propias = f => f.archivos.filter(r => !JUNTABLES.includes(r)), l = esperan().filter(f => f.archivos.some(r => rutas.includes(r) && !JUNTABLES.includes(r)));
+    return { sobran: l.filter(f => f.mia && propias(f).every(r => rutas.includes(r))), estorban: l.filter(f => !f.mia || !propias(f).every(r => rutas.includes(r))) };
+}
+export async function programar({ destino, rutas, mensaje, subirVersion, cuando, avance }) {
+    const id = api.idNuevo(), lista = rutas.map(r => p.locales.get(r)).filter(Boolean), cambios = [], sobran = yaProgramado(rutas).sobran;
+    for (const x of lista) {
+        const y = destino.juntos[x.ruta] || x, base = (destino.archivos[x.ruta] || [null])[0], sha = x.sha ? y.sha : null; if (sha === base) continue;
+        if (sha) { avance('Enviando ' + x.ruta.split('/').pop() + '…'); await (esImagen(x.ruta) ? api.programarArchivo(id, sha, base64(y.bytes), 'base64') : api.programarArchivo(id, sha, deBytes(y.bytes), 'utf-8')); }
+        cambios.push({ ruta: x.ruta, sha, base });
+    }
+    if (!cambios.length) return null;
+    avance('Programando…'); const f = await api.programar({ id, cuando, mensaje, version: !!subirVersion, cambios });
+    for (const x of lista) { x.subido = Object.assign({}, x.subido, { [DE + id]: x.sha }); await almacen.poner('locales', x); }
+    for (const s of sobran) await api.quitarProgramada(s.id);
+    await mirarProgramadas(); return f;
+}
+export async function quitarProgramadas(l) { for (const f of l) await api.quitarProgramada(f.id); return mirarProgramadas(); }
+
 /* Vuelve a dejar la web como estaba antes de publicar eso. Lo cambiado no se pierde: queda otra vez aquí, sin publicar */
 export async function volverAtras({ antes, commit, rama, version }) {
     const a = await api.arbol(rama), rutas = Object.keys(antes).filter(r => (a.archivos[r] || [null])[0] !== antes[r]);

@@ -1279,6 +1279,20 @@
        resultados. «Apuntar un fallo» lo deja como nota en la pregunta que tienes delante.
      · Arreglo rápido: en la web, el botón ✏️ de un examen abre solo la pregunta que tienes delante,
        para corregirla y publicarla. Con «Editor entero» se ve todo lo demás.
+     · «Banco de preguntas…» (menú y portada): las de todos los supuestos en una lista, sin repetidas.
+       Se busca por palabras (también en las respuestas y la motivación), se marcan y se añaden al
+       supuesto abierto o empiezan uno nuevo. Las de un caso práctico traen su enunciado.
+     · Plantillas propias: en un enunciado, un bloque o una pregunta, «Opciones» → «Guardar como
+       plantilla…». Se ponen en cualquier supuesto con «De plantilla…» o desde Menú → Herramientas.
+       Las ven todos los editores; cada uno quita las suyas y la cuenta maestra, cualquiera.
+     · «Que salga solo a una hora», al publicar: sale aunque no haya nadie con el editor abierto.
+       Si entretanto ha cambiado en la web lo mismo, no se pisa: no sale, y la portada lo avisa.
+     · «Calendario» (menú y portada): lo publicado cada día y lo que saldrá solo, donde se cambia de
+       hora o se quita.
+     · Dictar (🎤 en la barra de formato): escribe lo que dices donde está el cursor. La puntuación
+       se dice: «coma», «punto y seguido», «punto y aparte», «dos puntos», «abrir paréntesis»…
+       En Chrome, la voz la convierte en texto un servidor de Google. Si no se ve el 🎤, ese
+       navegador no sabe.
      · «Solo la ficha» (Alt+C): sin la lista ni «Así se ve».
 
   EL BOTÓN «EDITAR» DE LA WEB

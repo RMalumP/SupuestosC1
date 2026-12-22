@@ -5,7 +5,7 @@ import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import { doc, avisar as avisarDoc } from './documento.js';
 import * as api from './api.js';
-import { guardar, nombreDe, abrir } from './archivo.js';
+import { guardar, nombreDe, abrir, cuandoSale } from './archivo.js';
 import { rapido } from './aspecto.js';
 
 const TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
@@ -16,6 +16,8 @@ function sugerir(l) {
     return 'Actualizo ' + l.length + ' archivos (' + n('nuevo') + ' nuevos, ' + n('modificado') + ' modificados, ' + n('borrado') + ' borrados)';
 }
 
+/* Una fecha como la quiere el campo «datetime-local»: en la hora de aquí, no en la de Greenwich */
+export const paraCampo = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 /* Se mira cada vez, no al cargar la página: entonces todavía no se sabe quién va a entrar */
 const luego = () => api.quien().maestra ? 'La web no cambia hasta que la pases tú, en «Editores».' : 'La web no cambia hasta que lo revise quien la lleva.';
 
@@ -24,12 +26,13 @@ export async function publicar() {
     if (doc.sucio || doc.solo) { if (!await guardar({ callado: true })) return; }      // el guardado automático no quita las imágenes que sobran ni avisa de los errores
     if (!proyecto.p.locales.size) return estado('No hay nada que ' + verbo + ': está todo ' + (manda ? 'enviado' : 'publicado') + '.');
     const destinos = proyecto.destinos().sort((a, b) => (b.clave === 'principal') - (a.clave === 'principal')), prefe = prefs.leer('destino', destinos[0].clave); let clave = destinos.some(d => d.clave === prefe) ? prefe : destinos[0].clave, destino = null, filas = [], marcadas = new Set(), tocado = false, turno = 0;
-    const TEXTO = { envio: () => ['A quien lleva la web', 'Lo revisa y decide qué se publica. No se sube nada a GitHub.'], dia: r => ['Dejarlo para revisar', LUEGO + ' Se guarda en la rama ' + r + '.'], actual: r => ['Dejarlo en la rama con la que trabajas', LUEGO + ' Es ' + r + '.'], principal: () => ['Que salga en la web', 'Se ve en uno o dos minutos. Si te arrepientes, podrás volver atrás.'] };
+    const TEXTO = { envio: () => ['A quien lleva la web', 'Lo revisa y decide qué se publica. No se sube nada a GitHub.'], dia: r => ['Dejarlo para revisar', LUEGO + ' Se guarda en la rama ' + r + '.'], actual: r => ['Dejarlo en la rama con la que trabajas', LUEGO + ' Es ' + r + '.'], principal: () => ['Que salga en la web', 'Se ve en uno o dos minutos. Si te arrepientes, podrás volver atrás.'], hora: () => ['Que salga solo a una hora', proyecto.hayReloj() ? 'Sale aunque no tengas el editor abierto.' : 'Falta poner el reloj en Cloudflare: está en la guía servidor/LEEME-EDITOR.md, «Publicar a una hora».'] };
+    const manana = new Date(Date.now() + 86400000); manana.setHours(9, 0, 0, 0); const hora = entrada(paraCampo(manana), () => { aviso.className = 'menudo'; }, { type: 'datetime-local', min: paraCampo(new Date()), step: 600 }), cuando = h('div.cuando', campo({ titulo: 'Día y hora', control: hora }), h('p.menudo', 'Puede tardar hasta diez minutos más. Lo verás en «Calendario», y allí se cambia o se quita.'));
     const lista = h('div.archivos'), aviso = h('p.menudo', { role: 'status' }), mensaje = entrada('', () => { tocado = true; }, { maxlength: 200 });
     const version = casilla('Subir el número de versión (quien tenga la web instalada verá el aviso de «Actualizar»)', prefs.leer('subirVersion', true), v => prefs.poner('subirVersion', v));
-    const radios = h('div.opciones', { role: 'radiogroup', 'aria-label': 'Dónde' }, destinos.map(d => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'destino', checked: d.clave === clave, onchange: () => { clave = d.clave; rotular(); mirar(); } }), h('span', h('b', TEXTO[d.clave](d.rama)[0]), h('small', TEXTO[d.clave](d.rama)[1])))));
-    const bPublicar = boton('', () => subir(), { clase: 'principal' }), rotular = () => { bPublicar.textContent = manda ? VERBO : clave === 'principal' ? 'Publicar en la web' : 'Dejar para revisar'; }; rotular();
-    const v = ventana({ titulo: VERBO, ancho: 'ancha', cuerpo: [h('h3', manda ? '¿A quién?' : '¿Dónde?'), radios, h('h3', 'Archivos'), lista, aviso, manda ? campo({ titulo: 'Mensaje (qué has cambiado)', control: mensaje }) : h('details', h('summary', 'Más opciones'), h('div.parte', campo({ titulo: 'Qué has cambiado (queda en el historial)', control: mensaje }), version))], botones: [{ texto: 'Cerrar', valor: null }, bPublicar] });
+    const radios = h('div.opciones', { role: 'radiogroup', 'aria-label': 'Dónde' }, destinos.map(d => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'destino', checked: d.clave === clave, disabled: !!d.apagado, onchange: () => { clave = d.clave; rotular(); mirar(); } }), h('span', h('b', TEXTO[d.clave](d.rama)[0]), h('small', TEXTO[d.clave](d.rama)[1])))));
+    const bPublicar = boton('', () => subir(), { clase: 'principal' }), rotular = () => { bPublicar.textContent = manda ? VERBO : clave === 'principal' ? 'Publicar en la web' : clave === 'hora' ? 'Programar' : 'Dejar para revisar'; cuando.hidden = clave !== 'hora'; }; rotular();
+    const v = ventana({ titulo: VERBO, ancho: 'ancha', cuerpo: [h('h3', manda ? '¿A quién?' : '¿Dónde?'), radios, cuando, h('h3', 'Archivos'), lista, aviso, manda ? campo({ titulo: 'Mensaje (qué has cambiado)', control: mensaje }) : h('details', h('summary', 'Más opciones'), h('div.parte', campo({ titulo: 'Qué has cambiado (queda en el historial)', control: mensaje }), version))], botones: [{ texto: 'Cerrar', valor: null }, bPublicar] });
 
     async function mirar() {
         const yo = ++turno; bPublicar.disabled = true; aviso.textContent = manda ? 'Mirando qué has enviado ya…' : 'Mirando si ha cambiado algo…'; aviso.className = 'menudo';
@@ -54,7 +57,11 @@ export async function publicar() {
     }
     async function subir(repetido) {
         let rutas = filas.filter(f => marcadas.has(f.ruta)).map(f => f.ruta); if (!rutas.length) return;
-        rutas = proyecto.conImagenes(rutas, filas.filter(f => !f.ya));
+        rutas = proyecto.conImagenes(rutas, filas.filter(f => !f.ya)); const sale = new Date(hora.value).getTime();
+        if (clave === 'hora') {
+            if (!(sale > Date.now())) { hora.focus(); return fallar('Pon un día y una hora que no hayan pasado.'); }
+            const { estorban } = proyecto.yaProgramado(rutas); if (estorban.length) return fallar('Parte de esto ya está programado para el ' + cuandoSale(estorban[0].cuando) + (estorban[0].mia ? ', junto con otras cosas. Quítalo antes en «Calendario».' : ' por otra persona.'));
+        }
         if (!repetido) {
             const malos = [];
             for (const r of rutas.filter(x => /^supuestos\/[^/]+\.html$/.test(x) && proyecto.huellaAqui(x))) { try { (await py.llamar('graves', { ruta: r })).forEach(x => malos.push(nombreDe(r) + ': ' + x)); } catch (e) { malos.push(nombreDe(r) + ': ' + e.message); } }
@@ -64,7 +71,12 @@ export async function publicar() {
         }
         bPublicar.disabled = true;
         try {
+            if (clave === 'hora') {
+                const f = await ocupado('Programando…', decir => proyecto.programar({ destino, rutas, mensaje: mensaje.value.trim() || sugerir(filas.filter(x => rutas.includes(x.ruta))), subirVersion: version.firstChild.checked, cuando: sale, avance: decir }));
+                avisarDoc('estado'); v.cerrar(null); return estado(f ? 'Programado: saldrá solo el ' + cuandoSale(f.cuando) + '.' : 'No había nada que programar: ya estaba igual en la web.');
+            }
             const r = await ocupado(manda ? 'Enviando…' : 'Publicando…', decir => proyecto.publicar({ destino, rutas, mensaje: mensaje.value.trim() || sugerir(filas.filter(f => rutas.includes(f.ruta))), subirVersion: version.firstChild.checked, avance: decir }));
+            if (clave === 'principal') { const { sobran } = proyecto.yaProgramado(rutas); if (sobran.length) await proyecto.quitarProgramadas(sobran).catch(() => {}); }      // ya ha salido: no hace falta que salga otra vez
             if (!manda) prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave);
         } catch (e) {
             // Alguien ha publicado mientras tanto: se vuelve a mirar y, si no toca lo mismo, se sigue solo

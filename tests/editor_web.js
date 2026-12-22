@@ -44,7 +44,7 @@ async function montar(navegador, BASE, opciones) {
         if (u.hostname === 'accounts.google.com') { google.sugerida = u.searchParams.get('login_hint'); return r.fulfill(irA(u.searchParams.get('redirect_uri') + '?' + new URLSearchParams(Object.assign({ state: u.searchParams.get('state') }, google.cuenta ? { code: google.codigo(google.cuenta) } : { error: 'access_denied' })))); }
         return r.abort();
     });
-    return { gh, env, ctx, google, boe };
+    return { gh, env, ctx, google, boe, servidor };
 }
 async function pagina(ctx, BASE, ruta) {
     const pg = await ctx.newPage(); pg.setDefaultTimeout(6000); pg.errores = []; pg.on('pageerror', e => pg.errores.push(e.message));
@@ -61,7 +61,7 @@ function ayudas(grupo, registrar) {
     const a = { pg: null };
     const ver = (nombre, ok, detalle) => registrar(grupo, nombre, !!ok, detalle === undefined ? '' : typeof detalle === 'string' ? detalle : JSON.stringify(detalle).slice(0, 700));
     const probar = async (nombre, fn) => { try { const r = await fn(); ver(nombre, r === undefined || r === true, r); } catch (e) {
-        ver(nombre, false, String(e && e.stack || e).split('\n').slice(0, 5).join('\n') + '\n' + await a.pg.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => { const t = d.textContent.slice(0, 160); d.close(); return 'ventana abierta: ' + t; }).join('\n')).catch(() => ''));
+        ver(nombre, false, String(e && e.stack || e).split('\n').slice(0, 14).join('\n') + '\n' + await a.pg.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => { const t = d.textContent.slice(0, 160); d.close(); return 'ventana abierta: ' + t; }).join('\n')).catch(() => ''));
     } };
     const doc = pg => pg.evaluate(async () => { const { doc } = await import('/editor/js/documento.js'); return { datos: doc.datos, sel: doc.sel, sucio: doc.sucio, ruta: doc.ruta }; });
     const estado = pg => pg.textContent('#estado');

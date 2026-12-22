@@ -961,6 +961,59 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual((e["title"], e["ref"], e["ambito"]), ("Enunciado %d" % (i + 1), self.d["config"]["referencia"], self.d["config"]["ambito"]))
         self.assertEqual((e["factBlocks"][0]["title"], e["timeline"][0]["text"], q["q"], q["a"]), ("Hechos", "", "", ["", "", ""]))
 
+    def test_banco_sin_repetidas_y_con_su_enunciado(self):
+        b = llamar("banco")
+        self.assertEqual(len({(x["texto"], str(x["opciones"]), x["caso"]) for x in b}), len(b))
+        import piezas
+        dos_veces = piezas.banco([("a", "A", self.d), ("b", "B", self.d)])
+        self.assertTrue(all([y["ruta"] for y in x["veces"]] == ["a", "b"] for x in dos_veces))
+        de_caso = [x for x in b if not x["teoria"] and x["ruta"] != self.RUTA]
+        uno = de_caso[0]
+        dos = next(x for x in de_caso if x["ruta"] == uno["ruta"] and x["caso"] == uno["caso"] and x["n"] != uno["n"])
+        antes, casos = len(self.d["preguntas"]), len(self.d["enunciados"])
+        r = self.op("del_banco", elegidas=[[uno["ruta"], uno["n"]], [dos["ruta"], dos["n"]]])
+        self.assertEqual((len(self.d["preguntas"]), len(self.d["enunciados"])), (antes + 2, casos + 1))
+        nuevas = [self.d["preguntas"][i] for i in r["marcadas"]]
+        self.assertEqual([q["q"] for q in nuevas], [uno["texto"], dos["texto"]])
+        self.assertEqual({q["statementId"] for q in nuevas}, {self.d["enunciados"][-1]["id"]})
+        self.op("del_banco", elegidas=[[uno["ruta"], uno["n"]]])                  # el enunciado ya está: no se repite
+        self.assertEqual(len(self.d["enunciados"]), casos + 1)
+        r = self.op("del_banco", elegidas=[[uno["ruta"], uno["n"]]], con_caso=False)
+        q = self.d["preguntas"][r["pregunta"]]
+        self.assertEqual((q["statementId"], q["factIds"]), (None, []))
+        self.assertEqual(next(x["tipo"] for x in self.d["bloques"] if x["id"] == q["bloqueId"]), "test")
+
+    def test_supuesto_nuevo_desde_el_banco(self):
+        b = llamar("banco")
+        elegidas = [next(x for x in b if x["teoria"]), next(x for x in b if not x["teoria"])]
+        d = llamar("banco_nuevo", elegidas=[[x["ruta"], x["n"]] for x in elegidas])
+        self.assertEqual((len(d["preguntas"]), len(d["enunciados"]), len(d["bloques"])), (2, 1, 2))
+        r = llamar("nuevo", datos=d)
+        self.assertFalse([h for h in llamar("lista_preguntas", datos=r["datos"])["hallazgos"] if h["nivel"] == "error" and h.get("pregunta") is not None])
+
+    def test_plantillas_propias(self):
+        e = self.d["enunciados"][0]
+        suyas = [q for q in self.d["preguntas"] if q["statementId"] == e["id"]]
+        suyas[0]["imgs"] = [{"origen": "/proyecto/nuevas/x.png"}]
+        x = llamar("pieza", datos=self.d, que="enunciado", i=0)
+        self.assertEqual((x["titulo"], x["sinImagenes"], len(x["datos"]["preguntas"])), (e["title"], 1, len(suyas)))
+        self.assertTrue(suyas[0]["imgs"])
+        antes = len(self.d["preguntas"])
+        r = self.op("poner_pieza", que="enunciado", pieza=x["datos"])
+        nuevo = self.d["enunciados"][r["enunciado"]]
+        self.assertNotEqual(nuevo["id"], e["id"])
+        self.assertEqual(sum(q["statementId"] == nuevo["id"] for q in self.d["preguntas"]), len(suyas))
+        self.op("poner_pieza", que="enunciado", pieza=x["datos"], con_preguntas=False)
+        self.assertEqual(len(self.d["preguntas"]), antes + len(suyas))
+        x = llamar("pieza", datos=self.d, que="bloque", i=0)
+        r = self.op("poner_pieza", que="bloque", pieza=x["datos"])
+        b = self.d["bloques"][r["bloque"]]
+        self.assertEqual((b["titulo"], b["acierto"]), (self.d["bloques"][0]["titulo"], self.d["bloques"][0]["acierto"]))
+        self.assertEqual(sum(q["bloqueId"] == b["id"] for q in self.d["preguntas"]), len(x["datos"]["preguntas"]))
+        x = llamar("pieza", datos=self.d, que="pregunta", i=3)
+        r = self.op("poner_pieza", que="pregunta", pieza=x["datos"], i=0)
+        self.assertEqual((r["pregunta"], self.d["preguntas"][1]["q"]), (1, self.d["preguntas"][4]["q"]))
+
     def test_la_lista_avisa_de_todo_menos_de_las_parecidas(self):
         self.d["preguntas"][1]["q"] = ""
         r = llamar("lista_preguntas", datos=self.d)

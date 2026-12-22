@@ -27,6 +27,9 @@ import { leer } from './leer.js';
 import { repasoDeEstilo } from './estilo.js';
 import * as aspecto from './aspecto.js';
 import { papelera } from './papelera.js';
+import { banco } from './banco.js';
+import { plantillas } from './plantillas.js';
+import { calendario } from './calendario.js';
 import { leyes } from './leyes.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
@@ -104,12 +107,12 @@ function filasMenu() {
         hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }] };
     return (hay ? [
         { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) }, { texto: 'Importar preguntas…', al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar }, { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, { texto: 'Hacerlo como un alumno…', apagado: nada, al: () => vista.comoAlumno(irAPregunta) }, '-',
-        { grupo: 'Herramientas', filas: [{ texto: 'Repaso de estilo…', apagado: nada, al: () => repasoDeEstilo(irASitio) }, { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Papelera…', al: () => papelera(irAPregunta) }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }] },
+        { grupo: 'Herramientas', filas: [{ texto: 'Repaso de estilo…', apagado: nada, al: () => repasoDeEstilo(irASitio) }, { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Papelera…', al: () => papelera(irAPregunta) }, { texto: 'Plantillas propias…', al: () => plantillas() }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }] },
         { grupo: 'Este supuesto', filas: [
             { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, { texto: 'Descargar en un solo archivo…', al: util.autonomo },
             doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
         { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
-        { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro) }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) },
+        { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro) }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Calendario…', al: calendario },
         { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => archivo.nuevo() }, { texto: 'Traer lo último publicado', al: () => archivo.traer() }, '-', ...(hay ? [] : preferencias.filas.slice(0, 2)),
         { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
 }
@@ -137,7 +140,7 @@ function montar() {
     cab = () => {
         const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar', solo = hay && archivo.seGuardaSolo(), d = doc.datos;
         app.classList.toggle('en-supuesto', hay); titulo.textContent = hay ? d.config.titulo || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
-        const [t, c] = !hay ? [n ? n + (n === 1 ? ' cambio' : ' cambios') + ' sin ' + (manda ? 'enviar' : 'publicar') : '', ''] : doc.sucio ? [solo ? 'Escribiendo…' : 'Sin guardar', solo ? '' : 'sucio'] : e === 'pendiente' ? ['Sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Dejado para revisar', 'subido'] : doc.ruta ? [proyecto.p.rama === proyecto.p.principal ? 'Publicado' : 'Igual que en la rama', ''] : ['Nuevo', ''];
+        const [t, c] = !hay ? [n ? n + (n === 1 ? ' cambio' : ' cambios') + ' sin ' + (manda ? 'enviar' : 'publicar') : '', ''] : doc.sucio ? [solo ? 'Escribiendo…' : 'Sin guardar', solo ? '' : 'sucio'] : e === 'pendiente' ? ['Sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Dejado para revisar', 'subido'] : e === 'programado' ? ['Sale el ' + archivo.cuandoSale(proyecto.programadoDe(doc.ruta).cuando), 'subido'] : doc.ruta ? [proyecto.p.rama === proyecto.p.principal ? 'Publicado' : 'Igual que en la rama', ''] : ['Nuevo', ''];
         como.textContent = t; como.className = 'cab-estado ' + c; rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama;
         bVolver.hidden = bDes.hidden = bRe.hidden = bAvisos.hidden = nav.hidden = abajo.hidden = !hay; bVer.hidden = !hay || vista.seVeAlLado(); bGuardar.hidden = !hay || solo; bGuardar.classList.toggle('principal', doc.sucio);
         bPublicar.textContent = n ? verbo + ' (' + n + ')' : verbo; bPublicar.disabled = !n && !(hay && (doc.sucio || doc.solo)); bPublicar.title = bPublicar.disabled ? 'No hay cambios que ' + verbo.toLowerCase() : ''; const x = puede(); bDes.disabled = !x.deshacer; bRe.disabled = !x.rehacer; marco.classList.toggle('con-vista', vista.seVeAlLado());
@@ -183,7 +186,7 @@ const aNormas = t => normas.enVentana((/la cita «([^»]*)/.exec(t) || ['', ''])
 const ayuda = () => util.ayuda(doc.datos ? apartado : undefined);
 preguntas.conectar({
     aFicha, aEnunciado: i => irASitio(['enunciados', i]), aBloque: i => irASitio(['bloques', i]), aNormas, impugnaciones: clave => impugnaciones(irAPregunta, clave),
-    importar: () => util.importar(aPreguntas), exportar: util.exportar, plantilla: () => util.dePlantilla(aPreguntas), copiar: () => util.copiarDe(aPreguntas)
+    importar: () => util.importar(aPreguntas), exportar: util.exportar, plantilla: () => util.dePlantilla(aPreguntas), copiar: () => util.copiarDe(aPreguntas), banco: () => banco(aPreguntas)
 });
 
 /* ───────── dibujar ───────── */
@@ -192,7 +195,7 @@ async function repintar() {
     if (!cuerpo) return;
     if (!doc.datos) {
         clavePintada = ''; abierto = null; repaso.olvidar(); vista.olvidar(); senales.cargar(); vaciar(izquierda); if (cuerpo.className !== 'inicio') vaciar(cuerpo); cuerpo.className = 'inicio'; aFicha(); cab();
-        return inicio(cuerpo, { pregunta: irAPregunta, sitio: irAOtro }, () => !doc.datos && !!cuerpo);
+        return inicio(cuerpo, { pregunta: irAPregunta, sitio: irAOtro, lista: aPreguntas }, () => !doc.datos && !!cuerpo);
     }
     /* recién abierto: por donde se dejó la última vez */
     if (abierto !== (doc.ruta || '-')) {

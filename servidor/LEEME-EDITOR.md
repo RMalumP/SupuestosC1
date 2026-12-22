@@ -46,7 +46,9 @@ Se tarda unos 15 minutos y solo se hace una vez.
 5. El almacén de cuentas: **Storage & Databases → KV → Create** con el nombre `editor-cuentas`;
    después, en el servidor, **Settings → Bindings → Add → KV namespace**, variable `ALMACEN`, y elige
    `editor-cuentas`. Sin esto solo puedes entrar tú.
-6. Comprueba: abre `https://editor-api.supuestosc1.com`. Tiene que decir «Servidor del editor:
+6. El reloj, para publicar a una hora (opcional): **Settings → Triggers → Cron Triggers**, añade uno con
+   `*/10 * * * *`. Está explicado en «Publicar a una hora».
+7. Comprueba: abre `https://editor-api.supuestosc1.com`. Tiene que decir «Servidor del editor:
    funciona». Si falta algo, dice qué (nunca enseña los valores).
 
 ## 3. Entrar
@@ -102,11 +104,32 @@ pueden leer.
     deja la web como estaba; tus cambios siguen en el editor, sin publicar;
   - **Dejarlo para revisar**: va a una rama aparte (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras
     desde «Editores».
+  - **Que salga solo a una hora**: lo saca el servidor, aunque no haya nadie con el editor abierto.
 - Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio y las
   normas se juntan solos.
 - Con el editor del ordenador se puede seguir trabajando igual. Antes de cambiar de uno a otro,
   publica en uno y trae lo último en el otro.
 - Lo guardado y sin publicar vive en ese navegador: si borras sus datos, se pierde.
+
+## Publicar a una hora
+
+Lo programado se queda en el almacén del paso 2.5, que es privado, hasta que llega su hora. Para que el
+servidor lo mire, hay que ponerle un reloj, **una sola vez**:
+
+1. En Cloudflare, abre el servidor `supuestosc1-editor` → **Settings** → **Triggers** → **Cron Triggers** y
+   añade uno.
+2. Escribe `*/10 * * * *` (cada diez minutos) y guarda. Es gratis.
+3. Puede tardar hasta un cuarto de hora en empezar. Entonces, en el editor, al pulsar «Publicar» se puede
+   elegir **Que salga solo a una hora**. Hasta que suene por primera vez sale apagado, y lo dice.
+
+A saber:
+
+- Sale en los diez minutos siguientes a la hora que pongas. La hora es la de tu aparato.
+- Puede programar quien publica directo en la web; si le quitas ese permiso, lo suyo ya no sale.
+- Si después de programarlo cambia en la web el mismo supuesto, **no se pisa**: no sale, y la portada del
+  editor lo avisa. El menú de inicio no cuenta: sus cambios se juntan.
+- Si GitHub no contesta, se intenta otra vez durante seis horas.
+- En **Calendario** se cambia la hora o se quita. Lo escrito no se pierde.
 
 ## Poner al día el servidor
 
@@ -123,6 +146,8 @@ faltan solo estas cosas:
 - **Leer las leyes sin salir del editor** y saber **qué artículos han cambiado** («Ha cambiado una ley»): el
   servidor se los pide al servicio de datos abiertos del BOE, que es público y no necesita contraseña. Sin
   esto, queda el enlace para abrir el artículo en boe.es.
+- **Publicar a una hora**: además hay que poner el reloj (justo aquí encima).
+- **Plantillas propias**: los enunciados, bloques y preguntas que guardas para otra vez. Van al almacén.
 - **Pendiente**: las notas que han puesto los demás en todos los supuestos (sin esto salen solo las de ese
   navegador; lo demás sí sale).
 - **Qué preguntas se fallan más**, los aciertos de cada pregunta y las dudosas, que se leen de la hoja de Google con el detalle de los exámenes hechos. La pestaña

@@ -1,4 +1,5 @@
 /* APARTADO «EXAMEN» · título, tiempo y nota de corte, y los bloques en que se reparten las preguntas */
+import { guardarPlantilla, plantillas } from './plantillas.js';
 import { h, campo, grupo, entrada, casilla, opciones, desplegable, color, boton, confirmar, estado, numero, resumen, menu } from './ui.js';
 import { botones, filaDe } from './lista.js';
 import { arrastrable, puesto } from './arrastrar.js';
@@ -19,13 +20,13 @@ export function pintar() {
         d.bloques.map((x, j) => filaDe({ elegida: j === elegido, clase: 'bloque', al: () => ir(j), hijos: [pintaDe(x.color), h('span.crece', x.titulo), h('span.menudo', suyas(x.id) + ' preg.')] })));
     caja.addEventListener('keydown', e => { if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.altKey) return; e.preventDefault(); const j = elegido + (e.key === 'ArrowDown' ? 1 : -1); if (j >= -1 && j < d.bloques.length) ir(j < 0 ? undefined : j); });
     arrastrable(caja, { fila: '.bloque', asa: '.pinta', soltar: (de, junto, despues) => { const a = puesto(de, junto, despues); if (a !== de) { doc.sel.examen = 'bloque'; operar('bloque_llevar', { i: de, a }); } } });
-    const lista = [caja, h('div.pie-lista', botones(['＋ Supuesto', () => anadir('supuesto'), 'accion', false, 'Bloque de preguntas con enunciado'], ['＋ Teoría', () => anadir('test'), 'accion', false, 'Bloque de preguntas de test sueltas']))];
+    const lista = [caja, h('div.pie-lista', botones(['＋ Supuesto', () => anadir('supuesto'), 'accion', false, 'Bloque de preguntas con enunciado'], ['＋ Teoría', () => anadir('test'), 'accion', false, 'Bloque de preguntas de test sueltas'], ['De plantilla…', () => plantillas('bloque'), '', false, 'Un bloque que guardaste como plantilla']))];
     return { lista, ficha: enBloque() ? deBloque(i, caja.querySelectorAll('.bloque')[i]) : delExamen() };
 }
 const pintaDe = c => { const x = h('span.pinta', { title: 'Arrastra para cambiar el orden' }); x.style.background = c; return x; };
 export function movil() {
     const n = doc.datos.bloques.length, i = enBloque() ? doc.sel.bloque : -1, ir = j => { irA(j < 0 ? undefined : j); avisar('todo'); };
-    return { texto: i < 0 ? 'Examen' : 'Bloque ' + (i + 1) + ' de ' + n, antes: i >= 0 && (() => ir(i - 1)), despues: i < n - 1 && (() => ir(i + 1)), mas: b => menu(b, [{ texto: '＋ Bloque de supuesto', al: () => anadir('supuesto') }, { texto: '＋ Bloque de teoría', al: () => anadir('test') }]) };
+    return { texto: i < 0 ? 'Examen' : 'Bloque ' + (i + 1) + ' de ' + n, antes: i >= 0 && (() => ir(i - 1)), despues: i < n - 1 && (() => ir(i + 1)), mas: b => menu(b, [{ texto: '＋ Bloque de supuesto', al: () => anadir('supuesto') }, { texto: '＋ Bloque de teoría', al: () => anadir('test') }, { texto: 'Desde una plantilla propia…', al: () => plantillas('bloque') }]) };
 }
 export const mover = paso => { if (enBloque()) operar('bloque_mover', { i: doc.sel.bloque, paso }); };
 
@@ -82,6 +83,6 @@ function deBloque(i, fila) {
         grupo('Puntuación', h('div.puntos', puntos('Suma por acierto', 'acierto', 1, 'puntos por acierto'), puntos('Descuenta por fallo', 'fallo', 0, 'puntos que resta cada fallo'), puntos('Descuenta en blanco', 'blanco', 0, 'puntos que resta no contestar')), h('p.menudo', 'Se admiten decimales con coma: 0,33 descuenta un tercio. Cada bloque se corrige con su propio baremo y luego se suman.'), resumenPuntos),
         grupo('Intento aleatorio', campo({ titulo: 'Cuántas preguntas de este bloque salen al azar', tecnico: 'bloques[].porIntento', html: 'botón 🔀 «Nuevo intento (aleatorio)»', ayuda: '0 = salen todas. Con un número, en el intento aleatorio total salen solo esas, elegidas al azar. El orden de los bloques no cambia nunca.', control: entrada(b.porIntento, v => { b.porIntento = Math.max(0, Math.trunc(num(v, 0))); tocar(); }, { type: 'number', min: 0, max: 500, clase: 'corto', inputmode: 'numeric' }) }))
     ];
-    const masDe = boton('Opciones', () => menu(masDe, [{ texto: 'Duplicar', al: () => operar('bloque_duplicar', { i }) }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === d.bloques.length - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', apagado: d.bloques.length === 1, al: borrar }]), { 'aria-label': 'Opciones del bloque', 'aria-haspopup': 'menu' });
+    const masDe = boton('Opciones', () => menu(masDe, [{ texto: 'Duplicar', al: () => operar('bloque_duplicar', { i }) }, { texto: 'Guardar como plantilla…', al: () => guardarPlantilla('bloque', i) }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === d.bloques.length - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', apagado: d.bloques.length === 1, al: borrar }]), { 'aria-label': 'Opciones del bloque', 'aria-haspopup': 'menu' });
     return [h('div.cab-ficha', h('h2.titulo-ficha', b.id + ' · ', titulo), h('div.botones', masDe)), ficha];
 }

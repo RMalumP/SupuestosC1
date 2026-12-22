@@ -11,6 +11,8 @@ import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
 import { leyes } from './leyes.js';
 import { papelera } from './papelera.js';
+import { banco } from './banco.js';
+import { calendario, avisoProgramadas, proxima } from './calendario.js';
 import * as pendiente from './pendiente.js';
 
 /* Los editores que no suben a GitHub han mandado cambios: se ve nada más entrar */
@@ -26,9 +28,11 @@ export async function inicio(cuerpo, ir, sigue) {
     const uno = (texto, que, al) => boton([h('b', texto), h('small', que)], al, { clase: 'util' });
     const bPendiente = uno('Pendiente', '', () => pendiente.ventanaPendiente(ir.sitio)), rotular = () => { const n = pendiente.total(); vaciar(bPendiente, h('b', 'Pendiente' + (n ? ' (' + n + ')' : '')), h('small', n ? 'Errores, impugnaciones, dudosas y notas' : 'Lo que hay que mirar en todos')); }; rotular();
     pendiente.alMirar(() => { if (!bPendiente.isConnected) return; rotular(); l.repintar(); }); if (l.rutas) pendiente.mirar(l.rutas);
+    const hueco = h('div'), bCalendario = uno('Calendario', 'Lo publicado y lo que saldrá solo', calendario), alProgramar = () => { vaciar(hueco, avisoProgramadas(alProgramar)); vaciar(bCalendario, h('b', 'Calendario' + (proyecto.esperan().length ? ' (' + proyecto.esperan().length + ')' : '')), h('small', proxima() || 'Lo publicado y lo que saldrá solo')); l.repintar && l.repintar(); };
+    if (proyecto.p.programadas) alProgramar(); proyecto.mirarProgramadas().then(() => { if (bCalendario.isConnected) alProgramar(); }).catch(() => { /* sin conexión: se verá la próxima vez */ });
     vaciar(cuerpo, h('div.inicio-partes',
-        h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), boton('＋ Nuevo supuesto', () => archivo.nuevo(), { clase: 'principal', title: 'Alt+N' })), avisoEnvios(), l, enTodos),
-        h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'), bPendiente,
+        h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), boton('＋ Nuevo supuesto', () => archivo.nuevo(), { clase: 'principal', title: 'Alt+N' })), avisoEnvios(), hueco, l, enTodos),
+        h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'), bPendiente, bCalendario, uno('Banco de preguntas', 'Todas, para montar supuestos nuevos', () => banco(ir.lista)),
             uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Las que se enlazan solas al BOE', () => normas.enVentana()), uno('Ha cambiado una ley', 'Qué preguntas la citan y hay que mirar', () => leyes(ir.sitio)), uno('Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)), uno('Impugnaciones', 'Las recibidas, con su pregunta', () => impugnaciones(ir.pregunta)),
             uno('Generar simulacro', 'Un examen con preguntas al azar', simulacro), uno('Poner todo al día', 'Rehacer páginas de una plantilla anterior', util.alDia), uno('Calculadora de plazos', 'Se abre aparte', util.calculadora),
             uno('Traer lo último publicado', 'Por si alguien ha cambiado algo', () => archivo.traer()), !proyecto.p.quien.propone && uno('Rama de trabajo', 'Ahora: ' + proyecto.p.rama, () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».'))),
