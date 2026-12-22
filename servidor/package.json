@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Con esto Cloudflare publica solo el servidor del editor (LEEME-EDITOR.md, «Que se ponga al día solo»)",
+  "devDependencies": { "wrangler": "4.176.2" }
+}

@@ -1238,6 +1238,8 @@
        editores y en la web no salen.
      · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta. Se contestan ahí mismo: la
        respuesta sale en la web a la vez que el arreglo, sin tocar la hoja de Google.
+     · Supuesto nuevo en una sola ventana: el título, las preguntas pegadas o de un Word y el
+       sitio del menú. El nombre, la sección y el círculo salen del título.
      · «Siguiente» al mirar lo pendiente: lleva de una pregunta a otra sin volver a la lista.
      · Qué ha tocado cada editor, con el antes y el después (solo tú, en «Editores»).
      · Estadísticas dibujadas, y «Qué preguntas se fallan más», con los exámenes ya hechos.

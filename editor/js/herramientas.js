@@ -57,10 +57,10 @@ export async function buscarEnTodos(irASitio, texto) {
 /* ───────── importar ───────── */
 const leerTexto = bytes => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { return new TextDecoder('windows-1252').decode(bytes); } };      // Excel guarda los CSV a la antigua
 const WORD = '/proyecto/nuevas/importar.docx';
-export async function importar(irAPreguntas) {
-    await terminar(); let bloque = Math.min(doc.sel.bloque, doc.datos.bloques.length - 1), csv = false, word = false, negrita = true, leido = ''; const mal = linea();
-    const actual = doc.datos.preguntas[doc.sel.pregunta]; if (actual) bloque = Math.max(0, doc.datos.bloques.findIndex(b => b.id === actual.bloqueId));
-    const caja = h('textarea.codigo', { rows: 14, 'aria-label': 'Preguntas', autofocus: true, spellcheck: 'false', placeholder: '1) Texto de la pregunta\na) opción\nb) *opción correcta (con * delante)\nc) opción\nd) opción\nMotivación: texto opcional\nConsejo: texto opcional\n\n2) La siguiente, después de una línea en blanco…' });
+/* La caja donde se pegan o se abren las preguntas: {nodos, mal, valor()} */
+export function cajaDePreguntas(filas, foco) {
+    let csv = false, word = false, negrita = true, leido = ''; const mal = linea();
+    const caja = h('textarea.codigo', { rows: filas, 'aria-label': 'Preguntas', autofocus: foco, spellcheck: 'false', placeholder: '1) Texto de la pregunta\na) opción\nb) *opción correcta (con * delante)\nc) opción\nd) opción\nMotivación: texto opcional\nConsejo: texto opcional\n\n2) La siguiente, después de una línea en blanco…' });
     const formato = desplegable([[false, 'Texto'], [true, 'CSV (tabla)']], csv, x => { csv = x; }, { 'aria-label': 'Formato', clase: 'medio' }), cNegrita = casilla('En el Word, la opción entera en negrita o resaltada es la correcta', negrita, async x => {
         if (caja.value !== leido && !await confirmar('Volver a leer el Word', 'Se pierde lo que hayas cambiado en la caja.', 'Volver a leerlo')) { cNegrita.firstChild.checked = negrita; return; } negrita = x; leerWord();
     }); cNegrita.hidden = true;
@@ -71,13 +71,18 @@ export async function importar(irAPreguntas) {
         if (/\.doc$/i.test(f.name)) return mal.decir('Es un Word antiguo (.doc): ábrelo en Word y guárdalo como .docx.');
         if (word) { await py.escribir([[WORD, bytes]]); await leerWord(); } else poner(leerTexto(bytes), /\.csv$/i.test(f.name));
     });
+    return { mal, valor: () => ({ texto: caja.value, csv }), nodos: [h('p.menudo', 'Pega las preguntas separadas por una línea en blanco, o abre un Word (.docx), un CSV (pregunta; a; b; c; d; correcta; motivación; consejo) o un texto. En lugar del * también vale una línea «Correcta: b» (o «b, c» si es múltiple), o las soluciones al final («1-b 2-c»).'),
+        h('div.fila', boton('Abrir archivo…', () => archivo.click(), { clase: 'accion' }), archivo, h('span.menudo', 'Leer como'), formato), cNegrita, caja] };
+}
+export async function importar(irAPreguntas) {
+    await terminar(); let bloque = Math.min(doc.sel.bloque, doc.datos.bloques.length - 1); const caja = cajaDePreguntas(14, true), { mal } = caja;
+    const actual = doc.datos.preguntas[doc.sel.pregunta]; if (actual) bloque = Math.max(0, doc.datos.bloques.findIndex(b => b.id === actual.bloqueId));
     async function hacer(v) {
-        if (!caja.value.trim()) return mal.decir('Pega las preguntas o abre un archivo.');
-        const r = await operar('importar', { texto: caja.value, bloque, csv }, mal.decir); if (!r) return; v.cerrar(true); irAPreguntas();
+        const { texto, csv } = caja.valor(); if (!texto.trim()) return mal.decir('Pega las preguntas o abre un archivo.');
+        const r = await operar('importar', { texto, bloque, csv }, mal.decir); if (!r) return; v.cerrar(true); irAPreguntas();
         if (r.avisos.length) avisar('Importadas ' + plural(r.cuantas, 'pregunta', 'preguntas'), r.avisos.slice(0, 12).map(x => '· ' + x).join('\n\n'));
     }
-    ventana({ titulo: 'Importar preguntas', ancho: 'ancha', cuerpo: [h('p.menudo', 'Pega las preguntas separadas por una línea en blanco, o abre un Word (.docx), un CSV (pregunta; a; b; c; d; correcta; motivación; consejo) o un texto. En lugar del * también vale una línea «Correcta: b» (o «b, c» si es múltiple), o las soluciones al final («1-b 2-c»).'),
-        h('div.fila', boton('Abrir archivo…', () => archivo.click(), { clase: 'accion' }), archivo, h('span.menudo', 'Leer como'), formato), cNegrita, caja, mal.p, campo({ titulo: 'Añadir al bloque', control: desplegable(bloques(), bloque, x => { bloque = x; }) })],
+    ventana({ titulo: 'Importar preguntas', ancho: 'ancha', cuerpo: [caja.nodos, mal.p, campo({ titulo: 'Añadir al bloque', control: desplegable(bloques(), bloque, x => { bloque = x; }) })],
     botones: [{ texto: 'Cancelar', valor: null }, { texto: 'Importar', clase: 'principal', al: hacer }] });
 }
 

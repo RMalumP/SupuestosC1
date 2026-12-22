@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync, existsSync } from 'node:fs';
 import servidor, { juntarMenu } from '../servidor/editor-worker.mjs';
 const requerir = createRequire(import.meta.url), { crearGitHub, crearAlmacen } = requerir('./falso_github.js'), { crearGoogle } = requerir('./falso_google.js'), { crearBoe } = requerir('./falso_boe.js');
 
@@ -139,6 +140,12 @@ test('qué ha tocado cada uno: quién firma cada cambio y qué archivos toca', a
     s.gh.cambiar(PRINCIPAL, { 'secreto.txt': 'y', [nuevo]: HTML + '2' }); assert.equal((await s.pedir('GET', '/historial?ruta=supuestos&ref=' + PRINCIPAL)).j[0].editor, null);
     assert.deepEqual((await s.pedir('GET', '/cambio?commit=' + r.j.commit)).j.archivos.sort((a, b) => a.ruta < b.ruta ? -1 : 1), [{ ruta: otra, tipo: 'nuevo' }, { ruta: 'supuestos/supuesto_1.html', tipo: 'borrado' }, { ruta: nuevo, tipo: 'nuevo' }]);
     assert.deepEqual((await s.pedir('GET', '/cambio?commit=' + cabeza(s))).j.archivos, [{ ruta: nuevo, tipo: 'modificado' }]); assert.equal((await s.pedir('GET', '/cambio?commit=HEAD')).estado, 400); s.poner(''); assert.equal((await s.pedir('GET', '/cambio?commit=' + cabeza(s))).estado, 401);
+});
+
+test('lo que lee Cloudflare para publicarlo solo: no quita nada de lo puesto a mano', () => {
+    const c = JSON.parse(readFileSync(new URL('../servidor/wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\*[\s\S]*?\*\/\s*$/gm, ''));
+    assert.deepEqual([c.name, c.main, c.keep_vars, c.kv_namespaces, c.triggers.crons], ['supuestosc1-editor', 'editor-worker.mjs', true, [{ binding: 'ALMACEN' }], ['*/10 * * * *']]);
+    assert.ok(!c.vars && !c.routes && !c.route); assert.ok(existsSync(new URL('../servidor/' + c.main, import.meta.url)));
 });
 
 test('explica los fallos de GitHub', async () => {

@@ -66,7 +66,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const sobra = pide.filter(u => !/academia\.ecap\.es/.test(u)); return f.nombre === 'supuesto_1_autonomo.html' && v.n === con.preguntas.length && v.radio === '14px' && v.letra && !sobra.length && !errores.filter(e => !/storage/i.test(e)).length || [f.nombre, v, sobra, errores];
     });
     await probar('duplicar: supuesto nuevo con lo mismo y sus imágenes', async () => {
-        await usar('Duplicar'); await pg.waitForFunction(() => /\(copia\)/.test(document.querySelector('.cab-titulo').textContent)); const d = await doc(pg); if (d.ruta || !d.sucio || d.datos.preguntas.length !== con.preguntas.length) return d.ruta; await pg.keyboard.press('Control+S'); await pg.fill('dialog input', 'copia_1'); await ventana(pg, 'Guardar'); await ventana(pg, 'Ahora no'); await guardado(pg);
+        await usar('Duplicar'); await pg.waitForFunction(() => /\(copia\)/.test(document.querySelector('.cab-titulo').textContent)); const d = await doc(pg); if (d.ruta || !d.sucio || d.datos.preguntas.length !== con.preguntas.length) return d.ruta; await pg.keyboard.press('Control+S'); await pg.fill('dialog input.codigo', 'copia_1'); await ventana(pg, 'Guardar'); await guardado(pg);
         const e = await doc(pg); return e.ruta === 'supuestos/copia_1.html' && e.datos.preguntas[0].imgs[0].src === 'img/copia_1/nomina.png' || [e.ruta, e.datos.preguntas[0].imgs];
     });
     await probar('simulacro: casos enteros, teoría suelta y sin guardar todavía', async () => {

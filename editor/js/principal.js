@@ -33,6 +33,7 @@ import { calendario } from './calendario.js';
 import { pruebas } from './pruebas.js';
 import { leyes } from './leyes.js';
 import * as cadena from './cadena.js';
+import { supuestoNuevo } from './nuevo.js';
 import { simulacro } from './simulacro.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
@@ -115,7 +116,7 @@ function filasMenu() {
             { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, { texto: 'Descargar en un solo archivo…', al: util.autonomo },
             doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
         { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
-        deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro, () => impugnaciones(irAPregunta)) }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => archivo.nuevo() },
+        deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro, () => impugnaciones(irAPregunta)) }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => supuestoNuevo() },
         { grupo: 'Toda la web', filas: [{ texto: 'Calendario…', al: calendario }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Impugnaciones…', al: () => impugnaciones(irAPregunta) }, { texto: 'Simulacro con preguntas al azar…', al: simulacro }, { texto: 'Calculadora de plazos', al: util.calculadora }, api.quien().maestra && { texto: 'Direcciones de prueba…', al: pruebas },
             { texto: 'Traer lo último publicado', al: () => archivo.traer() }, !proyecto.p.quien.propone && { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».')) }] }, '-', ...(hay ? [] : preferencias.filas.slice(0, 2)),
         { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
@@ -234,7 +235,7 @@ document.addEventListener('keydown', e => {
     if (c && k === 's') return hacer(() => { if (doc.datos) archivo.guardar(e.shiftKey ? { como: true } : null); });
     if (c && k === 'o') return hacer(archivo.ventanaAbrir);
     if (e.key === 'F1') return hacer(ayuda);
-    if (alt && e.code === 'KeyN') return hacer(() => archivo.nuevo());
+    if (alt && e.code === 'KeyN') return hacer(() => supuestoNuevo());
     if (e.key === '?' && !escribiendo) return hacer(util.atajos);
     if (c && k === 'f') return hacer(() => doc.datos ? util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) : util.buscarEnTodos(irAOtro));
     if (!doc.datos || ventanaAbierta) return;

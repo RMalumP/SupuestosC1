@@ -110,6 +110,10 @@ pueden leer.
   - **Dejarlo para revisar**: va a una rama aparte (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras
     desde «Editores».
   - **Que salga solo a una hora**: lo saca el servidor, aunque no haya nadie con el editor abierto.
+- **＋ Nuevo supuesto** lo pide todo en una ventana: el título, las preguntas (pegadas, o de un Word, un CSV o un
+  texto) y el sitio del menú. Del título salen solos el nombre de su página, la sección, el círculo y la
+  referencia: «Tema 9 inicial…» propone `supuesto_tema9I`, «T9I» y «Supuestos por temas · Iniciales». Después,
+  **Publicar**. Si aún no quieres que se vea en el menú, desmarca la casilla y ponlo luego con «Mostrar».
 - **Mostrar** y **Ocultar**, al lado de cada supuesto en la portada, lo ponen o lo quitan del menú de la web.
 - Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio, las
   normas y las respuestas a impugnaciones se juntan solos.
@@ -165,7 +169,46 @@ A saber:
 
 ## Poner al día el servidor
 
-Cuando cambia `servidor/editor-worker.mjs` hay que volver a pegarlo: en Cloudflare, el servidor
+### Que se ponga al día solo
+
+Se conecta Cloudflare con GitHub **una vez** y, desde entonces, cada vez que cambia el servidor en la rama
+publicada lo sube él. Antes, el servidor tiene que estar funcionando (paso 2). Es gratis.
+
+1. En Cloudflare: **Compute (Workers) → Workers & Pages →** `supuestosc1-editor` **→ Settings → Builds →
+   Connect**.
+2. Elige **GitHub**. Se abre GitHub para instalar la aplicación de Cloudflare: marca **Only select
+   repositories** y elige solo `supuestosc1`.
+3. Rellena:
+
+   | Casilla | Valor |
+   |---------|-------|
+   | Repositorio | `RMalumP/SupuestosC1` |
+   | Rama (*Production branch*) | `claude/plantillas_editor` |
+   | *Build command* | vacía |
+   | *Deploy command* | `npx wrangler deploy` (la que viene) |
+   | *Root directory* | `servidor` |
+   | *Preview builds* (otras ramas) | desmarcada |
+
+4. Guarda. La primera subida empieza con el siguiente cambio que llegue a esa rama: publica cualquier cosa
+   desde el editor. En la pestaña de *Builds* se ve cómo va; tarda un minuto o dos.
+5. Cuando salga en verde, abre `https://editor-api.supuestosc1.com`: tiene que decir «Servidor del editor:
+   funciona».
+6. En **Settings → Builds → Build watch paths**, deja en *Include* solo `servidor/*`: así no trabaja cada vez que
+   publicas un supuesto.
+
+A saber:
+
+- Las variables, las contraseñas, las cuentas y el dominio **no cambian**: no están en GitHub y se quedan los de
+  Cloudflare. El reloj de «Publicar a una hora» lo pone solo.
+- Si una subida sale en rojo, sigue funcionando el servidor de antes. En *Deployments* se puede volver a uno
+  anterior con **Rollback**.
+- Lo que se cambie en Cloudflare con «Edit code» se pierde en la siguiente subida.
+- Para dejarlo como antes: **Settings → Builds → Disconnect**.
+- Lo que lee Cloudflare está en `servidor/wrangler.jsonc`. Si cambias el nombre del servidor allí, cámbialo aquí.
+
+### A mano
+
+Cuando cambia `servidor/editor-worker.mjs` y no está conectado, hay que volver a pegarlo: en Cloudflare, el servidor
 `supuestosc1-editor` → **Edit code** → borra lo que haya, pega el archivo entero y pulsa **Deploy**. Las
 variables y las cuentas se quedan como están. Mientras no se haga, el editor funciona igual que antes y
 faltan solo estas cosas:

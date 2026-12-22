@@ -7,6 +7,7 @@ import * as fotos from './imagenes.js';
 import { terminar } from './texto.js';
 import * as pendiente from './pendiente.js';
 import { tirarSupuesto, DIAS } from './papelera.js';
+import { pedirAlta } from './nuevo.js';
 import { doc, avisar as avisarDoc, alCambiar, poner, guardado, guardadoSolo, sinBorrador, borrador, clave, cerrar, conImagenes } from './documento.js';
 
 conImagenes(fotos.deBorrador);
@@ -77,7 +78,7 @@ export async function lista(alElegir, alBuscar) {
 export async function ventanaAbrir() {
     if (!await soltar()) return;
     let v; const cuerpo = await lista((ruta, b) => { v.cerrar(null); if (ruta) abrir(ruta, true); else recuperar(b); }).catch(e => { fallo('Abrir', e); return null; });
-    if (cuerpo) v = ventana({ titulo: 'Abrir un supuesto', cuerpo, ancho: 'ancha', botones: [{ texto: '＋ Nuevo en blanco', al: w => { w.cerrar(null); nuevo(true); } }, { texto: 'Cancelar', valor: null }] });
+    if (cuerpo) v = ventana({ titulo: 'Abrir un supuesto', cuerpo, ancho: 'ancha', botones: [{ texto: 'Cancelar', valor: null }] });
 }
 
 /* Vuelve a la portada (lo abierto ya se ha guardado o se ha dicho que no) */
@@ -124,14 +125,6 @@ export async function duplicar() {
 }
 
 /* ───────── guardar (en este navegador) ───────── */
-async function pedirNombre() {
-    const sugerido = await py.llamar('nombre_sugerido', { titulo: doc.datos.config.titulo });
-    const e = entrada(doc.ruta ? nombreDe(doc.ruta) + '_copia' : doc.nombre || sugerido, () => { mal.hidden = true; }, { clase: 'codigo', autofocus: true, spellcheck: 'false', autocapitalize: 'off' }), mal = h('p.error', { hidden: true, role: 'alert' }, 'Solo letras sin tilde, números, guion (-) y guion bajo (_).');
-    const aceptar = v => { const n = e.value.trim().replace(/\.html$/, ''); if (/^[A-Za-z0-9_-]+$/.test(n)) v.cerrar(n); else { mal.hidden = false; e.focus(); } };
-    const v = ventana({ titulo: 'Guardar supuesto como…', cuerpo: [campo({ titulo: 'Nombre del archivo', control: e }), mal, h('p.menudo', 'Será la dirección de su página: supuestos/NOMBRE.html')], botones: [{ texto: 'Cancelar', valor: null }, { texto: 'Guardar', al: aceptar, clase: 'principal' }] });
-    e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); aceptar(v); } }); e.select();
-    const n = await v.cerrada; return n && 'supuestos/' + n + '.html';
-}
 async function pedirSitioMenu(ruta, letra) {
     const sitios = await py.llamar('destinos_menu'); if (!sitios.length) return null;
     let clave_ = (sitios.find(s => s.clave === 'generales/avanzados') || sitios[0]).clave;
@@ -139,14 +132,15 @@ async function pedirSitioMenu(ruta, letra) {
     const r = await ventana({ titulo: 'Añadir al menú principal', cuerpo: [h('p', '«' + nombreDe(ruta) + '» todavía no está en el menú de la web. ¿Dónde lo pongo?'), opciones('sitio', sitios.map(s => [s.clave, s.texto]), clave_, v => { clave_ = v; }), campo({ titulo: 'Texto del círculo (1 a 4 caracteres)', control: e })], botones: [{ texto: 'Ahora no', valor: 'no' }, { texto: 'Añadir al menú', valor: 'si', clase: 'principal' }] }).cerrada;
     return r === null ? undefined : r === 'si' ? { clave: clave_, letra: e.value } : null;
 }
-/* opciones: {como: pedir nombre, plantillaNueva: pasar a la plantilla nueva} */
+export const decirCreado = n => estado('Creado' + (n ? ' con ' + n + (n === 1 ? ' pregunta' : ' preguntas') : '') + '. ' + proyecto.comoSale());
+/* opciones: {como: pedir nombre, alta: {ruta, menu} ya elegidos, plantillaNueva: pasar a la plantilla nueva} */
 let guardando = false, enCurso = null;
 export async function guardar(o) { const yo = guardarYa(o); if (!enCurso) enCurso = yo; const ok = await yo; if (enCurso === yo) enCurso = null; return ok; }
 async function guardarYa(o) {
     o = o || {}; if (!doc.datos || guardando) return false; clearTimeout(esperaSolo); if (guardandoSolo) await guardandoSolo; guardando = true;
     try {
         await terminar();
-        const ruta = o.como || !doc.ruta ? await pedirNombre() : doc.ruta; if (!ruta) return false;
+        const alta = o.alta || (o.como || !doc.ruta ? await pedirAlta({ titulo: doc.datos.config.titulo, nombre: doc.ruta ? nombreDe(doc.ruta) + '_copia' : doc.nombre, conMenu: true }) : null), ruta = alta ? alta.ruta : doc.ruta; if (!ruta) return false;
         const a = await py.llamar('antes_de_guardar', { datos: doc.datos, ruta });
         if (a.existe && !await confirmar('Ya existe', 'Ya hay un supuesto que se llama «' + nombreDe(ruta) + '». Si sigues, lo sustituyes por este.', 'Sustituirlo', true)) return false;
         if (ruta === doc.ruta && doc.base !== proyecto.huellaAqui(ruta) && !await confirmar('El archivo ha cambiado por otro lado', '«' + nombreDe(ruta) + '» se ha modificado después de abrirlo aquí (por ejemplo, al traer lo último publicado).\n\nSi guardas, esos cambios se pierden y se queda lo que ves en el editor.', 'Guardar de todas formas', true)) return false;
@@ -154,14 +148,14 @@ async function guardarYa(o) {
             const r = await elegir('La plantilla clásica no tiene bloques', 'Este archivo usa la plantilla clásica, que solo guarda una lista de preguntas seguidas.\n\nSi guardas así se pierden los bloques, sus colores, su baremo, la sección de teoría y los ajustes de botones y envío.', [{ texto: 'Cancelar', valor: null }, { texto: 'Guardar así', valor: 'asi', clase: 'peligro' }, { texto: 'Pasar a la plantilla nueva', valor: 'nueva', clase: 'principal' }]);
             if (!r) return false; if (r === 'nueva') o.plantillaNueva = true;
         }
-        if (a.graves.length && !await confirmar('Hay errores graves', 'Antes de guardar conviene arreglar:\n\n' + a.graves.slice(0, 10).map(x => '· ' + x).join('\n\n') + (a.graves.length > 10 ? '\n\n…y ' + (a.graves.length - 10) + ' más.' : ''), 'Guardar de todas formas')) return false;
+        if (a.graves.length && !o.alta && !await confirmar('Hay errores graves', 'Antes de guardar conviene arreglar:\n\n' + a.graves.slice(0, 10).map(x => '· ' + x).join('\n\n') + (a.graves.length > 10 ? '\n\n…y ' + (a.graves.length - 10) + ' más.' : ''), 'Guardar de todas formas')) return false;
         let alDia = true;
         if (a.atrasado) {
             const r = await elegir('Poner la página al día', 'Este supuesto se creó con una versión anterior de la plantilla y su página no tiene las mejoras posteriores.\n\n¿Rehacerla con la plantilla actual? No se toca ni una pregunta: solo cambia el armazón.', [{ texto: 'Dejarla como está', valor: 'no' }, { texto: 'Ponerla al día', valor: 'si', clase: 'principal' }]);
             if (!r) return false; alDia = r === 'si';
         }
         let menu = null;
-        if (!a.enMenu) { menu = await pedirSitioMenu(ruta, a.letra); if (menu === undefined) return false; }
+        if (!a.enMenu) { menu = alta ? alta.menu : await pedirSitioMenu(ruta, a.letra); if (menu === undefined) return false; }
         const antigua = doc.ruta, r = await py.llamar('guardar', { datos: doc.datos, ruta, al_dia: alDia, plantilla_nueva: !!o.plantillaNueva, menu });
         await proyecto.recoger(r.cambios); await sinBorrador(antigua); fotos.olvidar(); falloSolo = ''; doc.base = proyecto.huellaAqui(ruta); guardado(r); enDireccion();
         const sinCambio = !proyecto.estadoDe(ruta); if (!o.callado) estado(sinCambio ? 'Guardado: es igual que lo publicado.' : 'Guardado en este navegador' + (r.menu === 'añadido' ? ' y añadido al menú' : '') + '. ' + proyecto.comoSale());
