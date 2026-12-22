@@ -4,6 +4,7 @@ import { h, ventana, ocupado, boton, avisar, prefs, vaciar } from './ui.js';
 import * as py from './py.js';
 import { terminar } from './texto.js';
 import { doc } from './documento.js';
+import { concentrado } from './aspecto.js';
 
 /* No hacen falta para verlo y guardan datos o avisan fuera (sincronización, telemetría, impugnaciones, app) */
 const FUERA = /<script\b[^>]*\bsrc="[^"]*\/(?:pwa|app-sync|sync-config|app-uso|app-telemetria|telemetria-config|app-impugnar|impugnaciones-config)\.js[^"]*"[^>]*>\s*<\/script>/gi;
@@ -47,8 +48,9 @@ export async function ver() {
 const CABE = matchMedia('(min-width: 1200px)'), ANCHO = 1180;
 let lado = null, hueco = null, marco = null, nuevo = null, espera, turno = 0, puesta = -1, modo = prefs.leer('vistaLado', 'movil'), alCambiarModo = () => {};
 let cual = () => doc.sel.pregunta; export const seguir = fn => { cual = fn; };      // qué pregunta se enseña
-export const seVeAlLado = () => CABE.matches && modo !== 'no' && !!doc.datos;
+export const seVeAlLado = () => CABE.matches && modo !== 'no' && !!doc.datos && !concentrado();
 CABE.addEventListener('change', () => alCambiarModo());
+export const recolocar = () => alCambiarModo();
 export function ponerModo(m) { modo = m; prefs.poner('vistaLado', m); alCambiarModo(); }
 export function alLado(alCambiar) {
     alCambiarModo = () => { colocar(); alCambiar(); };

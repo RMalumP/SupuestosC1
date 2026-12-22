@@ -1,11 +1,11 @@
 /* APARTADO «ENUNCIADOS» · los hechos del caso, seguidos y en su orden, la línea de tiempo y los datos del expediente */
-import { h, campo, grupo, entrada, casilla, boton, confirmar, pedir, resumen, menu } from './ui.js';
+import { h, campo, grupo, entrada, casilla, boton, confirmar, pedir, resumen, menu, vaciar, prefs } from './ui.js';
 import { lista, botones } from './lista.js';
 import { arrastrable, puesto } from './arrastrar.js';
 import { Caja, barra } from './texto.js';
 import { imagenes } from './imagenes.js';
 import * as py from './py.js';
-import { doc, nombreEnunciado, def, tocar, operar, avisar, enunciadoActual, limpiar } from './documento.js';
+import { doc, nombreEnunciado, def, tocar, operar, avisar, alCambiar, enunciadoActual, limpiar } from './documento.js';
 
 const suyas = e => doc.datos.preguntas.map((q, k) => q.statementId === e.id ? k + 1 : 0).filter(Boolean);
 const enCuales = (e, x) => doc.datos.preguntas.map((q, k) => q.statementId === e.id && (q.factIds || []).includes(x.id) ? k + 1 : 0).filter(Boolean);
@@ -97,5 +97,18 @@ function hitos(e, i) {
     };
     const caja = h('div.hitos', e.timeline.map(uno));
     if (total > 1) arrastrable(caja, { fila: '.hito', asa: '.asa', soltar: (de, junto, despues) => { const a = puesto(de, junto, despues); if (a !== de) operar('hito_llevar', { i, k: de, a }); } });
-    return h('section.parte', h('div.cab-parte', h('h3', 'Línea de tiempo'), h('span.menudo', total ? 'Sale debajo de los hechos.' : 'Si el caso no lleva cronología, déjala vacía.')), total > 0 && h('div.grupo', caja), boton('＋ Fecha', () => nuevoHito(i), { clase: 'accion' }));
+    const dibujo = h('details.fechas', { open: prefs.leer('verFechas', false), ontoggle: ev => { prefs.poner('verFechas', ev.target.open); } }), pinta = () => pintarFechas(dibujo, i); alTocar = () => { if (dibujo.isConnected) { clearTimeout(esperaFechas); esperaFechas = setTimeout(pinta, 900); } }; pinta();
+    return h('section.parte', h('div.cab-parte', h('h3', 'Línea de tiempo'), h('span.menudo', total ? 'Sale debajo de los hechos.' : 'Si el caso no lleva cronología, déjala vacía.')), total > 0 && h('div.grupo', caja), boton('＋ Fecha', () => nuevoHito(i), { clase: 'accion' }), dibujo);
+}
+
+/* Las fechas del caso en orden, las de la línea de tiempo y las que se nombran en los hechos, con lo que va de una a otra */
+let esperaFechas, alTocar = () => {}; alCambiar(que => { if (que === 'campo') alTocar(); });
+function entre(a, b) {
+    const x = new Date(a.fecha), y = new Date(b.fecha), dias = Math.round((y - x) / 864e5); if (!dias) return 'el mismo día'; if (!a.dia || !b.dia || dias > 61) { const m = Math.round(dias / 30.44), n = Math.floor(m / 12), r = m % 12; return 'unos ' + [n && n + (n === 1 ? ' año' : ' años'), r && r + (r === 1 ? ' mes' : ' meses')].filter(Boolean).join(' y ') + (a.dia && b.dia ? ' (' + dias + ' días)' : ''); } return dias + (dias === 1 ? ' día' : ' días');
+}
+async function pintarFechas(sitio, i) {
+    let r; try { r = await py.llamar('fechas_del_caso', { datos: doc.datos, i }); } catch (e) { return; } const l = r.fechas, nuevas = l.filter(x => x.hito === null).length; sitio.hidden = !l.length;
+    vaciar(sitio, h('summary', 'Las fechas del caso, dibujadas (' + l.length + ')'), h('ol.eje', l.map((x, k) => [k > 0 && h('li.hueco-eje', entre(l[k - 1], x)), h('li', { clase: (x.rojo ? 'rojo ' : '') + (x.hito === null ? 'de-hecho' : '') }, boton([h('b', x.dia ? new Date(x.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : new Date(x.fecha + 'T12:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })), h('span', x.texto), x.hito === null && h('small', 'En los hechos')], () => { ensenar(x.hito === null ? 'hecho' : 'hito', x.hito === null ? x.hecho : x.hito); avisar('todo'); }, { clase: 'd-ir' }))])),
+        r.sueltas > 0 && h('p.menudo', r.sueltas === 1 ? 'Una fecha de la línea de tiempo no se entiende: escríbela como 14/03/2026.' : r.sueltas + ' fechas de la línea de tiempo no se entienden: escríbelas como 14/03/2026.'),
+        nuevas > 0 && h('div.fila', boton('Pasar las de los hechos a la línea de tiempo', () => operar('hitos_de_fechas', { i })), h('span.menudo', 'Entonces salen en la web, debajo de los hechos.')));
 }

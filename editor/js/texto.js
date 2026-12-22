@@ -32,6 +32,8 @@ function pintarLinea(l) {
     if (!u || u.br) div.append(document.createElement('br'));       // sin esto la última línea vacía no se ve
     return div;
 }
+/* El texto tal como se ve, para leerlo y no para escribir */
+export const dibujado = t => M.leer(t || '').lineas.map(pintarLinea);
 /* ───────── página → modelo ─────────
    «puntos» son sitios de la página ({nodo, desp}); a cada uno se le apunta su posición. */
 function leerPagina(raiz, puntos) {

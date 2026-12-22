@@ -812,6 +812,52 @@ class LoDelEditorNuevo(unittest.TestCase):
             w.writerow(["1/1/2026", self.d["config"]["titulo"]] + list(preguntas.values()) + ["", ""])
         return s.getvalue()
 
+    def test_estilo(self):
+        import estilo
+        q = self.d["preguntas"][0]
+        q["q"] = 'La empresa  "Uno, S.L." , segun la <b>resolucion</b> , pagó la la cuota ¿Cuándo'
+        q["a"] = ["Dos.", "Tres.", "Un <b>mes</b>"]
+        q.update(correctas=[0], c=0)
+        r = llamar("repaso_estilo", datos=self.d)
+        suyos = {x["regla"] for x in r["hallazgos"] if x["ruta"][:2] == ["preguntas", 0]}
+        self.assertLessEqual({"espacios", "comillas", "tildes", "repetidas", "punto", "cierre"}, suyos)
+        self.assertEqual([k for k, _t, solo in r["reglas"] if not solo], list(estilo.A_MANO))
+        self.op("corregir_estilo", solo=[[["preguntas", 0, "q"], "tildes"]])
+        self.assertIn("según la <b>resolución</b> ,", self.d["preguntas"][0]["q"])
+        self.op("corregir_estilo")
+        q = self.d["preguntas"][0]
+        self.assertEqual(q["q"], "La empresa «Uno, S.L.», según la <b>resolución</b>, pagó la cuota ¿Cuándo")
+        self.assertEqual(q["a"], ["Dos.", "Tres.", "Un <b>mes</b>."])
+        self.assertEqual([x for x in llamar("repaso_estilo", datos=self.d)["hallazgos"] if x["despues"]], [])
+        self.assertFalse(estilo._cierre("Los párrafos a), b) y 305.2.b) LGSS (art. 172.a) LGSS). «Sí» ¿no?"))
+        self.assertTrue(estilo._cierre("La empresa «Uno S.L"))
+
+    def test_repartir_correctas(self):
+        for q in self.d["preguntas"]:
+            q.update(correctas=[0], c=0, multiple=False, law="Art. 5 LGSS", tip="")
+        self.d["preguntas"][1]["a"][3] = "Ninguna de las anteriores es correcta."
+        self.d["preguntas"][2]["law"] = "La opción B es falsa."
+        self.d["preguntas"][3]["law"] = "La opción 1 es correcta porque sí."
+        buenas = [q["a"][0] for q in self.d["preguntas"]]
+        self.op("repartir_correctas")
+        ps = self.d["preguntas"]
+        self.assertEqual([q["a"][q["c"]] for q in ps], buenas)
+        self.assertEqual((ps[1]["c"], ps[2]["c"], ps[3]["c"]), (0, 0, 0))
+        cuantas = [sum(q["c"] == k for q in ps) for k in range(4)]
+        self.assertLessEqual(max(cuantas) - min(cuantas), 1)
+
+    def test_fechas_del_caso(self):
+        e = self.d["enunciados"][0]
+        e["factBlocks"] = e["factBlocks"][:1]
+        e["factBlocks"][0]["paragraphs"] = ["Empieza el 1 de marzo de 2026. El 15 de abril lo despiden; en mayo de 2027 cobra.", "Demanda el 03/02/2026. En agosto descansa."]
+        e["timeline"] = [{"date": "03/02/2026", "text": "La demanda", "red": True, "hidden": False}, {"date": "Un día", "text": "x"}]
+        r = llamar("fechas_del_caso", datos=self.d, i=0)
+        self.assertEqual([(x["fecha"], x["dia"], x["hito"]) for x in r["fechas"]],
+                         [("2026-02-03", True, 0), ("2026-03-01", True, None), ("2026-04-15", True, None), ("2027-05-01", False, None)])
+        self.assertEqual((r["sueltas"], r["fechas"][2]["texto"]), (1, "El 15 de abril lo despiden"))
+        self.op("hitos_de_fechas", i=0)
+        self.assertEqual([t["date"] for t in self.d["enunciados"][0]["timeline"]][2:], ["01/03/2026", "15/04/2026", "mayo de 2027"])
+
     def test_falladas_reconoce_la_pregunta_aunque_se_mueva(self):
         import re
         q = self.d["preguntas"][2]
@@ -842,11 +888,12 @@ class LoDelEditorNuevo(unittest.TestCase):
         q = self.d["preguntas"][2]
         mal = next(k for k in range(len(q["a"])) if k not in q["correctas"])
         hoja = self._examenes(9, p3="Incorrecta: " + plano(q["a"][mal]))
-        notas = {"supuesto_1": {"a": {"q": plano(self.d["preguntas"][4]["q"])[:150], "n": 4, "nota": "Mirar", "quien": "Ana"}}}
+        notas = {"supuesto_1": {"a": {"q": plano(self.d["preguntas"][4]["q"])[:150], "n": 4, "nota": "Mirar\n#Difícil", "quien": "Ana"}}}
         r = llamar("pendientes", examenes=hoja, notas=notas)
         x = r[self.RUTA]
         self.assertEqual([y["n"] for y in x["dudosas"]], [2])
         self.assertEqual([(y["n"], y["texto"], y["quien"]) for y in x["notas"]], [(4, "Mirar", "Ana")])
+        self.assertEqual(x["etiquetas"], [{"n": 4, "texto": "difícil"}])
         self.assertTrue(all(set(y) == set(x) for y in r.values()))
         estados = {x["dudosas"][0]["clave"]: {"estado": "rechazada"}}
         self.assertEqual(llamar("pendientes", examenes=hoja, estados=estados)[self.RUTA]["dudosas"], [])
