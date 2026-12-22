@@ -18,6 +18,8 @@ Qué comprueban (todo en un navegador real, sin enviar nada a Google):
              juntar lo cambiado en dos sitios y las cuentas de otros editores
   herramientas  el menú Herramientas del editor de la web: buscar y reemplazar, importar (texto,
              CSV y Word), exportar, versiones anteriores, simulacros, impugnaciones, archivo suelto…
+  comodidad  lo que solo tiene el editor de la web: atajos, arrastrar, pegar preguntas y capturas,
+             cambiar varias, notas, buscar en todos, vista al lado, más falladas, tema oscuro…
 
 Cómo se ejecutan
 

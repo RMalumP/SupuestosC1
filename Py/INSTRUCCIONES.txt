@@ -1198,31 +1198,58 @@
   navegador, no pregunta nada más; si no, sale el botón «Entrar con Google».
 
   EN QUÉ SE DIFERENCIA DE ESTA VENTANA
-     · «Guardar» lo deja en ese navegador; la web no cambia hasta pulsar «Publicar».
+     · En vez de siete pestañas hay cuatro apartados: «Examen» (la 1 y la 2), «Enunciados»,
+       «Preguntas» y «Ajustes» (colores, botones y envío, que casi nunca se tocan). Lo de la
+       pestaña 6 es el contador de avisos de arriba, que se pone al día al escribir. Normas, menú
+       de inicio, impugnaciones, simulacro y editores están en la portada, porque son de toda
+       la web. Lo demás está en un solo «Menú».
+     · Se guarda solo en ese navegador a los pocos segundos de parar de escribir; la web no
+       cambia hasta pulsar «Publicar». «Guardar» solo sale cuando hay algo que decidir: un
+       supuesto nuevo, sin nombre todavía, o uno que hay que poner al día.
      · «Publicar» pregunta dónde: en una rama aparte (la web no cambia hasta que la pases
        tú) o directo a la web. No hace falta git ni la carpeta PARA_SUBIR.
-     · Si cierras sin guardar, al volver a abrir ese supuesto te ofrece recuperarlo.
-     · «Más»: menú de inicio, normas, duplicar o borrar el supuesto, traer lo último de
-       GitHub, editores.
-     · «Herramientas»: buscar y reemplazar, importar y exportar preguntas, plantillas,
-       copiar de otro supuesto, repetidas, estadísticas, simulacros, versiones anteriores,
-       impugnaciones, poner todo al día y calculadora de plazos.
+     · En pantallas anchas, «Así se ve» enseña al lado la pregunta tal como quedará, y cambia
+       mientras se escribe. En las demás está el botón «Ver».
+     · Al volver a la ventana mira si alguien ha publicado: si no tienes nada abierto lo trae
+       solo, y si no, avisa.
      · Las versiones anteriores salen de GitHub (lo publicado), no de la carpeta .historial.
      · El estado y la nota de cada impugnación se guardan en el servidor del editor y los
        ve cualquiera que tenga cuenta en él. No se mezclan con los de este programa, que
        siguen en este ordenador.
      · Solo edita una pestaña del navegador a la vez.
 
+  LO QUE SOLO TIENE LA WEB
+     · Pegar una pregunta entera en una vacía (texto, a), b), c), «Correcta: b»,
+       «Motivación: …»): se reparte sola. Una captura de pantalla se pega con Ctrl+V.
+     · Arrastrar para cambiar el orden: preguntas (desde el número), respuestas (desde la
+       letra), hechos, fechas, enunciados y bloques. Al soltar una pregunta en otro grupo,
+       cambia de enunciado.
+     · Cambiar el bloque, el enunciado o la etiqueta de varias preguntas a la vez: «Marcar», o
+       Ctrl o Mayús y un clic.
+     · Buscar en todos los supuestos: desde la portada, o en Ctrl+F «En todos los supuestos…».
+     · Notas de revisión en una pregunta (⋯ → «Poner nota de revisión…»): las ven los demás
+       editores y en la web no salen.
+     · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta.
+     · Estadísticas dibujadas, y «Qué preguntas se fallan más», con los exámenes ya hechos.
+     · Tema oscuro, en el menú.
+
+  EL BOTÓN «EDITAR» DE LA WEB
+     Quien tiene cuenta en el editor y, en la web, está conectado a Google Drive con ese mismo
+     correo, ve en el menú de la web y en cada supuesto un botón que lleva al editor; desde un
+     supuesto, a la pregunta en la que está. Al editor se sigue entrando con contraseña.
+
   OTROS EDITORES
      La cuenta maestra puede dar acceso a más personas con su propio correo y contraseña
-     («Más» → «Editores») y elige qué pasa con lo que cambia cada una: que se lo mande a ella
+     («Editores», en la portada) y elige qué pasa con lo que cambia cada una: que se lo mande a ella
      sin subir nada a GitHub, que lo publique en su rama, o que salga directo en la web. Lo que
      le mandan le sale al entrar, con el antes y el después, y decide qué pasa a la web.
      También puede exigir a quien quiera que entre además con su cuenta de Google.
 
   ATAJOS
-     Ctrl+S guardar · Ctrl+O abrir · Ctrl+F buscar y reemplazar · Ctrl+Z / Ctrl+Y deshacer
-     y rehacer · F6 vista previa · Alt+↑ / Alt+↓ mover · F1 ayuda
+     Ctrl+Intro pregunta siguiente · Ctrl+Mayús+Intro la anterior · Alt+P pregunta nueva
+     Alt+1 … Alt+7 marcar la correcta · Alt+N supuesto nuevo · Alt+↑ / Alt+↓ mover, con el
+     cursor en la lista · Ctrl+S guardar ya · Ctrl+O abrir otro · Ctrl+F buscar y reemplazar
+     Ctrl+Z / Ctrl+Y deshacer y rehacer · F6 vista previa · F1 ayuda · ? todos los atajos
 
 ────────────────────────────────────────────────────────────────────────────────
  VALIDAR Y PROBAR ANTES DE SUBIR

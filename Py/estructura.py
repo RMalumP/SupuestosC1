@@ -138,7 +138,9 @@ def bloque_tipo(datos, i, tipo):
 # ── enunciados ──────────────────────────────────────────────────────
 def enunciado_anadir(datos):
     ident = _libre({e["id"] for e in datos["enunciados"]}, "E")
-    datos["enunciados"].append(enunciado_vacio(ident))
+    e, c = enunciado_vacio(ident), datos["config"]        # nada de textos de ejemplo que se puedan acabar publicando
+    e.update(title="Enunciado %d" % (len(datos["enunciados"]) + 1), ref=c.get("referencia") or "", ambito=c.get("ambito") or "")
+    datos["enunciados"].append(e)
     return {"enunciado": len(datos["enunciados"]) - 1, "hecho": 0, "hito": 0,
             "mensaje": "Enunciado %s añadido." % ident}
 
@@ -180,7 +182,9 @@ def enunciado_renombrar(datos, i, nuevo):
 # ── bloques de hechos e hitos de un enunciado ───────────────────────
 def hecho_anadir(datos, i):
     e = _uno(datos["enunciados"], i, "ningún enunciado")
-    e["factBlocks"].append(bloque_hechos_vacio(nuevo_id_hecho(e)))
+    h = bloque_hechos_vacio(nuevo_id_hecho(e))
+    h["title"] = "Hecho %d" % (len(e["factBlocks"]) + 1) if e["factBlocks"] else "Hechos"
+    e["factBlocks"].append(h)
     return {"enunciado": i, "hecho": len(e["factBlocks"]) - 1}
 
 
@@ -203,7 +207,7 @@ def hecho_mover(datos, i, k, paso):
 
 def hito_anadir(datos, i):
     e = _uno(datos["enunciados"], i, "ningún enunciado")
-    e["timeline"].append(hito_vacio())
+    e["timeline"].append(dict(hito_vacio(), date="", text=""))
     return {"enunciado": i, "hito": len(e["timeline"]) - 1}
 
 
@@ -254,6 +258,8 @@ def pregunta_anadir(datos, i=None, cuantas=1, respuestas=None):
         raise NoSePuede("Una pregunta lleva de %d a %d respuestas." % (MIN_OPCIONES, MAX_OPCIONES))
     bid, sid = lugar_nuevo(datos, i)
     nuevas = operaciones.preguntas_nuevas(sid, bid, cuantas, respuestas)
+    for q in nuevas:                  # vacías de verdad: en la web cada recuadro dice lo que hay que escribir en él
+        q["q"], q["a"] = "", [""] * len(q["a"])
     res = meter_preguntas(datos, nuevas, i)
     d = res["marcadas"]
     res["mensaje"] = ("Pregunta nº %d añadida al bloque %s." % (d[0] + 1, bid) if len(d) == 1 else

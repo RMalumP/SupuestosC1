@@ -59,7 +59,7 @@ const datosDe = html => JSON.parse(/<script type="application\/json" id="datos-s
 function ayudas(grupo, registrar) {
     const a = { pg: null };
     const ver = (nombre, ok, detalle) => registrar(grupo, nombre, !!ok, detalle === undefined ? '' : typeof detalle === 'string' ? detalle : JSON.stringify(detalle).slice(0, 700));
-    const probar = async (nombre, fn) => { try { const r = await fn(); ver(nombre, r === undefined || r === true, r); } catch (e) { /*FOTO*/ await a.pg.screenshot({ path: '/tmp/an/f-' + grupo + '-' + nombre.slice(0, 18).replace(/\W/g, '_') + '.png' }).catch(() => {});
+    const probar = async (nombre, fn) => { try { const r = await fn(); ver(nombre, r === undefined || r === true, r); } catch (e) {
         ver(nombre, false, String(e && e.stack || e).split('\n').slice(0, 5).join('\n') + '\n' + await a.pg.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => { const t = d.textContent.slice(0, 160); d.close(); return 'ventana abierta: ' + t; }).join('\n')).catch(() => ''));
     } };
     const doc = pg => pg.evaluate(async () => { const { doc } = await import('/editor/js/documento.js'); return { datos: doc.datos, sel: doc.sel, sucio: doc.sucio, ruta: doc.ruta }; });

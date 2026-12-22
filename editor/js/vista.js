@@ -15,7 +15,7 @@ function preparar(n) {
     const almacen = () => { const m = new Map(); return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] || null, get length() { return m.size; } }; };
     ['localStorage', 'sessionStorage'].forEach(k => Object.defineProperty(window, k, { value: almacen(), configurable: true }));
     const azar = Math.random; Math.random = () => 0.999999;
-    const ir = i => { if (typeof window.jump === 'function') window.jump(i); };
+    const ir = i => { if (typeof window.jump === 'function' && typeof questions !== 'undefined' && questions[i]) window.jump(i); };      // recién añadida, esta página aún no la tiene
     window.addEventListener('message', e => { if (e.source === window.parent && e.data && typeof e.data.ir === 'number') ir(e.data.ir); });
     window.addEventListener('load', () => setTimeout(() => { Math.random = azar; ir(n); setTimeout(() => window.parent.postMessage('vista-pintada', '*'), 60); }, 60));
 }

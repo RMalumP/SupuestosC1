@@ -258,7 +258,7 @@ export class Caja {
         const propio = datos.getData('text/x-supuesto'), plano = datos.getData('text/plain'), fotos = [...(datos.files || [])].filter(f => /^image\//.test(f.type));
         if (fotos.length && !propio && !plano.trim()) { if (this.imagen) this.imagen(fotos); else estado('Aquí no se pueden poner imágenes.'); return; }
         if (!propio && !plano) return;
-        if (this.entera && !this.valor.trim() && esPregunta(plano)) { this.entera(plano.replace(/\r\n?/g, '\n')); return; }
+        if (this.entera && (!this.valor.trim() || String(getSelection()).trim() === this.zona.innerText.trim()) && esPregunta(plano)) { this.entera(plano.replace(/\r\n?/g, '\n')); return; }
         this.orden((l, s) => {
             const w = M.vacia(s) ? this.proximo || M.envoltura(l, s.a) : M.envoltura(l, { l: s.a.l, o: s.a.o + 1 }), x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s), le = propio && M.leer(propio);
             return M.insertar(x.lineas, x.en, le && !le.raro ? le.lineas : M.desdePlano(plano.replace(/\n+$/, ''), w));

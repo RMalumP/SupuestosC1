@@ -71,7 +71,7 @@ function lista() {
     }
     const pintura = b => { const x = h('span.pinta'); if (b) x.style.background = b.color; return x; };
     pintarFilas = () => {
-        if (!caja.isConnected && caja.childNodes.length) return; const y = caja.scrollTop, nodos = []; let grupo = null;
+        if ((!caja.isConnected && caja.childNodes.length) || document.documentElement.classList.contains('arrastrando')) return; const y = caja.scrollTop, nodos = []; let grupo = null;
         filtro.replaceChildren(...repaso.filtros.map(f => h('option', { value: f, selected: f === s.filtro }, f))); filtro.classList.toggle('puesto', s.filtro !== 'Todas');
         repaso.filas.forEach(f => {
             const q = d.preguntas[f.n]; if (!q) return; const g = q.bloqueId + '|' + (q.statementId || ''); if (g !== grupo) { grupo = g; nodos.push(rotulo(q)); }
