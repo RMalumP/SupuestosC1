@@ -1,9 +1,11 @@
-/* SEÑALES DE LAS PREGUNTAS · notas de revisión e impugnaciones del supuesto abierto
+/* SEÑALES DE LAS PREGUNTAS · notas de revisión, impugnaciones y aciertos del supuesto abierto
    ─────────────────────────────────────────────────────────────────────────────────
    Las notas son para quien edita: no van en el supuesto, que es público, sino en el servidor del editor, y
    las ven todos los que tienen cuenta. Si el servidor aún no sabe guardarlas (o no tiene almacén), se quedan
    en este navegador. Cada nota sigue a su pregunta por la clave «_k» de documento.js.
-   Las impugnaciones salen de la hoja de Google; aquí solo se enseñan las que están pendientes. */
+   Las impugnaciones salen de la hoja de Google; aquí solo se enseñan las que están pendientes.
+   Los aciertos salen de los exámenes hechos. Una pregunta es «dudosa» si casi todos la fallan y marcan la misma:
+   puede que la correcta esté mal puesta. Darla por buena se guarda donde el estado de las impugnaciones. */
 import * as api from './api.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
@@ -11,17 +13,28 @@ import { prefs, resumen, estado } from './ui.js';
 import { doc, avisar } from './documento.js';
 import { nombreDe } from './archivo.js';
 
-let notas = new Map(), perdidas = [], impugnadas = new Map(), ruta = null, enServidor = true, hoja = null;      // notas: _k → {id, nota, quien, fecha}
+let notas = new Map(), perdidas = [], impugnadas = new Map(), examenes = new Map(), estados = {}, ruta = null, enServidor = true;      // notas: _k → {id, nota, quien, fecha}
 export const notaDe = q => q && notas.get(q._k);
 export const impugnacionesDe = q => (q && impugnadas.get(q._k)) || [];
+const MINIMO = 5;                                                     // con menos exámenes, el tanto por ciento no dice nada
+/* → {pc, n, nivel, dudosa} o null. Nivel: bien (65 % o más), regular o mal (menos del 40 %) */
+export function aciertosDe(q) {
+    const x = q && examenes.get(q._k), n = x ? x.aciertos + x.fallos + x.blancos : 0; if (n < MINIMO) return null; const pc = Math.round(100 * x.aciertos / n);
+    const letra = x.dudosa ? q.a.findIndex(t => resumen(t, 9999) === resumen(x.marcada, 9999)) : -1, buena = q.correctas.includes(letra), vista = x.dudosa && (estados[x.clave] || {}).estado && estados[x.clave].estado !== 'pendiente';
+    return { pc, n, x, letra, nivel: pc >= 65 ? 'bien' : pc >= 40 ? 'regular' : 'mal', dudosa: x.dudosa && !buena && !vista };
+}
+/* Lo que se puede elegir en la lista de preguntas además de lo que filtra Python */
+const FILTROS = { 'Dudosas': q => (aciertosDe(q) || {}).dudosa, 'Casi nadie acierta': q => (aciertosDe(q) || {}).nivel === 'mal', 'Impugnadas': q => impugnacionesDe(q).length > 0, 'Con nota': q => !!notaDe(q) };
+export const filtro = nombre => FILTROS[nombre];
+export const filtros = () => Object.keys(FILTROS).filter(k => doc.datos && (doc.sel.filtro === k || doc.datos.preguntas.some(FILTROS[k])));
 export const notasPerdidas = () => perdidas;                         // de preguntas que ya no están
 export const cuantasNotas = () => notas.size;
 export const soloAqui = () => !enServidor;
 const nombre = () => nombreDe(ruta), idNuevo = () => (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).slice(0, 16);
 
 export async function cargar() {
-    const mia = ruta = doc.ruta; notas = new Map(); perdidas = []; impugnadas = new Map(); if (!mia) return;
-    await Promise.all([cargarNotas(mia), cargarImpugnaciones(mia)]);
+    const mia = ruta = doc.ruta; notas = new Map(); perdidas = []; impugnadas = new Map(); examenes = new Map(); if (!mia) return;
+    await Promise.all([cargarNotas(mia), cargarImpugnaciones(mia), cargarExamenes(mia)]);
 }
 async function cargarNotas(mia) {
     let l; try { l = (await api.notas(nombreDe(mia))).notas; enServidor = true; } catch (e) { l = prefs.leer('notas:' + nombreDe(mia), {}); enServidor = false; }
@@ -33,13 +46,24 @@ async function cargarNotas(mia) {
 }
 async function cargarImpugnaciones(mia) {
     try {
-        if (!hoja) hoja = await api.impugnaciones(); if (doc.ruta !== mia) return;
-        const l = await py.llamar('impugnaciones_de', { csv: hoja.csv, datos: doc.datos, ruta: mia }), estados = hoja.estados || prefs.leer('impugnaciones', {}); if (doc.ruta !== mia) return;
+        const hoja = await api.hojaImpugnaciones(); if (doc.ruta !== mia) return;
+        const l = await py.llamar('impugnaciones_de', { csv: hoja.csv, datos: doc.datos, ruta: mia }); if (doc.ruta !== mia) return; estados = hoja.estados || prefs.leer('impugnaciones', {});
         l.filter(x => ((estados[x.clave] || {}).estado || 'pendiente') === 'pendiente').forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) impugnadas.set(q._k, (impugnadas.get(q._k) || []).concat(x)); }); if (impugnadas.size) avisar('señales');
     } catch (e) { /* la hoja no se puede leer: ya lo dice la ventana de impugnaciones */ }
 }
+async function cargarExamenes(mia) {
+    try {
+        const { csv } = await api.hojaExamenes(); if (doc.ruta !== mia) return; const r = await py.llamar('falladas', { csv, datos: doc.datos }); if (doc.ruta !== mia || !r.examenes) return;
+        r.filas.forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) examenes.set(q._k, x); }); avisar('señales');
+    } catch (e) { /* sin exámenes no hay tantos por ciento */ }
+}
+/* «La he mirado: está bien» */
+export async function darPorBuena(q) {
+    const x = examenes.get(q._k), clave = x && x.clave; if (!clave) return;
+    try { const hoja = await api.hojaImpugnaciones().catch(() => null); if (hoja && hoja.estados) { hoja.estados = Object.assign({}, hoja.estados, (await api.marcarImpugnaciones({ claves: [clave], estado: 'rechazada' })).estados); estados = hoja.estados; } else { estados = Object.assign(prefs.leer('impugnaciones', {}), { [clave]: { estado: 'rechazada', nota: '' } }); prefs.poner('impugnaciones', estados); } avisar('señales'); estado('Anotado: no se vuelve a avisar de esta pregunta.'); } catch (e) { estado('No se ha podido anotar: ' + e.message, 'mal'); }
+}
 /* Se ha contestado una en la ventana de impugnaciones */
-export function impugnacionesCambiadas(estados) { if (hoja) hoja.estados = estados; if (doc.ruta && doc.ruta === ruta) { impugnadas = new Map(); cargarImpugnaciones(ruta).then(() => avisar('señales')); } }
+export function impugnacionesCambiadas(ahora) { api.hojaImpugnaciones().then(hoja => { if (hoja.estados) hoja.estados = ahora; }).catch(() => {}); if (doc.ruta && doc.ruta === ruta) { impugnadas = new Map(); cargarImpugnaciones(ruta).then(() => avisar('señales')); } }
 
 /* Las que cambian al editar la pregunta se vuelven a mandar con su texto de ahora (así se la reconoce luego) */
 async function mandar(poner, quitar) {

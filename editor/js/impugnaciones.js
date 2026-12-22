@@ -13,7 +13,7 @@ let filas = null, estados = {}, enServidor = true, filtro = 'todas', elegida = n
 const de = x => (estados[x.clave] || {}).estado || 'pendiente';
 
 async function bajar() {
-    const r = await api.impugnaciones(); enServidor = !!r.estados; estados = r.estados || prefs.leer('impugnaciones', {});
+    const r = await api.hojaImpugnaciones(true); enServidor = !!r.estados; estados = r.estados || prefs.leer('impugnaciones', {});
     filas = (await py.llamar('impugnaciones', { csv: r.csv })).reverse();                             // la más reciente, arriba
 }
 export async function impugnaciones(irAPregunta, clave) {      // clave: la que se enseña al abrir

@@ -306,6 +306,12 @@ summary { cursor: pointer; font-weight: 700; }
 .buscador { margin-bottom: 12px; }
 .supuestos section { margin-bottom: 16px; } .supuestos h3 { margin-bottom: 8px; font-size: .84rem; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
 .tarjeta { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; width: 100%; text-align: left; margin-bottom: 6px; padding: 10px 14px; font-weight: 400; }
+.con-fijar { display: flex; align-items: stretch; gap: 4px; margin-bottom: 6px; } .con-fijar .tarjeta { margin: 0; flex: 1; min-width: 0; } .fijar { flex: none; width: 40px; border-color: transparent; background: none; color: var(--linea2); font-size: 1.15rem; padding: 0; } .fijar[aria-pressed=true] { color: var(--ambar); }
+.filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; } .filtro-chip { border-radius: 99px; padding: 5px 12px; font-size: .84rem; } .filtro-chip[aria-pressed=true], .filtro-chip[aria-pressed=true]:hover { background: var(--fuerte); border-color: var(--fuerte); color: #fff; }
+/* lo pendiente de todos los supuestos */
+.pendiente { display: grid; gap: 16px; } .pendiente section { display: grid; gap: 4px; } .p-fila { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; padding: 8px 12px; line-height: 1.4; } .p-fila > span { display: grid; min-width: 0; } .p-fila small { color: var(--suave); } .p-icono { flex: none; width: 1.2em; text-align: center; } .p-errores, .p-impugnaciones { color: var(--rojo); } .p-dudosas { color: var(--ambar); } .p-notas { color: var(--enlace); }
+/* aciertos de los exámenes hechos */
+.acierto { font-weight: 700; } .acierto.bien { color: var(--verde); } .acierto.regular { color: var(--ambar); } .acierto.mal { color: var(--rojo); } .fila-lista .acierto { font-size: .76rem; min-width: 2.9em; text-align: right; } .s-dudosa { color: var(--ambar); } .dudosa .enlace { justify-self: start; }
 .tarjeta b { flex: 1 1 260px; } .tarjeta .menudo { flex: 0 1 auto; }
 
 /* ── ventanas, menús y avisos ── */

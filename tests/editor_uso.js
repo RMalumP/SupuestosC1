@@ -6,7 +6,7 @@ const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
 
 module.exports = async function ({ navegador, BASE, registrar }) {
     const a = ayudas('uso', registrar), { ver, probar, doc, abrir, pestana, menu, ventana } = a;
-    const enPregunta = (pg, n) => pg.waitForFunction(k => document.querySelector('.titulo-ficha').textContent.startsWith('Pregunta ' + k + ' '), n), S1 = 'supuestos/supuesto_1.html';
+    const enPregunta = (pg, n) => pg.waitForFunction(k => (document.querySelector('.titulo-ficha') || document.body).textContent.startsWith('Pregunta ' + k + ' '), n), S1 = 'supuestos/supuesto_1.html';
     const limpios = pg => !pg.errores.filter(e => !/status of (4|501)|serviceWorker|from origin 'null'/.test(e)).length;
 
     /* ── móvil ── */
@@ -56,4 +56,23 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const marco = () => pg.frames().find(f => f !== pg.mainFrame()); const lee = async () => { try { return await marco().evaluate(() => document.body.innerText.slice(0, 200)); } catch (e) { return ''; } }; for (let i = 0; i < 50 && !(await lee()).includes(n + '/'); i++) await pg.waitForTimeout(150); return n > 0 && (await lee()).includes(n + '/') || [n, await lee()];
     });
     ver('ordenador: sin errores de JavaScript', limpios(pg), pg.errores); await o.ctx.close();
+
+    /* ── lo que hay que arreglar: dudosas, impugnaciones, notas y errores de todos los supuestos ── */
+    const z = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), s1 = datosDe(antes), plano = t => t.replace(/<[^>]*>/g, ''), csv = t => '"' + t.replace(/"/g, '""') + '"', q3 = s1.preguntas[2], mala = q3.a.findIndex((_, k) => !q3.correctas.includes(k));
+    z.gh.hoja = 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n1/2/2026 10:00:00,I-7,' + csv(s1.config.titulo) + ',' + csv('2. ' + plano(s1.preguntas[1].q)) + ',Debería ser la B\n';
+    z.gh.detalle = 'Marca temporal,Nombre supuesto,Pregunta 1,Pregunta 3\n' + ('1/1/2026,' + csv(s1.config.titulo) + ',' + csv('Correcta: ' + plano(s1.preguntas[0].a[s1.preguntas[0].correctas[0]])) + ',' + csv('Incorrecta: ' + plano(q3.a[mala])) + '\n').repeat(9);
+    const y = a.pg = await pagina(z.ctx, BASE); await entrar(y);
+    await probar('la portada dice qué hay que mirar en cada supuesto, y se puede ver solo eso', async () => {
+        await y.waitForSelector('.util >> text=Pendiente (2)', { timeout: 20000 }); const t = await y.textContent('[data-ruta="' + S1 + '"]'); await y.click('.filtro-chip >> text=Con algo que mirar (1)'); const n = await y.locator('.tarjeta').count(); await y.click('.filtro-chip >> text=Todos'); return /1 impugnación/.test(t) && /1 pregunta dudosa/.test(t) && n === 1 || [t, n];
+    });
+    await probar('un supuesto se fija arriba, y ahí sigue al volver a entrar', async () => {
+        const R = 'supuestos/supuesto_2.html'; await y.click('[data-fijar="' + R + '"]'); const primero = () => y.locator('.supuestos section').first().textContent(); if (!/^Fijados/.test(await primero())) return await primero(); await y.reload(); await y.waitForSelector('.tarjeta', { timeout: 60000 }); if (!/^Fijados/.test(await primero())) return 'no se recuerda'; await y.click('[data-fijar="' + R + '"] >> nth=0'); return !/^Fijados/.test(await primero());
+    });
+    await probar('«Pendiente» lo junta todo y lleva a la pregunta', async () => { await y.waitForSelector('.util >> text=Pendiente (2)', { timeout: 20000 }); await y.click('.util >> text=Pendiente'); if (await y.locator('.p-fila').count() !== 2) return await y.textContent('.pendiente'); await y.click('.p-fila >> text=/marcan/'); await enPregunta(y, 3); await y.waitForSelector('.problemas.dudosa >> text=/9 marcan la ' + 'ABCDEFG'[mala] + '/'); });
+    await probar('cada pregunta dice cuántos la aciertan, y la lista se puede filtrar', async () => {
+        const c = async n => (await y.textContent('.izquierda [data-n="' + n + '"] .acierto')).replace(/\s/g, ''); if (await c(0) !== '100%' || await c(2) !== '0%') return [await c(0), await c(2)]; if (!/0 % de 9 exámenes/.test(await y.textContent('.aciertos'))) return await y.textContent('.aciertos');
+        await y.selectOption('.filtro select', 'Dudosas'); await y.waitForFunction(() => document.querySelectorAll('.izquierda .fila-lista').length === 1); await y.selectOption('.filtro select', 'Todas'); await y.waitForFunction(() => document.querySelectorAll('.izquierda .fila-lista').length > 9);
+    });
+    await probar('darla por buena se guarda para todos y no vuelve a avisar', async () => { await y.click('text=La he mirado: está bien'); await y.waitForFunction(() => !document.querySelector('.problemas.dudosa')); await y.click('.cab-volver'); await y.waitForSelector('.util >> text=Pendiente (1)', { timeout: 20000 }); return [...z.env.ALMACEN.m.keys()].some(k => /^i:dudosa:/.test(k)); });
+    ver('pendiente: sin errores de JavaScript', limpios(y), y.errores); await z.ctx.close();
 };

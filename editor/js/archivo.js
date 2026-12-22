@@ -1,10 +1,11 @@
 /* ABRIR, GUARDAR Y EMPEZAR SUPUESTOS */
-import { h, ventana, elegir, confirmar, avisar, ocupado, estado, entrada, campo, opciones, vaciar, prefs } from './ui.js';
+import { h, ventana, elegir, confirmar, avisar, ocupado, estado, entrada, campo, opciones, vaciar, prefs, boton } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import * as almacen from './almacen.js';
 import * as fotos from './imagenes.js';
 import { terminar } from './texto.js';
+import * as pendiente from './pendiente.js';
 import { doc, avisar as avisarDoc, alCambiar, poner, guardado, guardadoSolo, sinBorrador, borrador, clave, cerrar, conImagenes } from './documento.js';
 
 conImagenes(fotos.deBorrador);
@@ -45,18 +46,24 @@ alCambiar(() => { clearTimeout(esperaSolo); if (doc.sucio && seGuardaSolo()) esp
 export async function lista(alElegir, alBuscar) {
     const [todos, borradores] = await Promise.all([py.llamar('supuestos'), almacen.todos('borradores')]);
     const sitio = h('div.supuestos'), conBorrador = new Set(borradores.map(b => b.clave)), nuevo = borradores.find(b => !b.ruta);
+    const manda = !!proyecto.p.quien.propone, SITUACION = { pendiente: manda ? 'Sin enviar' : 'Sin publicar', subido: manda ? 'Enviados a revisión' : 'Para revisar', mirar: 'Con algo que mirar' }, filtros = h('div.filtros', { role: 'group', 'aria-label': 'Ver solo' }); let ultima = '', solo = null;
+    const esta = (x, k) => k === 'mirar' ? pendiente.cuantosDe(x.ruta) > 0 : proyecto.estadoDe(x.ruta) === k;
+    const fijar = x => { const l = prefs.leer('fijados', []), y = l.includes(x.ruta); prefs.poner('fijados', y ? l.filter(r => r !== x.ruta) : l.concat(x.ruta)); pintar(ultima); const b = sitio.querySelector('[data-fijar="' + x.ruta + '"]'); if (b) b.focus(); estado(y ? 'Ya no está fijado.' : 'Fijado arriba, en este navegador.'); };
     const pintar = q => {
-        const t = q.trim().toLowerCase().split(/\s+/).filter(Boolean), vale = x => t.every(p => (x.titulo + ' ' + x.ref + ' ' + x.desc + ' ' + x.archivo).toLowerCase().includes(p));
-        const grupos = new Map(), hace = t.length || todos.length < 9 ? [] : prefs.leer('recientes', []).map(r => todos.find(x => x.ruta === r)).filter(Boolean); if (hace.length) grupos.set('Abiertos hace poco', hace); todos.filter(vale).forEach(x => { if (!grupos.has(x.grupo)) grupos.set(x.grupo, []); grupos.get(x.grupo).push(x); });
+        ultima = q; const hay = Object.keys(SITUACION).filter(k => k === solo || todos.some(x => esta(x, k)));
+        vaciar(filtros, hay.length > 0 && [boton('Todos', () => { solo = null; pintar(ultima); }, { clase: 'filtro-chip', 'aria-pressed': String(!solo) }), hay.map(k => boton(SITUACION[k] + ' (' + todos.filter(x => esta(x, k)).length + ')', () => { solo = solo === k ? null : k; pintar(ultima); }, { clase: 'filtro-chip', 'aria-pressed': String(solo === k) }))]); filtros.hidden = !hay.length;
+        const t = q.trim().toLowerCase().split(/\s+/).filter(Boolean), vale = x => (!solo || esta(x, solo)) && t.every(p => (x.titulo + ' ' + x.ref + ' ' + x.desc + ' ' + x.archivo).toLowerCase().includes(p));
+        const grupos = new Map(), fijos = prefs.leer('fijados', []), entero = !t.length && !solo, delante = entero ? fijos.map(r => todos.find(x => x.ruta === r)).filter(Boolean) : [], hace = !entero || todos.length < 9 ? [] : prefs.leer('recientes', []).filter(r => !fijos.includes(r)).map(r => todos.find(x => x.ruta === r)).filter(Boolean); if (delante.length) grupos.set('Fijados', delante); if (hace.length) grupos.set('Abiertos hace poco', hace); todos.filter(vale).forEach(x => { if (!grupos.has(x.grupo)) grupos.set(x.grupo, []); grupos.get(x.grupo).push(x); });
         vaciar(sitio, nuevo && !t.length && h('section', h('h3', 'Sin guardar'), h('button.tarjeta', { type: 'button', onclick: () => alElegir(null, nuevo) }, h('b', nuevo.datos.config.titulo || 'Supuesto nuevo'), h('span.menudo', 'Borrador del ' + cuando(nuevo.t)))),
             [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
                 const e = proyecto.estadoDe(x.ruta);
-                return h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), x.ref && h('span.menudo', x.ref),
-                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar')));
+                return h('div.con-fijar', h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), x.ref && h('span.menudo', x.ref),
+                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), pendiente.etiquetas(x.ruta))),
+                    boton(fijos.includes(x.ruta) ? '★' : '☆', () => fijar(x), { clase: 'fijar', 'data-fijar': x.ruta, 'aria-pressed': String(fijos.includes(x.ruta)), 'aria-label': (fijos.includes(x.ruta) ? 'Quitar de arriba «' : 'Fijar arriba «') + x.titulo + '»', title: fijos.includes(x.ruta) ? 'Quitar de arriba' : 'Fijar arriba' }));
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
     pintar('');
-    return h('div', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador' }), sitio);
+    return Object.assign(h('div', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador' }), filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
 }
 export async function ventanaAbrir() {
     if (!await soltar()) return;

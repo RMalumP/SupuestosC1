@@ -22,6 +22,7 @@ import { estadisticas, falladas } from './estadisticas.js';
 import { versiones } from './versiones.js';
 import { impugnaciones } from './impugnaciones.js';
 import { inicio } from './inicio.js';
+import { ventanaPendiente } from './pendiente.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
 
@@ -95,6 +96,7 @@ function filasMenu() {
             { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, { texto: 'Descargar en un solo archivo…', al: util.autonomo },
             doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
         { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
+        { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro) },
         { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => archivo.nuevo() }, { texto: 'Traer lo último publicado', al: () => archivo.traer() }, '-', hay ? null : preferencias.filas[0],
         { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
 }
@@ -199,7 +201,7 @@ async function repintar() {
 alCambiar(que => {
     if (!cuerpo) return;
     if (que === 'todo') { repintar(); if (doc.datos) { repaso.pronto(clavePintada && repaso.repaso.listo ? 150 : 0); if (!vista.alDia(doc.vuelta)) vista.refrescar(); } return; }
-    if (que === 'señales') { if (apartado === 'preguntas' && doc.datos) preguntas.trasSenales(); return; }
+    if (que === 'señales') { if (apartado === 'preguntas' && doc.datos) { if (senales.filtro(doc.sel.filtro)) repaso.pronto(0); preguntas.trasSenales(); } return; }
     cab(); if (que === 'campo') { repaso.pronto(); vista.alDia(doc.vuelta); vista.refrescar(); }
 });
 repaso.alRepasar(() => { if (!cuerpo || !doc.datos) return; if (apartado === 'preguntas') preguntas.trasRepaso(); cab(); });

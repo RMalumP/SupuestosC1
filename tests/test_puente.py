@@ -797,8 +797,60 @@ class LoDelEditorNuevo(unittest.TestCase):
                "2/1/2026,\"%s\",Incorrecta: la c,Incorrecta: la b\n3/1/2026,Otro,Correcta,Correcta\n4/1/2026,\"%s\",Sin contestar,Correcta\n") % (t, t, t)
         r = llamar("falladas", csv=csv, datos=self.d)
         self.assertEqual(r["examenes"], 3)
-        self.assertEqual(r["filas"][0], {"n": 0, "aciertos": 1, "fallos": 1, "blancos": 1, "marcada": "la c"})
+        self.assertEqual({k: r["filas"][0][k] for k in ("n", "aciertos", "fallos", "blancos", "marcada", "dudosa")},
+                         {"n": 0, "aciertos": 1, "fallos": 1, "blancos": 1, "marcada": "la c", "dudosa": False})
         self.assertEqual((r["filas"][1]["fallos"], r["filas"][1]["marcada"]), (2, "la b"))
+
+    def _examenes(self, n, **preguntas):
+        """La hoja con `n` exámenes iguales: {"p3": "Incorrecta: …"}; con las columnas repetidas que deja Google al final."""
+        import csv
+        import io
+        s = io.StringIO()
+        w = csv.writer(s)
+        w.writerow(["Marca temporal", "Nombre supuesto"] + ["Pregunta " + k[1:] for k in preguntas] + ["Pregunta 3", "Pregunta 3"])
+        for _ in range(n):
+            w.writerow(["1/1/2026", self.d["config"]["titulo"]] + list(preguntas.values()) + ["", ""])
+        return s.getvalue()
+
+    def test_falladas_reconoce_la_pregunta_aunque_se_mueva(self):
+        import re
+        q = self.d["preguntas"][2]
+        mal = next(k for k in range(len(q["a"])) if k not in q["correctas"])
+        plano = re.sub(r"<[^>]*>", "", q["a"][mal])
+        hoja = self._examenes(9, p3="Incorrecta: " + plano, p4="En blanco")
+        x = llamar("falladas", csv=hoja, datos=self.d)["filas"][2]
+        self.assertEqual((x["fallos"], x["veces"], x["opcion"], x["dudosa"]), (9, 9, mal, True))
+        self.op("pregunta_llevar", indices=[2], junto=5, despues=True)
+        i = next(k for k, y in enumerate(self.d["preguntas"]) if y["q"] == q["q"])
+        filas = llamar("falladas", csv=hoja, datos=self.d)["filas"]
+        self.assertNotEqual(i, 2)
+        self.assertEqual((filas[i]["fallos"], filas[2]["fallos"]), (9, 0))
+        self.d["preguntas"][i].update(correctas=[mal], c=mal)               # se corrige la buena: deja de ser dudosa
+        x = llamar("falladas", csv=hoja, datos=self.d)["filas"][i]
+        self.assertEqual((x["aciertos"], x["fallos"], x["dudosa"]), (9, 0, False))
+
+    def test_no_se_sospecha_con_pocos_examenes(self):
+        import re
+        q = self.d["preguntas"][2]
+        mal = next(k for k in range(len(q["a"])) if k not in q["correctas"])
+        hoja = self._examenes(7, p3="Incorrecta: " + re.sub(r"<[^>]*>", "", q["a"][mal]))
+        self.assertFalse(llamar("falladas", csv=hoja, datos=self.d)["filas"][2]["dudosa"])
+
+    def test_pendientes_de_todos(self):
+        import re
+        plano = lambda t: re.sub(r"<[^>]*>", "", t)   # noqa: E731
+        q = self.d["preguntas"][2]
+        mal = next(k for k in range(len(q["a"])) if k not in q["correctas"])
+        hoja = self._examenes(9, p3="Incorrecta: " + plano(q["a"][mal]))
+        notas = {"supuesto_1": {"a": {"q": plano(self.d["preguntas"][4]["q"])[:150], "n": 4, "nota": "Mirar", "quien": "Ana"}}}
+        r = llamar("pendientes", examenes=hoja, notas=notas)
+        x = r[self.RUTA]
+        self.assertEqual([y["n"] for y in x["dudosas"]], [2])
+        self.assertEqual([(y["n"], y["texto"], y["quien"]) for y in x["notas"]], [(4, "Mirar", "Ana")])
+        self.assertTrue(all(set(y) == set(x) for y in r.values()))
+        estados = {x["dudosas"][0]["clave"]: {"estado": "rechazada"}}
+        self.assertEqual(llamar("pendientes", examenes=hoja, estados=estados)[self.RUTA]["dudosas"], [])
+        self.assertEqual(sum(len(y["dudosas"]) + len(y["notas"]) + len(y["impugnaciones"]) for y in llamar("pendientes").values()), 0)
 
     def test_falladas_con_el_titulo_corregido_despues(self):
         """Los exámenes de antes de arreglar una tilde o una errata del título siguen contando; los de otro supuesto, no."""

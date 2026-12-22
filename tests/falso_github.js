@@ -36,7 +36,7 @@ function crearGitHub(opciones) {
     g.fetch = async (direccion, op) => {
         op = op || {};
         const u = new URL(direccion), metodo = op.method || 'GET', cab = new Headers(op.headers || {});
-        if (u.hostname === 'docs.google.com') { g.peticiones.push(metodo + ' ' + u.href); const hoja = g.hoja === undefined ? 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n' : g.hoja; return new Response(hoja, { headers: { 'Content-Type': hoja.startsWith('<') ? 'text/html' : 'text/csv; charset=utf-8' } }); }
+        if (u.hostname === 'docs.google.com') { g.peticiones.push(metodo + ' ' + u.href); const detalle = !/sheet=Impugnaciones/.test(u.href) && g.detalle, hoja = detalle ? detalle : g.hoja === undefined ? 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n' : g.hoja; return new Response(hoja, { headers: { 'Content-Type': hoja.startsWith('<') ? 'text/html' : 'text/csv; charset=utf-8' } }); }
         if (u.hostname !== 'api.github.com') throw new Error('El servidor ha llamado a ' + u.hostname);
         g.peticiones.push(metodo + ' ' + u.pathname + u.search);
         if (g.fallo) { const f = g.fallo(metodo, u.pathname); if (f) return f; }

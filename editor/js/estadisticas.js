@@ -31,7 +31,7 @@ export async function estadisticas(irAPregunta) {
    Sale del detalle que manda la web al corregir cada examen (Ajustes → Envío de resultados). */
 export async function falladas(irAPregunta) {
     await terminar(); let r;
-    try { r = await ocupado('Bajando los exámenes hechos…', async () => py.llamar('falladas', { csv: (await api.detalle()).csv, datos: doc.datos })); } catch (e) {
+    try { r = await ocupado('Bajando los exámenes hechos…', async () => py.llamar('falladas', { csv: (await api.hojaExamenes(true)).csv, datos: doc.datos })); } catch (e) {
         return avisar('Qué preguntas se fallan más', e.codigo === 'no_existe' || e.estado === 404 ? 'El servidor del editor es de una versión anterior y todavía no sabe bajar los exámenes hechos. Hay que ponerlo al día (servidor/LEEME-EDITOR.md).' : e.message);
     }
     const con = r.filas.map(x => Object.assign(x, { n1: x.aciertos + x.fallos + x.blancos })).filter(x => x.n1); if (!con.length) return avisar('Qué preguntas se fallan más', 'Todavía no hay ningún examen corregido con este título. Si se ha cambiado el título, los de antes no cuentan.');
@@ -40,5 +40,5 @@ export async function falladas(irAPregunta) {
         rotulo: String(x.n + 1), valor: porFallo(x), texto: porFallo(x) + ' %  ·  ' + resumen((doc.datos.preguntas[x.n] || {}).q, 70), al: () => { v.cerrar(null); irAPregunta(x.n); },
         detalle: x.aciertos + ' bien, ' + x.fallos + ' mal, ' + x.blancos + ' en blanco' + (x.marcada ? '. Al fallar, lo que más se marca: «' + resumen(x.marcada, 120) + '»' : '') })), 100));
     const b = (k, t) => boton(t, () => { orden = k; bs.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.k === k))); pintar(); }, { 'data-k': k, 'aria-pressed': String(k === orden) }), bs = [b('fallos', 'De más a menos falladas'), b('numero', 'Por número')];
-    const v = ventana({ titulo: 'Qué preguntas se fallan más', ancho: 'ancha', clase: 'falladas', cuerpo: [h('p', 'De ' + veces(r.examenes, 'examen corregido', 'exámenes corregidos') + ': cuántas veces de cada cien se falla o se deja en blanco. Pulsa una para ir a ella.'), h('span.seg', bs), sitio, h('p.menudo', 'Cada una cuenta por su número en el supuesto: si has cambiado el orden de las preguntas desde entonces, los exámenes de antes están con el orden viejo.')], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] }); pintar();
+    const v = ventana({ titulo: 'Qué preguntas se fallan más', ancho: 'ancha', clase: 'falladas', cuerpo: [h('p', 'De ' + veces(r.examenes, 'examen corregido', 'exámenes corregidos') + ': cuántas veces de cada cien se falla o se deja en blanco. Pulsa una para ir a ella.'), h('span.seg', bs), sitio, h('p.menudo', 'Se reconoce cada pregunta por la respuesta que marcaron: si después has cambiado el orden o la correcta, los exámenes de antes cuentan con lo de ahora.')], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] }); pintar();
 }

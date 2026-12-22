@@ -59,6 +59,7 @@
      POST /impugnaciones {claves, estado?, nota?} → lo mismo, solo de esas
    Las notas de revisión de las preguntas (no salen en la web: van en el almacén):
      GET  /notas?supuesto=NOMBRE       → {notas: {id: {q, n, nota, quien, fecha}}}
+     GET  /notas                       → {supuestos: {NOMBRE: {id: …}}}, las de todos
      POST /notas     {supuesto, poner: [{id, q, n, nota}], quitar: [id]}  → {notas}   («q», el principio de la pregunta, y «n», su número: para reconocerla)
    Las respuestas de los exámenes, pregunta a pregunta («hojaDetalle» de config/impugnaciones-config.js):
      GET  /detalle                     → {csv}
@@ -477,6 +478,13 @@ async function leerNotas(env, supuesto) {
         if (l.list_complete || !l.cursor) return { notas }; cursor = l.cursor;
     }
 }
+async function todasLasNotas(env) {
+    conAlmacen(env); const supuestos = {};
+    for (let cursor; ;) {
+        const l = await env.ALMACEN.list({ prefix: 'n:', cursor }); l.keys.forEach(k => { const [, s, id] = k.name.split(':'); if (k.metadata) (supuestos[s] = supuestos[s] || {})[id] = k.metadata; });
+        if (l.list_complete || !l.cursor) return { supuestos }; cursor = l.cursor;
+    }
+}
 async function ponerNotas(env, persona, b) {
     const { notas } = await leerNotas(env, b.supuesto), poner = Array.isArray(b.poner) ? b.poner : [], quitar = Array.isArray(b.quitar) ? b.quitar : [];
     if (poner.length + quitar.length > 50 || !poner.concat(quitar.map(id => ({ id }))).every(x => x && ID_NOTA.test(x.id || ''))) throw new Fallo(400, 'nota', 'No se entienden las notas.');
@@ -602,7 +610,7 @@ async function atender(req, env, url, cors) {
     }
     if (ruta === '/impugnaciones' && metodo === 'GET') return json(await impugnaciones(env), 200, cors);
     if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, await leerJson(req, 16384)), 200, cors);
-    if (ruta === '/notas' && metodo === 'GET') return json(await leerNotas(env, q.get('supuesto')), 200, cors);
+    if (ruta === '/notas' && metodo === 'GET') return json(q.has('supuesto') ? await leerNotas(env, q.get('supuesto')) : await todasLasNotas(env), 200, cors);
     if (ruta === '/notas' && metodo === 'POST') return json(await ponerNotas(env, persona, await leerJson(req, 65536)), 200, cors);
     if (ruta === '/detalle' && metodo === 'GET') return json(await detalle(env), 200, cors);
     if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);

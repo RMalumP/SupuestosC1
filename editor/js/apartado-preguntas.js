@@ -72,13 +72,13 @@ function lista() {
     const pintura = b => { const x = h('span.pinta'); if (b) x.style.background = b.color; return x; };
     pintarFilas = () => {
         if ((!caja.isConnected && caja.childNodes.length) || document.documentElement.classList.contains('arrastrando')) return; const y = caja.scrollTop, nodos = []; let grupo = null;
-        filtro.replaceChildren(...repaso.filtros.map(f => h('option', { value: f, selected: f === s.filtro }, f))); filtro.classList.toggle('puesto', s.filtro !== 'Todas');
+        filtro.replaceChildren(...repaso.filtros.concat(senales.filtros()).map(f => h('option', { value: f, selected: f === s.filtro }, f))); filtro.classList.toggle('puesto', s.filtro !== 'Todas');
         repaso.filas.forEach(f => {
             const q = d.preguntas[f.n]; if (!q) return; const g = q.bloqueId + '|' + (q.statementId || ''); if (g !== grupo) { grupo = g; nodos.push(rotulo(q)); }
-            const nota = senales.notaDe(q), imp = senales.impugnacionesDe(q).length;
+            const nota = senales.notaDe(q), imp = senales.impugnacionesDe(q).length, ac = senales.aciertosDe(q);
             nodos.push(h('div.fila-lista', { role: 'option', 'data-n': f.n, 'aria-selected': String(s.marcadas.includes(f.n)), clase: (s.marcadas.includes(f.n) ? 'elegida ' : '') + (f.n === s.pregunta ? 'actual ' : '') + f.nivel, title: f.motivo || null, onclick: e => elegir(f.n, e) },
                 varias && h('span.marca', s.marcadas.includes(f.n) ? '☑' : '☐'), h('b.asa', { title: 'Arrastra para cambiar el orden' }, String(f.n + 1).padStart(2, '0')), h('span.crece', resumen(q.q, 110) || h('i', 'sin texto')),
-                h('span.marcas', nota && h('span.s-nota', { title: 'Nota: ' + nota.nota }, '✎'), imp > 0 && h('span.s-impug', { title: imp === 1 ? 'Una impugnación pendiente' : imp + ' impugnaciones pendientes' }, '⚑'), f.nivel && h('span.' + f.nivel, f.nivel === 'error' ? '✗' : '!'))));
+                h('span.marcas', nota && h('span.s-nota', { title: 'Nota: ' + nota.nota }, '✎'), imp > 0 && h('span.s-impug', { title: imp === 1 ? 'Una impugnación pendiente' : imp + ' impugnaciones pendientes' }, '⚑'), ac && ac.dudosa && h('span.s-dudosa', { title: 'Casi todos fallan y marcan la misma: mira si la correcta está bien puesta' }, '?'), f.nivel && h('span.' + f.nivel, f.nivel === 'error' ? '✗' : '!'), ac && h('span.acierto.' + ac.nivel, { title: 'La aciertan ' + ac.pc + ' de cada 100 (' + ac.n + ' exámenes)' }, ac.pc + ' %'))));
         });
         vaciar(caja, nodos.length ? nodos : h('p.vacio', !total() ? 'Todavía no hay preguntas.' : 'Ninguna pregunta coincide.')); caja.scrollTop = y;
         cuenta.hidden = s.marcadas.length < 2 && repaso.filas.length === total(); cuenta.textContent = s.marcadas.length > 1 ? s.marcadas.length + ' preguntas marcadas.' : 'Se ven ' + repaso.filas.length + ' de ' + total() + '.';
@@ -121,11 +121,13 @@ export function pintar() {
     const d = doc.datos, i = doc.sel.pregunta;
 
     /* ── avisos, impugnaciones y nota de esta pregunta ── */
-    const problemas = h('div.problemas', { role: 'status' }), avisosDe = h('div');
+    const problemas = h('div.problemas', { role: 'status' }), avisosDe = h('div'), aciertos = h('p.menudo.aciertos', { hidden: true });
     pintarProblemas = () => { const l = repaso.problemas[String(i)] || []; vaciar(problemas, l.map(x => h('p.' + x.nivel, (x.nivel === 'error' ? '✗ ' : '! ') + x.texto.replace(/^Pregunta \d+: /, t => '').replace(/^./, c => c.toUpperCase()), /\(pestaña 7\)/.test(x.original) && boton('Añadir a Normas', () => ganchos.aNormas(x.original), { clase: 'enlace' })))); problemas.hidden = !l.length; };
     pintarSenales = () => {
-        const x = senales.notaDe(p), l = senales.impugnacionesDe(p);
-        vaciar(avisosDe, l.length > 0 && h('div.problemas.impugnada', l.map(y => h('p', '⚑ Impugnada: ', resumen(y.texto, 220) || '(sin texto)', y.marcada && h('span.menudo', '  ·  marcó «' + resumen(y.marcada, 60) + '»'))), boton(l.length === 1 ? 'Verla y contestar' : 'Verlas y contestar', () => ganchos.impugnaciones(l[0].clave), { clase: 'enlace' })),
+        const x = senales.notaDe(p), l = senales.impugnacionesDe(p), ac = senales.aciertosDe(p);
+        vaciar(aciertos, ac && ['La acierta el ', h('b.acierto.' + ac.nivel, ac.pc + ' %'), ' de ' + ac.n + ' exámenes.']); aciertos.hidden = !ac;
+        vaciar(avisosDe, ac && ac.dudosa && h('div.problemas.dudosa', h('p', h('b', '? ¿Está bien puesta la correcta? '), 'De ' + (ac.x.fallos + ac.x.aciertos) + ' que contestaron fallan ' + ac.x.fallos + ', y ' + ac.x.veces + ' marcan ' + (ac.letra >= 0 ? 'la ' + def.letras[ac.letra] : 'la misma') + ': «' + resumen(ac.x.marcada, 160) + '».'), boton('La he mirado: está bien', () => senales.darPorBuena(p), { clase: 'enlace' })),
+            l.length > 0 && h('div.problemas.impugnada', l.map(y => h('p', '⚑ Impugnada: ', resumen(y.texto, 220) || '(sin texto)', y.marcada && h('span.menudo', '  ·  marcó «' + resumen(y.marcada, 60) + '»'))), boton(l.length === 1 ? 'Verla y contestar' : 'Verlas y contestar', () => ganchos.impugnaciones(l[0].clave), { clase: 'enlace' })),
             x && h('div.problemas.nota', h('p', '✎ ' + x.nota), h('p.menudo', [x.quien, x.fecha && new Date(x.fecha).toLocaleDateString('es-ES')].filter(Boolean).join(', ')), h('span', boton('Cambiar', () => ponerNota(p), { clase: 'enlace' }), boton('Quitar', () => senales.anotarPregunta(p, ''), { clase: 'enlace' }))));
     };
     pintarProblemas(); pintarSenales();
@@ -203,7 +205,7 @@ export function pintar() {
     const ficha = [
         h('div.cab-ficha', h('h2.titulo-ficha', 'Pregunta ' + (i + 1), h('small', ' de ' + total())), barra(), h('div.botones', boton('‹', () => paso(-1), { clase: 'b-icono solo-ancho', disabled: i === 0, 'aria-label': 'Anterior', title: 'Anterior  ·  Alt+RePág', 'data-foco': 'anterior' }), boton('›', () => paso(1), { clase: 'b-icono solo-ancho', disabled: i === total() - 1, 'aria-label': 'Siguiente', title: 'Siguiente  ·  Ctrl+Intro', 'data-foco': 'siguiente' }), masDe)),
         problemas, avisosDe, caso, fichitas, panel,
-        h('section.grupo.hoja', cajaQ.nodo, fotosQ, filas, correcta,
+        h('section.grupo.hoja', cajaQ.nodo, fotosQ, filas, correcta, aciertos,
             h('div.fila.bajo-respuestas', mas, boton('＋ Imagen', () => fotosQ.elegir(), { clase: 'enlace' }), casilla('Varias correctas', p.multiple, v => { p.multiple = v; if (!v) ponerCorrectas(p.correctas.slice(0, 1)); pintarRespuestas(); tocar(); }, { title: 'Respuesta múltiple: hay que marcar todas las que procedan, y solo cuenta si se aciertan todas' }), cuantasSalen, aviso)),
         h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })))
     ];
