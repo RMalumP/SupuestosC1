@@ -28,6 +28,9 @@ El sitio está disponible en:
 - **Tema oscuro y tamaño de letra** ajustables.
 - **Aviso de nueva versión** cuando se actualiza la app instalada.
 - **Mi estudio:** estadísticas personales, banco de preguntas falladas (con «Practicar falladas»), favoritas, marcadas, subrayados y notas.
+- **Repaso de hoy y Practicar:** las preguntas falladas vuelven cuando toca, de todos los supuestos juntas, y se pueden practicar todas las que citan un artículo.
+- **Compararse con los demás** al corregir: la nota media y cuántos aciertan cada pregunta, sin nombres.
+- **Copia de tus datos en un archivo** e **imprimir un supuesto sin hacer**, con su hoja de respuestas.
 - **Atajos de teclado** (A–G, flechas, M, H, N, ?) y deslizar el dedo para cambiar de pregunta; enlaces automáticos al BOE en la motivación de las respuestas.
 
 ---
@@ -39,6 +42,8 @@ El sitio está disponible en:
 - **Editar desde la web, con contraseña:** `editor/` es el mismo editor en el navegador (usa los `.py` de `Py/`). Necesita su servidor una sola vez: pasos en `servidor/LEEME-EDITOR.md`.
 - **Publicar cambios:** sube el número de `VERSION` en `sw.js`; así los usuarios ven el aviso «Hay una versión nueva».
 - **Sincronizar entre dispositivos (Google Drive, apagado hasta poner el «clientId» en `sync-config.js`):** cada persona guarda su copia en una carpeta oculta de su propio Drive; ventana explicativa antes de empezar. Ver `Py/INSTRUCCIONES.txt`.
+- **Compararse con los demás:** `.github/workflows/comparar.yml` rehace cada lunes `datos/comparar-datos.js` con los exámenes ya hechos (también a mano: `python3 Py/comparar.py`).
+- **Temas de las preguntas:** se ponen en el editor web (menú → «Temas de las preguntas…»). «Cómo vas por temas» y «Simulacro a medida» no salen en la web hasta activarlos ahí mismo.
 - **Pruebas y validación:** `python3 Py/validar_supuestos.py` revisa los supuestos y el menú; `npm test` abre las páginas en un navegador y comprueba envíos, aspecto y funciones (ver `tests/LEEME.txt`). En GitHub corren solas en cada subida.
 - **Datos anónimos de intentos a medias:** preparado pero apagado; se activa en `telemetria-config.js` (pasos en `Py/INSTRUCCIONES.txt`).
 - **Estilos:** `base-supuesto.css` (reglas comunes de todos los supuestos), `tema-supuesto.css` (diseño de los supuestos), `tema-menu.css` (menú) y `tema-resultados.css` (resultados). El motor de los supuestos está en `motor-supuesto.js` (cada HTML solo lleva su bloque de datos) y las funciones comunes en `app-supuesto.js` y `app-menu.js`.
@@ -53,7 +58,9 @@ Este proyecto vive gracias a la comunidad. Si quieres ayudar, puedes hacer un fo
 
 ## 📄 Licencia
 
-Este proyecto se distribuye bajo licencia **MIT**, lo que permite su uso, modificación y distribución libre, siempre que se mantenga el aviso de copyright y la licencia original.
+Todo el proyecto (los supuestos y el programa) se distribuye bajo licencia **[Creative Commons Atribución-CompartirIgual 4.0 Internacional (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/deed.es)**: puedes usarlo, modificarlo y compartirlo, también con fines comerciales, si citas a «Supuestos C1» y publicas lo que hagas con esta misma licencia. El texto completo está en [LICENSE](LICENSE).
+
+Las leyes que se citan son del BOE y las fuentes de letra (`fuentes/`) son de sus autores, cada una con su propia licencia.
 
 ---
 

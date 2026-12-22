@@ -58,7 +58,7 @@
             var k = S.sup.clave(q), qt = S.sup.corto(q).slice(0, 90);
             function poner(el, z) {
                 if (!el || el.dataset.sz === z) return;
-                el.dataset.sz = z; el.dataset.sf = S.sup.id; el.dataset.sqt = qt; delete el.dataset.szok;
+                el.dataset.sz = z; el.dataset.sf = S.sup.archivo(q); el.dataset.sqt = qt; delete el.dataset.szok;
             }
             poner(card.querySelector('.q-text'), k + '#q');
             card.querySelectorAll('.option').forEach(function (o) {
@@ -67,8 +67,9 @@
             });
         });
         document.querySelectorAll('.fact-block').forEach(function (fb) {
-            var z = S.sup.id + '#e:' + huella(compacto(fb.textContent));
-            if (fb.dataset.sz !== z) { fb.dataset.sz = z; fb.dataset.sf = S.sup.id; fb.dataset.sqt = ''; delete fb.dataset.szok; }
+            var panel = fb.closest('.stmt-panel'), deDonde = panel && S.sup.mezcla && (getStatement(panel.dataset.stmt) || {}).origen || S.sup.id;
+            var z = deDonde + '#e:' + huella(compacto(fb.textContent));
+            if (fb.dataset.sz !== z) { fb.dataset.sz = z; fb.dataset.sf = deDonde; fb.dataset.sqt = ''; delete fb.dataset.szok; }
         });
     }
 

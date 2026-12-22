@@ -301,7 +301,7 @@
 <div class="hero">
     <div class="hero-inner">
         <div class="logo-wrap">
-            <img src="https://academia.ecap.es/pluginfile.php?file=%2F1%2Fcore_admin%2Flogo%2F0x200%2F1782109950%2FACADEMIA%20VIRTUAL%20%281%29.png" alt="ECAP - Escuela Ciudadana de Administración Pública" onerror="this.style.display='none'">
+            <img src="../icons/logo.svg" alt="Supuestos C1" width="289" height="64">
             <span class="logo-subtitle">Comunidad ECAP ASS C1 | NO RELACIONADO CON LA PLATAFORMA OFICIAL</span>
         </div>
         <h1>Tabla de<strong>resultados</strong></h1>
@@ -346,17 +346,21 @@
 
 </div>
 
+<script src="../datos/supuestos-datos.js"></script>
+<script src="../datos/titulos-datos.js"></script>
 <script>
 (function () {
     var SHEET_ID = '19HZy6JZlljrvuEWdryuxWFqGHMf15qjsCVFe6OvLtLo';
 
     // Tres pestañas de la misma hoja de cálculo, cada una con su propio botón
     // superior. La tercera recoge tanto los simulacros como los exámenes
-    // oficiales completos (sección «Exámenes / Simulacros» del menú).
+    // oficiales completos (sección «Exámenes / Simulacros» del menú). Se piden por
+    // su número (gid, el que sale en la dirección de la hoja): si se piden por un
+    // nombre que no existe, Google no avisa y devuelve la primera pestaña.
     var CATEGORIES = {
         supuestos:  { label: 'Supuestos',  gid: '408413850', format: 'simple' },
-        test:       { label: 'Test',       sheetName: 'Test', format: 'simple' },
-        simulacros: { label: 'Exámenes/Simulacros', sheetName: 'Simulacros', format: 'combined' }
+        test:       { label: 'Test',       gid: '1362867442', format: 'simple' },
+        simulacros: { label: 'Exámenes/Simulacros', gid: '1378170470', format: 'combined' }
     };
     var CATEGORY_ORDER = ['supuestos', 'test', 'simulacros'];
     var selectedCategory = 'supuestos';
@@ -389,27 +393,27 @@
     // Penalización por fallo con la que se calcula la nota de la tabla. La hoja
     // no guarda los puntos de cada intento, así que se recalculan aquí con el
     // baremo de los supuestos (1 por acierto, −0,25 por fallo). Si algún
-    // supuesto usara otro, se añade su nombre (tal y como sale en la hoja) a
+    // supuesto usara otro, se añade su nombre (tal y como sale en el menú) a
     // PENALIZACION_POR_TEST.
     var PENALIZACION_FALLO = 0.25;
     var PENALIZACION_POR_TEST = {};
 
-    // La hoja guarda cada intento con el título que tenía el supuesto al
-    // enviarlo. Si se corrige un título, sus resultados se partían en dos: aquí
-    // se apunta el nombre antiguo (con los espacios dobles ya reducidos a uno)
-    // y el nuevo, y la tabla los junta bajo el nuevo.
-    var NOMBRES_ANTIGUOS = {
-        'SUPUESTO TEMA 2. Encuadramientos y mas encuadramietos': 'SUPUESTO TEMA 2. Encuadramientos y más encuadramientos',
-        'SUPUESTO TEMA 2 Inicial. Encuadramientos y mas encuadramietos': 'SUPUESTO TEMA 2 Inicial. Encuadramientos y más encuadramientos',
-        'SUPUESTO 1 Inicial. Conceptos basicos de temas 2 y 3': 'SUPUESTO 1 Inicial. Conceptos básicos de temas 2 y 3',
-        'TEMA 3 INICAL · NORMAS SOBRE AFILIACIÓN. ALTAS Y BAJAS. EL CONVENIO ESPECIAL Y SITUACIONES ASIMILADAS AL ALTA · PARTE 1':
-            'TEMA 3 INICIAL · NORMAS SOBRE AFILIACIÓN. ALTAS Y BAJAS. EL CONVENIO ESPECIAL Y SITUACIONES ASIMILADAS AL ALTA · PARTE 1',
-        'TEMA 3 INICAL B · AFILIACIÓN. ALTAS Y BAJAS. CONVENIO ESPECIAL Y ASIMILADAS AL ALTA':
-            'TEMA 3 INICIAL B · AFILIACIÓN. ALTAS Y BAJAS. CONVENIO ESPECIAL Y ASIMILADAS AL ALTA'
-    };
+    // Cada intento llega con el título del supuesto y su archivo («Los otros Alcántara. [supuesto_1]»);
+    // los de antes solo traen el título, y datos/titulos-datos.js dice de qué archivo era. Se juntan por
+    // el archivo y se enseñan con el título del menú: cambiar un título no parte sus resultados en dos.
+    // Lo mismo hace Py/titulos_datos.py.
+    function plano(t) {
+        return (String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || []).join(' ');
+    }
+    var ARCHIVO_DE = {}, TITULO_DE = {};
+    Object.keys(window.SUPC1_TITULOS || {}).forEach(function (a) {
+        window.SUPC1_TITULOS[a].forEach(function (t) { ARCHIVO_DE[plano(t)] = a; });
+    });
+    ((window.SUPUESTOS_DATOS || {}).lista || []).forEach(function (it) { TITULO_DE[it.archivo] = it.titulo; });
     function nombreTest(t) {
         t = String(t || '').replace(/\s+/g, ' ').trim();
-        return Object.prototype.hasOwnProperty.call(NOMBRES_ANTIGUOS, t) ? NOMBRES_ANTIGUOS[t] : t;
+        var m = /\s*\[([\w-]{1,80})\]$/.exec(t), titulo = m ? t.slice(0, m.index) : t;
+        return TITULO_DE[m ? m[1] : ARCHIVO_DE[plano(titulo)]] || titulo;
     }
 
     var allRows = [];
@@ -780,12 +784,10 @@
         var oldScript = document.getElementById('sheet-jsonp-script');
         if (oldScript) oldScript.remove();
 
-        var sheetParam = category.gid ? ('gid=' + category.gid) : ('sheet=' + encodeURIComponent(category.sheetName));
-
         var script = document.createElement('script');
         script.id = 'sheet-jsonp-script';
         script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq' +
-            '?' + sheetParam +
+            '?gid=' + category.gid +
             '&headers=1' +
             '&tqx=out:json;responseHandler:' + cbName +
             '&_=' + Date.now();

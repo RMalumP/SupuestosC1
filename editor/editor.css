@@ -430,3 +430,6 @@ div.pendiente { display: grid; gap: 16px; } .pendiente section { display: grid; 
     .utiles { order: -1; display: flex; gap: 8px; overflow-x: auto; margin: -4px -14px 0; padding: 2px 14px 6px; } .utiles h2, .util small { display: none; } .util { flex: none; border: 1px solid var(--linea2); border-radius: 99px; background: var(--panel); padding: 8px 14px; min-height: 44px; align-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 2.5s !important; transition: none !important; } }
+
+/* Temas de las preguntas (temas.js) */
+.temas-cuenta { font-weight: 600; margin: 0; } .temas .g-pista { display: block; background: var(--fondo); border-radius: 4px; } .temas-poner { margin-top: 10px; } .temas-poner select { min-width: 0; } .temas-web { margin-top: 14px; display: grid; gap: 8px; } .temas-web b { font-weight: 600; } .temas .fila-lista > .chip { align-self: center; flex: none; }

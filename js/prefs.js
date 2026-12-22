@@ -22,6 +22,28 @@
         h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
         return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
     };
+    /* ── Banco personal y repaso ──
+       Una pregunta fallada vuelve a tocar al día siguiente y, cada vez que se acierta cuando toca, a los 3, 7 y
+       15 días; al acertarla la cuarta vez sale del banco. «ok» son las veces que lleva y «prox», desde cuándo toca
+       (las guardadas antes de esto no lo tienen: tocan ya). */
+    S.REPASO = [1, 3, 7, 15];
+    S.banco = function () {
+        var b = S.get('banco', null) || {};
+        ['falladas', 'marcadas', 'notas', 'favoritas', 'subrayados', 'impugnaciones', 'borradas'].forEach(function (c) { b[c] = b[c] || {}; });
+        return b;
+    };
+    S.dentroDe = function (dias) { var h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate() + dias).getTime(); };
+    S.toca = function (f, cuando) { return !(f.prox > (cuando || Date.now())); };
+    // Las falladas que tocan hoy, las que llevan más tiempo esperando primero
+    S.paraHoy = function (b) {
+        var fa = (b || S.banco()).falladas;
+        return Object.keys(fa).filter(function (k) { return S.toca(fa[k]); }).sort(function (x, y) { return (fa[x].prox || 0) - (fa[y].prox || 0); });
+    };
+    // Pide al navegador que no borre los datos por falta de sitio. Firefox pregunta a la persona, así que ahí solo se pide al guardar una copia
+    S.conservar = function () {
+        var n = navigator.storage;
+        if (n && n.persist && n.persisted) n.persisted().then(function (ya) { if (!ya) return n.persist(); }).catch(function () {});
+    };
     S.setTema = function (oscuro) {
         if (oscuro) d.setAttribute('data-tema', 'oscuro'); else d.removeAttribute('data-tema');
         S.set('tema', oscuro ? 'oscuro' : 'claro');

@@ -103,3 +103,7 @@ footer { opacity: 1; color: #6b5d52; }
     .hero h1 { font-size: 1.2rem; }
     .hero p { margin-top: 8px; font-size: 0.92rem; }
 }
+
+/* Logotipo propio: en oscuro, la versión clara */
+.logo-wrap img { filter: none; }
+:root[data-tema="oscuro"] .logo-wrap img { content: url("../icons/logo-claro.svg"); }

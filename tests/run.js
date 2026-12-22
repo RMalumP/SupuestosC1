@@ -6,6 +6,7 @@
      · estilos     el aspecto no cambia sin querer (huella de los estilos de las zonas clave)
      · funciones   progreso, continuar, falladas, marcas, notas, atajos, deslizar, «practicar»…
      · menu        el menú y «Mi estudio» se pintan bien
+     · practica    repaso de hoy, por artículo, por temas, compararse, copia en archivo e imprimir sin hacer
      · editor      el editor de la web: entrar, editar, ver, guardar y publicar (GitHub es de mentira)
      · proyecto    el editor de la web: menú de inicio, normas, cuentas de otros editores y juntar cambios
      · herramientas  el editor de la web: buscar, importar, exportar, versiones, simulacros, impugnaciones…
@@ -19,7 +20,7 @@
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos|leyes|programar|direcciones)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|practica|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos|leyes|programar|direcciones)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
@@ -41,7 +42,7 @@ const PAGINAS = (process.argv.find(a => a.startsWith('--paginas=')) || '').slice
 const PARCIAL = ACTUALIZAR && PAGINAS.length > 0;
 const SOLO = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-               '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2', '.py': 'text/plain; charset=utf-8' };
+               '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.py': 'text/plain; charset=utf-8' };
 
 const PUBLICADO = {};      // ruta → contenido: simula que se ha publicado otra cosa sin tocar los archivos
 function servidor() {
@@ -97,7 +98,7 @@ const normalizar = t => decodeURIComponent((t || '').replace(/\+/g, ' ')).replac
 
 /* ───────── 1. carga ───────── */
 async function carga() {
-    const paginas = ['index.html', 'mi-estudio.html', 'resultados/resultados.html']
+    const paginas = ['index.html', 'mi-estudio.html', 'practicar.html', 'repaso.html?hoy', 'resultados/resultados.html']
         .concat(supuestos.map(s => 'supuestos/' + s), plantillas.map(s => 'Py/' + s));
     const ctx = await contexto();
     for (const p of paginas) {
@@ -237,17 +238,17 @@ async function funciones() {
         await pg.evaluate(() => { selectAnswer(0, 0); selectAnswer(1, 0); }); await salirDePagina(pg); await pg.waitForTimeout(500);
         const n = ctx.google.length; await ctx.close(); return n === 0 || n + ' envíos';
     });
-    await caso('el banco de falladas: entra al fallar y sale tras acertar dos veces', async () => {
+    await caso('el banco de falladas: entra al fallar, vuelve a 1, 3, 7 y 15 días y sale al acertar la cuarta', async () => {
         const ctx = await contexto(); const pg = await abrir(ctx, T);
-        const fallar = () => pg.evaluate(() => { const c = document.getElementById('qcard-0').dataset.correct.split(',').map(Number); let k = 0; while (c.includes(k)) k++; selectAnswer(0, k); evaluateExam(true); });
-        const acertar = () => pg.evaluate(() => { const c = document.getElementById('qcard-0').dataset.correct.split(',').map(Number); c.forEach(k => selectAnswer(0, k)); evaluateExam(true); });
-        const n = async () => (await ls(pg, 'banco') || { falladas: {} }).falladas ? Object.keys((await ls(pg, 'banco')).falladas).length : 0;
-        await fallar(); await pg.waitForTimeout(1800); const a = await n();
-        await pg.goto(BASE + T); await pg.waitForTimeout(700); await pg.evaluate(() => { const m = document.querySelector('.supc1-modal [data-r="no"]'); if (m) m.click(); });
-        await acertar(); await pg.waitForTimeout(1800); const b = await n();
-        await pg.goto(BASE + T); await pg.waitForTimeout(700); await pg.evaluate(() => { const m = document.querySelector('.supc1-modal [data-r="no"]'); if (m) m.click(); });
-        await acertar(); await pg.waitForTimeout(1800); const c = await n(); await ctx.close();
-        return (a === 1 && b === 1 && c === 0) || 'falladas tras fallar/acertar/acertar: ' + [a, b, c];
+        const responder = async bien => {
+            await pg.goto(BASE + T); await pg.waitForTimeout(500); await pg.evaluate(() => { const m = document.querySelector('.supc1-modal [data-r="no"]'); if (m) m.click(); });
+            await pg.evaluate(bien => { const c = correctasDe(0); let k = 0; while (c.includes(k)) k++; (bien ? c : [k]).forEach(x => selectAnswer(0, x)); evaluateExam(true); }, bien); await pg.waitForTimeout(500);
+            return pg.evaluate(() => { const f = Object.values(SupC1.get('banco').falladas)[0], h = new Date(); h.setHours(0, 0, 0, 0); return f ? f.n + '/' + f.ok + '/' + Math.round((f.prox - h) / 864e5) : 'fuera'; });
+        };
+        const pasa = () => pg.evaluate(() => { const b = SupC1.get('banco'); Object.values(b.falladas).forEach(f => { f.prox = Date.now() - 1000; }); SupC1.set('banco', b); });
+        const l = [await responder(false), await responder(true)]; for (let k = 0; k < 2; k++) { await pasa(); l.push(await responder(true)); }
+        await pasa(); l.push(await responder(false)); for (let k = 0; k < 4; k++) { await pasa(); l.push(await responder(true)); }
+        await ctx.close(); return l.join(' ') === '1/0/1 1/0/1 1/1/3 1/2/7 2/0/1 2/1/3 2/2/7 2/3/15 fuera' || l.join(' ');
     });
     await caso('lo contestado en el editor sale en Impugnaciones, y manda sobre la hoja', async () => {
         const ctx = await contexto(), filas = [['ABCDEF1', 'Una', 'Está mal', '', ''], ['ABCDEF2', 'Dos', 'También mal', 'sí', 'La de la hoja'], ['ABCDEF3', 'Tres', 'Sin mirar', '', '']];
@@ -273,7 +274,7 @@ async function funciones() {
         await pg.keyboard.press('h');
         const tras = await pg.evaluate(() => ({ n: Object.keys(SupC1.get('banco', {}).favoritas).length, lap: Object.keys(SupC1.get('banco', {}).borradas) }));
         const et = await pg.evaluate(() => document.querySelector('#qcard-0 .btn-marcar span').textContent);
-        const est = await ctx.newPage(); await est.goto(BASE + 'mi-estudio.html'); await est.waitForTimeout(500);
+        const est = await ctx.newPage(); await est.goto(BASE + 'mi-estudio.html#guardadas'); await est.waitForTimeout(500);
         const mi = await est.evaluate(() => ({ items: document.querySelectorAll('#estudio-favoritas .item').length, href: (document.querySelector('#estudio-favoritas .btn-practicar') || {}).href || '' }));
         await pg.goto(BASE + T + '?practicar=favoritas'); await pg.waitForTimeout(900);
         const pr = await pg.evaluate(() => ({ n: questions.length, p: document.body.classList.contains('intento-parcial') }));
@@ -356,11 +357,11 @@ async function funciones() {
     await caso('subrayar en «Mi estudio»: en las preguntas guardadas y en el listado de subrayados', async () => {
         const ctx = await contexto(null, () => { if (localStorage.getItem('supc1:sembrado')) return; localStorage.setItem('supc1:sembrado', '1');
             localStorage.setItem('supc1:banco', JSON.stringify({ falladas: { 'supuesto_T2I:a': { f: 'supuesto_T2I', h: 'a', t: 'Pregunta fallada de prueba para subrayar', n: 2, ok: 0 } }, marcadas: {}, notas: {} })); });
-        const pg = await abrir(ctx, 'mi-estudio.html');
+        const pg = await abrir(ctx, 'mi-estudio.html#repasar');
         await seleccionar(pg, '#estudio-falladas .item-zona', 9, 16); await pg.waitForSelector('.subr-pop'); await pg.click('.subr-pop .subr-punto.subr-c4'); await pg.waitForTimeout(500);
         const r = await pg.evaluate(() => ({ en: document.querySelectorAll('#estudio-falladas mark.subr').length, lista: document.querySelectorAll('#estudio-subrayados .item mark.subr').length, n: Object.keys(SupC1.get('banco', {}).subrayados).length, txt: document.querySelector('#estudio-falladas .item-zona').textContent }));
         await pg.reload(); await pg.waitForTimeout(700); const tras = await pg.evaluate(() => document.querySelectorAll('#estudio-falladas mark.subr').length);
-        await pg.click('#estudio-subrayados .btn-link'); await pg.waitForTimeout(400);
+        await pg.click('#pest-subrayados'); await pg.click('#estudio-subrayados .btn-link'); await pg.waitForTimeout(400);
         const fin = await pg.evaluate(() => ({ lista: document.querySelectorAll('#estudio-subrayados .item').length, marcas: document.querySelectorAll('mark.subr').length }));
         await ctx.close();
         return (r.en === 1 && r.lista === 1 && r.n === 1 && r.txt === 'Pregunta fallada de prueba para subrayar' && tras === 1 && fin.lista === 0 && fin.marcas === 0) || JSON.stringify({ r, tras, fin });
@@ -567,9 +568,9 @@ async function menu() {
         const r = await pg.evaluate(() => ({ datos: document.querySelectorAll('.dato').length, evo: document.querySelectorAll('.supuesto-card.evo').length, spark: document.querySelectorAll('.spark').length,
             falladas: document.querySelectorAll('#estudio-falladas .item').length, notas: document.querySelectorAll('#estudio-marcadas .item-nota').length,
             volver: document.querySelectorAll('.back-link.boton').length, aviso: !!document.querySelector('.aviso-privado'),
-            enlace: (document.querySelector('a.btn-practicar') || {}).getAttribute && document.querySelector('a.btn-practicar').getAttribute('href') }));
+            enlaces: [...document.querySelectorAll('#repasar a.btn-practicar')].map(a => a.getAttribute('href')).join(' ') }));
         const err = pg.errores.join(); await ctx.close();
-        return (r.datos === 4 && r.evo === 1 && r.spark === 1 && r.falladas === 1 && r.notas === 1 && /practicar=falladas/.test(r.enlace) && r.volver === 2 && r.aviso && !err) || JSON.stringify(r) + err;
+        return (r.datos === 4 && r.evo === 1 && r.spark === 1 && r.falladas === 1 && r.notas === 1 && /^repaso\.html\?hoy .*practicar=falladas/.test(r.enlaces) && r.volver === 2 && r.aviso && !err) || JSON.stringify(r) + err;
     });
 }
 
@@ -1010,7 +1011,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }), leyes: () => require('./editor_leyes.js')({ navegador, BASE, registrar }), programar: () => require('./editor_programar.js')({ navegador, BASE, registrar }), direcciones: () => require('./editor_direcciones.js')({ navegador, BASE, registrar }) };
+    const grupos = { carga, envios, estilos, funciones, menu, practica: () => require('./web_practica.js')({ contexto, abrir, registrar, BASE }), sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }), leyes: () => require('./editor_leyes.js')({ navegador, BASE, registrar }), programar: () => require('./editor_programar.js')({ navegador, BASE, registrar }), direcciones: () => require('./editor_direcciones.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

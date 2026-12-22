@@ -403,7 +403,7 @@
          guarda la ruta RELATIVA al supuesto (por ejemplo «img/logo.png»),
          para que el examen siga funcionando si mueves la carpeta entera.
          Guarda antes el supuesto para que la ruta salga relativa. El botón
-         "↺ La de la plantilla" devuelve el logotipo de ECAP. Si lo dejas
+         "↺ La de la plantilla" devuelve el de la web («icons/logo.svg»). Si lo dejas
          vacío, no se muestra ninguna imagen.
        · Texto alternativo: lo que se lee si la imagen no carga.
        · Línea del organismo: el renglón pequeño en mayúsculas que va justo
@@ -1174,6 +1174,24 @@
     navegador, salen en «Mi estudio» (donde también se pueden subrayar las preguntas
     guardadas) y se sincronizan con Drive. Se apaga en un supuesto desde el editor
     (pestaña 1, «Subrayar con colores») o desde el panel ⚙.
+  · REPASO DE HOY: una pregunta fallada vuelve a los días, cada vez más tarde si se
+    acierta. Cuando tocan, el menú lo dice arriba y las junta de todos los supuestos.
+    Lo que se hace ahí no cuenta como intento ni se manda a la hoja.
+  · PRACTICAR (practicar.html, tarjeta en el menú): el repaso de hoy, las preguntas que
+    citan un artículo y, cuando se active, el simulacro a medida.
+  · COMPARARSE: al corregir, la nota media de los demás y cuántos aciertan cada
+    pregunta. Sale de «datos/comparar-datos.js», un resumen sin nombres que GitHub
+    rehace cada lunes con la hoja de Google (o a mano: python3 Py/comparar.py). Solo
+    sale en los supuestos con 20 exámenes o más.
+  · COPIA EN UN ARCHIVO: en «Mi estudio», guardar los datos en un archivo y traerlos en
+    otro navegador, sin Google Drive.
+  · IMPRIMIR SIN HACER: en el panel de un examen, el cuestionario en blanco con su hoja
+    de respuestas.
+  · CÓMO VAS POR TEMAS (en «Mi estudio») Y SIMULACRO A MEDIDA (en «Practicar»): hechos,
+    pero no los ve nadie hasta activarlos. Hace falta poner el tema a las preguntas en el
+    editor web: menú → «Temas de las preguntas…», y ahí mismo «Enseñarlos a todos». Para
+    verlos antes: mi-estudio.html?temas=ver y practicar.html?temas=ver
+    («?temas=no» lo quita).
   · ATAJOS: A–G o 1–7 responden · ← → cambian de pregunta · M marca · H favorita ·
     N nota · ? ayuda. En el móvil, deslizar el dedo a izquierda o derecha cambia de
     pregunta (se puede desactivar en el panel ⚙).
@@ -1252,6 +1270,10 @@
        acierta», las impugnadas o las que tienen nota.
      · Dudosa es la que falla casi todo el mundo marcando la misma respuesta (al menos ocho
        fallos): puede que la correcta esté mal puesta. «La he mirado: está bien» la quita.
+     · «Se aprueba sin leer», en Estadísticas y en «Pendiente» (en su filtro, sin sumar como
+       tarea): los supuestos que se aprueban marcando siempre la respuesta más larga.
+     · «Tema», en cada pregunta; y «Temas de las preguntas…» (menú y portada) para ponerlo a
+       muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida».
      · Los aciertos se cuentan por la respuesta que marcaron: si después se cambia el orden o la
        correcta, los exámenes de antes cuentan con lo de ahora.
      · Tema oscuro, en el menú. Y, en «Letra y espacio…», el tamaño de la letra y menos espacio

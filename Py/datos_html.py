@@ -372,8 +372,7 @@ def envio_detalle_por_defecto():
     return cfg
 
 # Colores por defecto de cada tipo de bloque (los del HTML)
-LOGO_POR_DEFECTO = ("https://academia.ecap.es/pluginfile.php?file=%2F1%2Fcore_admin"
-                    "%2Flogo%2F0x200%2F1782109950%2FACADEMIA%20VIRTUAL%20%281%29.png")
+LOGO_POR_DEFECTO = "../icons/logo.svg"      # el de «Supuestos C1», desde la carpeta supuestos/
 
 COLOR_SUPUESTO = "#8fc4d9"      # azul de la plantilla
 COLOR_TEST     = "#e0ac4a"      # ámbar, para distinguir la teoría
@@ -416,7 +415,7 @@ def datos_vacios():
             "justificar": dict(JUSTIFICAR_DEFECTO),
             "panel": {k: dict(v) for k, v in PANEL_DEFECTO.items()},
             "logo": LOGO_POR_DEFECTO,
-            "logoAlt": "ECAP - Escuela Ciudadana de Administración Pública",
+            "logoAlt": "Supuestos C1",
             "organismo": "Comunidad ECAP ASS C1",
         },
         "tema": dict(TEMA_DEFECTO),
@@ -534,8 +533,14 @@ def normalizar(datos):
     except (TypeError, ValueError):
         respuestas = 0
     cfg["respuestas"] = respuestas if respuestas == 0 or MIN_OPCIONES <= respuestas <= MAX_OPCIONES else 0
+    # Examen por partes: lo que vale cada una. Sin dato (o 0) hay una sola nota y no se escribe
+    partes = max(0.0, numero(cfg.pop("puntosPorParte", 0), 0.0))
+    if partes:
+        cfg["puntosPorParte"] = int(partes) if partes == int(partes) else partes
     for k in ("titulo", "referencia", "ambito", "logo", "logoAlt", "organismo"):
         cfg[k] = "" if cfg.get(k) is None else str(cfg.get(k))
+    if "academia.ecap.es" in cfg["logo"]:       # el logotipo de antes, en copias antiguas y borradores
+        cfg["logo"], cfg["logoAlt"] = base["config"]["logo"], base["config"]["logoAlt"]
 
     # ── tema (colores de la página) ───────────────────────────────────
     tema_bruto = datos.get("tema") or {}
@@ -612,6 +617,8 @@ def normalizar(datos):
             nb["porIntento"] = max(0, int(b.get("porIntento") or 0))
         except (TypeError, ValueError):
             nb["porIntento"] = 0
+        if b.get("reserva") is True:        # preguntas de reserva: no cuentan para la nota
+            nb["reserva"] = True
         env_bruto = b.get("envio") or {}
         nb["envio"] = {clave: str(env_bruto.get(clave, "") or "").strip()
                        for clave in ENVIO_BLOQUE_DEFECTO}
@@ -703,6 +710,8 @@ def normalizar(datos):
         normalizar_respuestas(q, p)
         q["law"] = str(p.get("law") or "")
         q["tip"] = str(p.get("tip") or "")
+        if str(p.get("tema") or "").strip():      # tema del programa (datos/temas-datos.js); solo si se ha puesto
+            q["tema"] = str(p["tema"]).strip()
         for clave in imagenes.CLAVES_PREGUNTA:
             q[clave] = imagenes.normalizar_lista(p.get(clave))
         preguntas.append(q)

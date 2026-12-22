@@ -217,6 +217,8 @@ faltan solo estas cosas:
 - El **botón «Editar» de la web**: lo ve quien tiene cuenta en el editor (la maestra o una activada) y está
   conectado a Google Drive, en la web, con ese mismo correo. La web se lo pregunta al servidor, que
   responde solo sí o no. Al editor se sigue entrando con contraseña.
+- **Enseñar u ocultar los temas en la web** («Temas de las preguntas…» → «Enseñarlos a todos»). Poner el tema a
+  cada pregunta sí funciona.
 - Las **notas de revisión** de las preguntas, para que las vean todos los editores (sin esto se quedan en el
   navegador de quien las escribe). Van al almacén del paso 2.5, que es privado; en la web no salen.
 - **Leer las leyes sin salir del editor** y saber **qué artículos han cambiado** («Ha cambiado una ley»): el

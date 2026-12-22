@@ -57,7 +57,7 @@ async function cargarImpugnaciones(mia) {
 }
 async function cargarExamenes(mia) {
     try {
-        const { csv } = await api.hojaExamenes(); if (doc.ruta !== mia) return; const r = await py.llamar('falladas', { csv, datos: doc.datos }); if (doc.ruta !== mia || !r.examenes) return;
+        const { csv } = await api.hojaExamenes(); if (doc.ruta !== mia) return; const r = await py.llamar('falladas', { csv, datos: doc.datos, ruta: mia }); if (doc.ruta !== mia || !r.examenes) return;
         r.filas.forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) examenes.set(q._k, x); }); avisar('señales');
     } catch (e) { /* sin exámenes no hay tantos por ciento */ }
 }

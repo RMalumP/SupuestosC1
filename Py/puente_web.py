@@ -29,6 +29,7 @@ import herramientas_datos as herr
 import imagenes
 import informe
 import menu_datos
+import temas_datos
 import normas_enlaces
 import operaciones
 import publicar
@@ -128,12 +129,17 @@ def _con_cambios(antes, res):
 
 
 # ── qué hay en el proyecto y cómo se llama cada cosa ────────────────
+def _temas():
+    f = RAIZ / temas_datos.ARCHIVO
+    return temas_datos.leer_texto(f.read_text(encoding="utf-8"))["temas"] if f.is_file() else []
+
+
 @publica
 def definiciones():
     """Rótulos, ayudas, valores de serie y topes: la página se dibuja con los mismos
     textos que el editor de escritorio."""
     return {
-        "camposConfig": tf.CAMPOS_CONFIG, "camposBloque": tf.CAMPOS_BLOQUE,
+        "temas": _temas(), "camposConfig": tf.CAMPOS_CONFIG, "camposBloque": tf.CAMPOS_BLOQUE,
         "camposEnunciado": tf.CAMPOS_ENUNCIADO, "camposTema": dh.CAMPOS_TEMA,
         "temaDefecto": dh.TEMA_DEFECTO, "justificarDefecto": dh.JUSTIFICAR_DEFECTO,
         "respuestasExamen": dh.RESPUESTAS_EXAMEN, "logoDefecto": dh.LOGO_POR_DEFECTO,

@@ -28,6 +28,7 @@ import { repasoDeEstilo } from './estilo.js';
 import * as aspecto from './aspecto.js';
 import { papelera } from './papelera.js';
 import { banco } from './banco.js';
+import { temasDePreguntas } from './temas.js';
 import { plantillas } from './plantillas.js';
 import { calendario } from './calendario.js';
 import { pruebas } from './pruebas.js';
@@ -117,7 +118,7 @@ function filasMenu() {
             doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
         { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
         deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro, () => impugnaciones(irAPregunta)) }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => supuestoNuevo() },
-        { grupo: 'Toda la web', filas: [{ texto: 'Calendario…', al: calendario }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Impugnaciones…', al: () => impugnaciones(irAPregunta) }, { texto: 'Simulacro con preguntas al azar…', al: simulacro }, { texto: 'Calculadora de plazos', al: util.calculadora }, api.quien().maestra && { texto: 'Direcciones de prueba…', al: pruebas },
+        { grupo: 'Toda la web', filas: [{ texto: 'Calendario…', al: calendario }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Temas de las preguntas…', al: temasDePreguntas }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Impugnaciones…', al: () => impugnaciones(irAPregunta) }, { texto: 'Simulacro con preguntas al azar…', al: simulacro }, { texto: 'Calculadora de plazos', al: util.calculadora }, api.quien().maestra && { texto: 'Direcciones de prueba…', al: pruebas },
             { texto: 'Traer lo último publicado', al: () => archivo.traer() }, !proyecto.p.quien.propone && { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».')) }] }, '-', ...(hay ? [] : preferencias.filas.slice(0, 2)),
         { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
 }

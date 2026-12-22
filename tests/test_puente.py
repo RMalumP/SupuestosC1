@@ -991,6 +991,67 @@ class LoDelEditorNuevo(unittest.TestCase):
         csv = "Nombre supuesto,Pregunta 1\n" + "".join('"%s",Correcta\n' % t for t in titulos)
         self.assertEqual(llamar("falladas", csv=csv, datos=self.d)["examenes"], 2)
 
+    def test_los_examenes_van_por_el_archivo(self):
+        """El envío lleva el archivo: cambiar el título no pierde los exámenes, y los de antes se reconocen por el que tenían."""
+        self.d["config"]["titulo"] = "Un título completamente nuevo"
+        titulos = ["Los otros Alcántara. [supuesto_1]", "Otro título más [supuesto_1]", "LOS OTROS ALCANTARA", "Un título completamente nuevo",
+                   "Un título completamente nuevo [supuesto_2]", "Un repasito antes de empezar"]
+        csv = "Nombre supuesto,Pregunta 1\n" + "".join('"%s",Correcta\n' % t for t in titulos)
+        self.assertEqual(llamar("falladas", csv=csv, datos=self.d, ruta="supuestos/supuesto_1.html")["examenes"], 4)
+
+    def test_aprobar_sin_leer(self):
+        for q in self.d["preguntas"]:
+            q.update(a=["Una respuesta mucho más larga que las otras", "No", "Sí", "Ya"], correctas=[0], c=0, multiple=False)
+        r = llamar("estadisticas_numeros", datos=self.d)["sinLeer"]
+        self.assertEqual((r["pct"], r["apto"], len(r["preguntas"])), (100, True, len(self.d["preguntas"])))
+        for q in self.d["preguntas"][:12]:
+            q.update(correctas=[1], c=1)
+        self.d["preguntas"][12]["a"] = ["Igual", "Igual", "Sí", "Ya"]         # sin una más larga: en blanco
+        r = llamar("estadisticas_numeros", datos=self.d)["sinLeer"]
+        self.assertEqual((r["pct"], r["apto"], r["preguntas"]), (0, False, [13, 14]))
+        largos = {f: x["sinLeer"] for f, x in llamar("pendientes").items()}
+        self.assertTrue(all(len(x) < 2 and all(y["pct"] >= 50 for y in x) for x in largos.values()))
+
+    def test_temas(self):
+        t = llamar("temas_todos")
+        total, ids = len(t["preguntas"]), [x["id"] for x in t["temas"]]
+        self.assertEqual((t["activo"], ids[0], len(ids)), (False, "S1", 36))
+        self.assertEqual(llamar("definiciones")["temas"], t["temas"])
+        guardado = {r: (COPIA / r).read_bytes() for r in ("supuestos/supuesto_T8IT.html", "datos/temas-datos.js")}
+        try:
+            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="S4")
+            self.assertEqual(list(r["cambios"]), ["supuestos/supuesto_T8IT.html"])
+            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "S4"]
+            self.assertEqual(con, [("supuestos/supuesto_T8IT.html", 0), ("supuestos/supuesto_T8IT.html", 3)])
+            llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="")
+            self.assertEqual((COPIA / "supuestos/supuesto_T8IT.html").read_bytes(), guardado["supuestos/supuesto_T8IT.html"])
+            self.assertEqual(list(llamar("temas_activar", activo=True)["cambios"]), ["datos/temas-datos.js"])
+            self.assertTrue(llamar("temas_todos")["activo"])
+        finally:
+            for r, b in guardado.items():
+                (COPIA / r).write_bytes(b)
+        # en el supuesto abierto, con lo que todavía no se ha guardado
+        self.op("preguntas_cambiar", indices=[1, 2], tema="S3")
+        self.assertEqual([q.get("tema") for q in self.d["preguntas"][:4]], [None, "S3", "S3", None])
+        l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
+        self.assertEqual((len(l), sum(x["tema"] == "S3" for x in l)), (total, 2))
+        self.op("preguntas_cambiar", indices=[1], tema="")
+        self.assertNotIn("tema", self.d["preguntas"][1])
+
+    def test_las_citas_de_la_web_son_las_mismas(self):
+        """«Por artículo» busca con js/practica-datos.js: tiene que encontrar lo mismo que el editor."""
+        ph = sys.modules["puente_herramientas"]
+        normas = puente._normas()
+        textos = [" ; ".join([p.get("law") or "", p.get("tip") or "", p.get("q") or ""] + p["a"]) for _f, d in ph._todos() for p in d["preguntas"]]
+        aqui = [[[c["norma"], c["n"]] for c in ph._citados(t, normas)] for t in textos]
+        guion = ("const {buscador}=require(process.argv[1]);let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{const {normas,textos}=JSON.parse(s),b=buscador(normas);"
+                 "console.log(JSON.stringify(textos.map(t=>b(t).map(c=>[c.norma,c.n]))))})")
+        r = subprocess.run(["node", "-e", guion, str(RAIZ / "js" / "practica-datos.js")], input=json.dumps({"normas": normas, "textos": textos}),
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), aqui)
+        self.assertGreater(sum(bool(x) for x in aqui), 200)
+
     def test_las_notas_siguen_a_su_pregunta(self):
         import re
         plano = lambda i: re.sub(r"<[^>]*>", "", self.d["preguntas"][i]["q"])   # noqa: E731
@@ -1068,6 +1129,58 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.d["preguntas"][1]["q"] = ""
         r = llamar("lista_preguntas", datos=self.d)
         self.assertTrue(any(h["nivel"] == "error" and h["pregunta"] == 1 for h in r["hallazgos"]))
+
+
+class Comparar(unittest.TestCase):
+    """El resumen para compararse con los demás (Py/comparar.py)."""
+    def setUp(self):
+        sys.path.append(str(RAIZ / "Py"))
+        self.c = importlib.import_module("comparar")
+        self.d = llamar("abrir", ruta="supuestos/supuesto_1.html")["datos"]
+
+    def hoja(self, filas, titulo="Los otros Alcántara. [supuesto_1]"):
+        import csv
+        import io
+        s = io.StringIO()
+        w = csv.writer(s)
+        w.writerow(["Marca temporal", "Nombre supuesto"] + ["Pregunta %d" % (n + 1) for n in range(len(self.d["preguntas"]))])
+        for f in filas:
+            w.writerow(["1/1/2026", titulo] + f)
+        return s.getvalue()
+
+    def fila(self, bien, mal=0):
+        ps, l = self.d["preguntas"], []
+        for n, q in enumerate(ps):
+            k = q["correctas"][0]
+            l.append("Correcta: " + q["a"][k] if n < bien else "Incorrecta: " + q["a"][(k + 1) % len(q["a"])] if n < bien + mal else "En blanco")
+        return l
+
+    def test_cuentas(self):
+        n = len(self.d["preguntas"])
+        filas = [self.fila(n)] * 10 + [self.fila(8, n - 8)] * 9
+        self.assertIsNone(self.c.resumen(self.hoja(filas), self.d, "supuesto_1"))             # 19: pocos
+        filas += [self.fila(9)] + [self.fila(1)] * 30                                        # con casi todo en blanco no cuenta
+        r = self.c.resumen(self.hoja(filas), self.d, "supuesto_1")
+        self.assertEqual((r["n"], sum(r["notas"].values()), r["notas"]["100"]), (20, 20, 10))
+        self.assertEqual(r["preguntas"][self.c.huella_pregunta(self.d["preguntas"][0]["q"])], [20, 20])
+        self.assertEqual(r["preguntas"][self.c.huella_pregunta(self.d["preguntas"][n - 1]["q"])], [10, 19])
+
+    def test_una_pregunta_cambiada_no_cuenta(self):
+        filas = [self.fila(len(self.d["preguntas"]))] * 20
+        hoja = self.hoja(filas)
+        self.d["preguntas"][0].update(q="Otra pregunta", a=["Uno", "Dos", "Tres", "Cuatro"], correctas=[0], c=0)
+        r = self.c.resumen(hoja, self.d, "supuesto_1")
+        self.assertNotIn(self.c.huella_pregunta("Otra pregunta"), r["preguntas"])
+        self.assertEqual(len(r["preguntas"]), len(self.d["preguntas"]) - 1)
+
+    def test_no_sale_nada_de_nadie(self):
+        t = (RAIZ / "datos" / "comparar-datos.js").read_text(encoding="utf-8")
+        import re
+        d = json.loads(re.search(r"SUPC1_COMPARAR = (\{.*?\n\});", t, re.S).group(1))
+        for x in d.values():
+            self.assertEqual(set(x), {"n", "notas", "preguntas"})
+            self.assertGreaterEqual(x["n"], self.c.MINIMO)
+            self.assertTrue(all(len(y) == 2 and y[0] <= y[1] and y[1] >= self.c.MINIMO_PREGUNTA for y in x["preguntas"].values()))
 
 
 if __name__ == "__main__":

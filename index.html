@@ -244,7 +244,7 @@
 <div class="hero">
     <div class="hero-inner">
         <div class="logo-wrap">
-            <img src="https://academia.ecap.es/pluginfile.php?file=%2F1%2Fcore_admin%2Flogo%2F0x200%2F1782109950%2FACADEMIA%20VIRTUAL%20%281%29.png" alt="ECAP - Escuela Ciudadana de Administración Pública" onerror="this.style.display='none'">
+            <img src="icons/logo.svg" alt="Supuestos C1" width="289" height="64">
             <span class="logo-subtitle">Comunidad ECAP ASS C1 | NO RELACIONADO CON LA PLATAFORMA OFICIAL</span>
         </div>
         <h1>Menú principal<strong>de supuestos</strong></h1>
@@ -260,10 +260,17 @@
         <summary>💡 Cómo funciona esta app</summary>
         <ul>
             <li><strong>Mi estudio:</strong> reúne tus estadísticas, las preguntas falladas y marcadas y tus notas, para practicar solo lo que te falta.</li>
+            <li><strong>Repaso de hoy:</strong> una pregunta que fallas te vuelve a tocar al día siguiente y, si la aciertas, a los 3, 7 y 15 días. Cuando te toque alguna, lo verás aquí arriba.</li>
             <li><strong>Sincronización con Google Drive:</strong> guarda tu progreso en tu Drive para llevarlo a otros dispositivos. Para usarlo en otro dispositivo, abre la app web en <em>https://supuestosc1.com</em> e inicia sesión con tu cuenta de Google (puedes instalarla desde ahí).</li>
             <li><strong>Impugnaciones:</strong> al corregir un supuesto verás un botón para impugnar una pregunta; las resueltas y el foro para comentarlas están en «Impugnaciones y foro».</li>
         </ul>
     </details>
+
+    <!-- Preguntas falladas que tocan hoy (sale solo si hay alguna: app-menu.js) -->
+    <div class="repaso-hoy menu-hoy" id="menu-hoy" hidden>
+        <div><strong></strong><span>De las que has fallado en todos los supuestos.</span></div>
+        <a class="btn-practicar" href="repaso.html?hoy">Repasar</a>
+    </div>
 
     <!-- Buscador y filtros (los rellena app-menu.js) -->
     <div id="menu-filtros"></div>
@@ -290,6 +297,14 @@
     </div>
 
     <div class="supuestos-grid">
+
+        <a class="supuesto-card" href="practicar.html">
+            <div class="exp-number">🎯</div>
+            <h2>Practicar</h2>
+            <span class="ref">REF: PRACTICAR</span>
+            <div class="desc">Preguntas de todos los supuestos: las falladas que te tocan hoy o todas las que citan un artículo.</div>
+            <div class="go">Ver →</div>
+        </a>
 
         <a class="supuesto-card" href="mi-estudio.html">
             <div class="exp-number">📈</div>
@@ -351,7 +366,7 @@
             <dl>
                 <dt>Dirección:</dt><dd>R.M.P.</dd>
                 <dt>Desarrollo:</dt><dd>Vibe Coding con Claude</dd>
-                <dt>Derechos:</dt><dd>Licencia CC BY-SA</dd>
+                <dt>Derechos:</dt><dd><a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="license noopener">Licencia CC BY-SA 4.0</a></dd>
                 <dt>Versión:</dt><dd id="version-app">—</dd>
             </dl>
             <p>Toca en cualquier parte para cerrar</p>

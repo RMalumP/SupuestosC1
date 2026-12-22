@@ -410,6 +410,17 @@ body.nav-plegada .nav-row.fila-actual { display: flex; }
             font-weight: 700; color: var(--cream); min-width: 92px; text-align: right;
         }
 
+/* Examen por partes: la nota de cada una y su mínimo */
+.score-partes { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.score-partes .sp-fila {
+            flex: 1 1 150px; max-width: 260px; display: flex; flex-direction: column; gap: 2px;
+            background: rgba(255,255,255,0.06); border-top: 4px solid #fc8181; border-radius: var(--radius); padding: 10px 12px;
+        }
+.score-partes .sp-fila.apto { border-top-color: #6fcf97; }
+.score-partes .sp-nombre, .score-partes .sp-minimo { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: rgba(255,255,255,0.8); }
+.score-partes .sp-nota { font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; color: var(--cream); }
+.score-aviso { margin: 12px auto 0; max-width: 60ch; font-size: 0.85rem; line-height: 1.5; color: rgba(255,255,255,0.8); }
+
 .corr-bloque {
             font-family: 'JetBrains Mono', monospace; font-size: 0.62rem;
             letter-spacing: 0.2em; text-transform: uppercase;

@@ -186,6 +186,34 @@
         anunciar('Pregunta ' + (current + 1) + ' de ' + questions.length);
     }, { passive: true });
 
+    /* ── Imprimir sin hacer ──
+       El supuesto entero sin soluciones ni lo que se haya marcado, con una hoja de respuestas al final. Las opciones salen
+       en el orden de este intento, así que después se puede pasar lo marcado en papel a esta misma página y corregirlo. */
+    function imprimirEnBlanco() {
+        if (typeof closeSettings === 'function') closeSettings();
+        var viejo = $('hoja-respuestas'); if (viejo) viejo.remove();
+        var hoja = document.createElement('section'); hoja.id = 'hoja-respuestas';
+        hoja.innerHTML = '<h2>Hoja de respuestas</h2><p></p><ol></ol>';
+        hoja.querySelector('p').textContent = document.title + ' · ' + questions.length + ' preguntas · ' + Math.round(examDurationSeconds / 60) + ' minutos';
+        questions.forEach(function (q, i) {
+            var li = document.createElement('li'), c = $('qcard-' + i), n = c ? c.querySelectorAll('.option').length : 4;
+            var b = document.createElement('b'); b.textContent = i + 1; li.appendChild(b);
+            for (var k = 0; k < n; k++) { var s = document.createElement('span'); s.textContent = LETRAS[k]; li.appendChild(s); }
+            hoja.querySelector('ol').appendChild(li);
+        });
+        document.querySelector('.container').appendChild(hoja);
+        var tapadas = document.querySelectorAll('.feedback'), antes = Array.prototype.map.call(tapadas, function (f) { return f.style.display; });
+        var volver = function () {
+            window.removeEventListener('afterprint', volver); document.body.classList.remove('imprimir-blanco'); hoja.remove();
+            tapadas.forEach(function (f, i) { f.style.display = antes[i]; });
+            var m = $('imprimir-blanco-btn'); if (m) m.disabled = false;
+        };
+        document.body.classList.add('imprimir-blanco'); prepararImpresion();
+        tapadas.forEach(function (f) { f.style.display = 'none'; });      // aunque ya se haya corregido
+        window.addEventListener('afterprint', volver);
+        window.print();
+    }
+
     /* ── Panel ⚙: atajos y deslizar ── */
     var panel = $('settings-panel');
     if (panel && !$('row-uso') && S.get) {
@@ -195,13 +223,25 @@
         fila.innerHTML = (od.visible === false ? '' : '<div class="settings-check"><label><input type="checkbox" id="deslizar-toggle"><span>Deslizar para cambiar de pregunta</span></label></div>') +
             (S.sup && S.sup.corazonDisponible() ? '<div class="settings-check" style="margin-top:8px"><label><input type="checkbox" id="corazon-toggle"><span>Mostrar el corazón de favoritas ♥</span></label></div>' : '') +
             (oa.visible === false ? '' : '<div style="margin-top:8px"><button type="button" class="btn-mini" id="atajos-btn">Atajos de teclado (?)</button></div>');
+        fila.insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><button type="button" class="btn-mini" id="imprimir-blanco-btn" title="El supuesto entero, sin soluciones y con una hoja para marcar las respuestas">🖨 Imprimir sin hacer</button></div>');
         panel.appendChild(fila);
+        $('imprimir-blanco-btn').addEventListener('click', imprimirEnBlanco);
         var d = $('deslizar-toggle');
         if (d) { d.checked = S.get('deslizar', od.activa !== false); d.addEventListener('change', function () { S.set('deslizar', d.checked); }); }
         var cz = $('corazon-toggle');
         if (cz) { cz.checked = S.get('corazon', true) !== false; cz.addEventListener('change', function () { S.set('corazon', cz.checked); S.sup.aplicarCorazon(); }); }
         if ($('atajos-btn')) $('atajos-btn').addEventListener('click', ayuda);
     }
+
+    /* Cómo les ha ido a los demás: se trae al corregir la primera vez */
+    var raiz = (document.querySelector('script[src$="js/app-uso.js"]') || { getAttribute: function () { return '../js/app-uso.js'; } }).getAttribute('src').replace(/js\/app-uso\.js$/, '');
+    function comparar() {
+        if (S.comparar) { S.comparar(); return; }
+        ['datos/comparar-datos.js', 'js/app-comparar.js'].forEach(function (ruta) {
+            var s = document.createElement('script'); s.src = raiz + ruta; s.async = false; document.head.appendChild(s);
+        });
+    }
+    document.addEventListener('supc1:corregido', comparar);
 
     /* Anunciar el resultado al corregir (aviso del motor, sin vigilar con temporizador) */
     document.addEventListener('supc1:corregido', function () {
