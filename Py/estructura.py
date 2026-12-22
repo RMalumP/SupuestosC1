@@ -282,7 +282,7 @@ def pregunta_borrar(datos, indices):
     if not n:
         raise NoSePuede("No hay ninguna pregunta marcada.")
     return {"pregunta": max(0, min(indices) - 1), "marcadas": [],
-            "mensaje": "%d pregunta(s) borradas. Se puede deshacer." % n}
+            "mensaje": ("Pregunta borrada." if n == 1 else "%d preguntas borradas." % n) + " Se puede deshacer."}
 
 
 def pregunta_mover(datos, indices, paso):

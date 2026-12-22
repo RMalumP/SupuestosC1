@@ -1264,6 +1264,14 @@
        en la lista de preguntas o, de todos los supuestos, en «Pendiente».
      · En un enunciado, «Las fechas del caso, dibujadas»: las de la línea de tiempo y las que se
        nombran en los hechos, en orden y con lo que va de una a otra. Se pueden pasar a la línea.
+     · «Papelera…» (Menú → Herramientas, y en la portada): las preguntas y los supuestos que borras
+       en este navegador se quedan 60 días. Vuelven a su sitio, o se traen al supuesto abierto.
+     · «Versiones de esta pregunta…» (en una pregunta, «Opciones»): cómo ha ido cambiando desde que
+       se publicó, con lo que cambia resaltado, y se recupera solo esa pregunta.
+     · «Hacerlo como un alumno…»: el examen de principio a fin, barajado y con su reloj, sin mandar
+       resultados. «Apuntar un fallo» lo deja como nota en la pregunta que tienes delante.
+     · Arreglo rápido: en la web, el botón ✏️ de un examen abre solo la pregunta que tienes delante,
+       para corregirla y publicarla. Con «Editor entero» se ve todo lo demás.
      · «Solo la ficha» (Alt+C): sin la lista ni «Así se ve».
 
   EL BOTÓN «EDITAR» DE LA WEB

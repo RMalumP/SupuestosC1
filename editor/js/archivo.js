@@ -6,6 +6,7 @@ import * as almacen from './almacen.js';
 import * as fotos from './imagenes.js';
 import { terminar } from './texto.js';
 import * as pendiente from './pendiente.js';
+import { tirarSupuesto, DIAS } from './papelera.js';
 import { doc, avisar as avisarDoc, alCambiar, poner, guardado, guardadoSolo, sinBorrador, borrador, clave, cerrar, conImagenes } from './documento.js';
 
 conImagenes(fotos.deBorrador);
@@ -100,11 +101,12 @@ async function ofrecer(b) {
 export async function recuperar(b) {
     try { const d = await py.llamar('nuevo', { datos: b.datos }); await fotos.recuperar(b.imagenes); await proyecto.imagenesDeDatos(b.datos); fotos.olvidar(); poner(d, true); doc.base = null; enDireccion(); estado('Borrador recuperado. Guárdalo para ponerle nombre.'); } catch (e) { fallo('No se ha podido recuperar', e); }
 }
-export async function nuevo(yaSoltado, datos, mensaje) {
+/* nombre: el que se propone al guardarlo */
+export async function nuevo(yaSoltado, datos, mensaje, nombre) {
     if (!yaSoltado && !await soltar()) return false;
     const b = await almacen.leer('borradores', clave(null));
     if (b && !await confirmar('Hay un supuesto nuevo sin guardar', '«' + (b.datos.config.titulo || 'Sin título') + '», del ' + cuando(b.t) + '. Si empiezas otro, ese borrador se pierde.', 'Empezar otro', true)) return false;
-    try { await sinBorrador(null); const d = await py.llamar('nuevo', datos ? { datos } : {}); if (datos) await proyecto.imagenesDeDatos(datos); fotos.olvidar(); poner(d, !!datos); doc.base = null; enDireccion(); if (datos) borrador(); estado(mensaje || 'Supuesto nuevo en blanco. Empieza por «Examen».'); return true; } catch (e) { fallo('No se ha podido empezar', e); return false; }
+    try { await sinBorrador(null); const d = await py.llamar('nuevo', datos ? { datos } : {}); if (datos) await proyecto.imagenesDeDatos(datos); fotos.olvidar(); poner(d, !!datos); doc.nombre = nombre || null; doc.base = null; enDireccion(); if (datos) borrador(); estado(mensaje || 'Supuesto nuevo en blanco. Empieza por «Examen».'); return true; } catch (e) { fallo('No se ha podido empezar', e); return false; }
 }
 
 /* Empieza otro con lo mismo que el abierto */
@@ -116,7 +118,7 @@ export async function duplicar() {
 /* ───────── guardar (en este navegador) ───────── */
 async function pedirNombre() {
     const sugerido = await py.llamar('nombre_sugerido', { titulo: doc.datos.config.titulo });
-    const e = entrada(doc.ruta ? nombreDe(doc.ruta) + '_copia' : sugerido, () => { mal.hidden = true; }, { clase: 'codigo', autofocus: true, spellcheck: 'false', autocapitalize: 'off' }), mal = h('p.error', { hidden: true, role: 'alert' }, 'Solo letras sin tilde, números, guion (-) y guion bajo (_).');
+    const e = entrada(doc.ruta ? nombreDe(doc.ruta) + '_copia' : doc.nombre || sugerido, () => { mal.hidden = true; }, { clase: 'codigo', autofocus: true, spellcheck: 'false', autocapitalize: 'off' }), mal = h('p.error', { hidden: true, role: 'alert' }, 'Solo letras sin tilde, números, guion (-) y guion bajo (_).');
     const aceptar = v => { const n = e.value.trim().replace(/\.html$/, ''); if (/^[A-Za-z0-9_-]+$/.test(n)) v.cerrar(n); else { mal.hidden = false; e.focus(); } };
     const v = ventana({ titulo: 'Guardar supuesto como…', cuerpo: [campo({ titulo: 'Nombre del archivo', control: e }), mal, h('p.menudo', 'Será la dirección de su página: supuestos/NOMBRE.html')], botones: [{ texto: 'Cancelar', valor: null }, { texto: 'Guardar', al: aceptar, clase: 'principal' }] });
     e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); aceptar(v); } }); e.select();
@@ -201,9 +203,9 @@ export async function cambiarA(rama) { if (!await traer(rama)) return false; pre
 /* ───────── borrar el supuesto abierto ───────── */
 export async function borrarSupuesto() {
     const ruta = doc.ruta, n = nombreDe(ruta); if (!ruta) return;
-    if (!await confirmar('Borrar el supuesto', '¿Borrar «' + (doc.datos.config.titulo || n) + '» (' + n + '), con sus imágenes y su tarjeta del menú?\n\nDe la web no desaparece hasta que publiques. Hasta entonces se puede recuperar desde «Publicar», descartando el borrado.', 'Borrar', true)) return;
+    if (!await confirmar('Borrar el supuesto', '¿Borrar «' + (doc.datos.config.titulo || n) + '» (' + n + '), con sus imágenes y su tarjeta del menú?\n\nDe la web no desaparece hasta que publiques. Se queda ' + DIAS + ' días en la papelera.', 'Borrar', true)) return;
     try {
-        await proyecto.imagenesDe(n); const r = await py.llamar('borrar_supuesto', { ruta }); await proyecto.recoger(r.cambios); await sinBorrador(ruta); fotos.olvidar(); cerrar(); enDireccion();
+        await proyecto.imagenesDe(n); await tirarSupuesto(); const r = await py.llamar('borrar_supuesto', { ruta }); await proyecto.recoger(r.cambios); await sinBorrador(ruta); fotos.olvidar(); cerrar(); enDireccion();
         estado(proyecto.estadoDe(ruta) ? 'Borrado en este navegador. ' + proyecto.comoSale() : 'Borrado: todavía no estaba publicado.');
     } catch (e) { fallo('No se ha podido borrar', e); }
 }

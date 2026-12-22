@@ -608,9 +608,12 @@
         b.title = pagina ? 'Editar este supuesto' : 'Abrir el editor de supuestos'; b.setAttribute('aria-label', b.title);
         if (pagina) {
             b.target = '_blank'; b.rel = 'noopener';
-            b.addEventListener('click', function () {      // en el editor se abre por la pregunta que se está viendo
+            b.addEventListener('click', function (ev) {      // en el editor se abre solo la pregunta que se está viendo, para arreglarla y publicarla
                 var q = typeof questions !== 'undefined' && typeof current !== 'undefined' && questions[current];
-                b.href = base + '#' + pagina[1] + (q && typeof q.__ord === 'number' ? ':' + (q.__ord + 1) : '');
+                var n = q && typeof q.__ord === 'number' ? ':' + (q.__ord + 1) : '';
+                b.href = base + (n ? '?rapido' : '') + '#' + pagina[1] + n;
+                /* en el ordenador, en una ventana pequeña al lado del examen; en el móvil, en otra pestaña */
+                if (n && W.matchMedia('(min-width: 860px) and (pointer: fine)').matches) { ev.preventDefault(); W.open(b.href, '_blank', 'noopener,width=720,height=' + Math.min(900, W.screen.availHeight - 80)); }
             });
         }
         if (casa && casa.parentNode) casa.parentNode.insertBefore(b, casa.nextSibling); else doc.body.appendChild(b);

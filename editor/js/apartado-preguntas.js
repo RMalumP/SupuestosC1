@@ -7,6 +7,8 @@ import { imagenes } from './imagenes.js';
 import * as py from './py.js';
 import { repaso, ya, deprisa } from './repaso.js';
 import * as senales from './senales.js';
+import * as papelera from './papelera.js';
+import { historia } from './historia.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
 
 let varias = false, verEntero = false, verDatos = prefs.leer('verDatos', false), verHechos = false, esperaBoe, esperaBuscar, alCargar = null, ganchos = {};      // ganchos: lo que se pinta fuera de aquí (principal.js)
@@ -17,7 +19,8 @@ const total = () => doc.datos.preguntas.length;
 export async function borrar() {
     const m = doc.sel.marcadas, d = doc.datos; if (!m.length || !total()) return;
     const texto = m.length === 1 ? '¿Borrar la pregunta ' + (m[0] + 1) + '?\n\n«' + resumen(d.preguntas[m[0]].q, 120) + '»' : '¿Borrar las ' + m.length + ' preguntas marcadas (' + m.map(i => i + 1).join(', ') + ')?';
-    if (await confirmar('Borrar', texto + '\n\nSe puede deshacer.', 'Borrar', true)) operar('pregunta_borrar', () => ({ indices: doc.sel.marcadas }));
+    if (!await confirmar('Borrar', texto + '\n\nSe puede deshacer, y se queda ' + papelera.DIAS + ' días en la papelera.', 'Borrar', true)) return;
+    const l = m.map(i => ({ n: i, q: structuredClone(d.preguntas[i]) })); if (await operar('pregunta_borrar', () => ({ indices: doc.sel.marcadas }))) papelera.tirarPreguntas(l);
 }
 export const mover = paso => operar('pregunta_mover', () => ({ indices: doc.sel.marcadas, paso }));
 export const duplicar = () => operar('pregunta_duplicar', () => ({ indices: doc.sel.marcadas }));
@@ -208,7 +211,7 @@ export function pintar() {
     const cajaT = new Caja({ valor: p.tip, etiqueta: 'Consejo o matiz práctico', vacio: 'Sale en un recuadro verde con 💡, debajo de la motivación', campo: 'tip', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.tip = v; tocar(); } });
     const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), bConsejo = boton('＋ Consejo', () => { consejo.hidden = false; bConsejo.hidden = true; cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
 
-    const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
+    const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Versiones de esta pregunta…', apagado: !doc.ruta, al: () => historia(i) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
     const ficha = [
         h('div.cab-ficha', h('h2.titulo-ficha', 'Pregunta ' + (i + 1), h('small', ' de ' + total())), barra(), h('div.botones', boton('‹', () => paso(-1), { clase: 'b-icono solo-ancho', disabled: i === 0, 'aria-label': 'Anterior', title: 'Anterior  ·  Alt+RePág', 'data-foco': 'anterior' }), boton('›', () => paso(1), { clase: 'b-icono solo-ancho', disabled: i === total() - 1, 'aria-label': 'Siguiente', title: 'Siguiente  ·  Ctrl+Intro', 'data-foco': 'siguiente' }), masDe)),
         problemas, avisosDe, caso, fichitas, panel,

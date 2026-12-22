@@ -11,15 +11,16 @@
      · herramientas  el editor de la web: buscar, importar, exportar, versiones, simulacros, impugnaciones…
      · comodidad   el editor de la web: atajos, arrastrar, pegar, notas, vista al lado, tema oscuro…
      · uso         el editor de la web: que se entienda solo (publicar en seis toques, volver atrás, avisos…)
+     · arreglos    el editor de la web: papelera, versiones de una pregunta, hacerlo como un alumno y arreglo rápido
      · repaso      el editor de la web: estilo, leer e imprimir, etiquetas propias, fechas, letra…
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
-   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad», «uso» y «repaso»). */
+   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad», «uso», «repaso» y «arreglos»). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -768,11 +769,11 @@ async function sync() {
         const ca = await dispositivo(driveFalso(), SIEMBRA_A, { editor: manejar }), a = await abrir(ca, 'mi-estudio.html'), antes = await hay(a, '#btn-editar');
         await conectar(a); const enlace = await a.getAttribute('#btn-editar', 'href'), cuerpo = est.cuerpo; await recargar2(a); const una = est.n === 1 && await hay(a, '#btn-editar') === 1;
         const s = await abrir(ca, 'supuestos/supuesto_T2I.html'); await s.waitForSelector('#nav-header #btn-editar', { state: 'attached' });
-        const suelto = await s.evaluate(() => { const b = document.getElementById('btn-editar'); b.addEventListener('click', e => e.preventDefault()); b.click(); return [b.getAttribute('href'), b.target, questions[current].__ord + 1]; });
+        const suelto = await s.evaluate(() => { const b = document.getElementById('btn-editar'); window.open = () => null; b.addEventListener('click', e => e.preventDefault()); b.click(); return [b.getAttribute('href'), b.target, questions[current].__ord + 1]; });
         await a.click('#sync-salir'); await a.waitForSelector('#sync-boton'); const despues = await hay(a, '#btn-editar'); await ca.close();
         est.editor = false; const cb = await dispositivo(driveFalso(), SIEMBRA_A, { editor: manejar }), b = await abrir(cb, 'mi-estudio.html'); await conectar(b); const otro = await hay(b, '#btn-editar'); await cb.close();
         est.caido = true; const cc = await dispositivo(driveFalso(), SIEMBRA_A, { editor: manejar }), c = await abrir(cc, 'mi-estudio.html'); await conectar(c); const caido = await hay(c, '#btn-editar'), err = c.errores.join(); await cc.close();
-        return (antes === 0 && enlace === 'editor/' && JSON.parse(cuerpo).google === 'tok' && una && suelto[0] === '../editor/#supuesto_T2I:' + suelto[2] && suelto[1] === '_blank' && despues === 0 && otro === 0 && caido === 0 && !err) || JSON.stringify({ antes, enlace, cuerpo, una, n: est.n, suelto, despues, otro, caido, err });
+        return (antes === 0 && enlace === 'editor/' && JSON.parse(cuerpo).google === 'tok' && una && suelto[0] === '../editor/?rapido#supuesto_T2I:' + suelto[2] && suelto[1] === '_blank' && despues === 0 && otro === 0 && caido === 0 && !err) || JSON.stringify({ antes, enlace, cuerpo, una, n: est.n, suelto, despues, otro, caido, err });
     });
     await caso('durante un test la copia no se sube en cada respuesta, y al corregir se sube enseguida', async () => {
         const drive = driveFalso();
@@ -999,7 +1000,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }) };
+    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

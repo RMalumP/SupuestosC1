@@ -846,6 +846,25 @@ class LoDelEditorNuevo(unittest.TestCase):
         cuantas = [sum(q["c"] == k for q in ps) for k in range(4)]
         self.assertLessEqual(max(cuantas) - min(cuantas), 1)
 
+    def test_pregunta_de_una_version(self):
+        import copy
+        html = (RAIZ / "supuestos/supuesto_1.html").read_text(encoding="utf-8")
+        q = self.d["preguntas"][4]
+        r = llamar("pregunta_en_version", html=html, q=q["q"], n=4)
+        self.assertEqual((r["n"], r["pregunta"]["law"]), (4, q["law"]))
+        self.assertIsNone(llamar("pregunta_en_version", html=html, q="Algo que nunca ha estado en este supuesto ni se le parece", n=4))
+        q["statementId"], q["law"] = "E1", "Otra cosa"
+        self.op("poner_pregunta", i=4, pregunta=r["pregunta"], mensaje="x")
+        self.assertEqual((self.d["preguntas"][4]["law"], self.d["preguntas"][4]["statementId"]), (r["pregunta"]["law"], "E1"))
+        # la papelera: vuelve a su sitio, y si su enunciado ya no está, al de al lado
+        for n in (0, 6, len(self.d["preguntas"]) - 1):
+            antes, p = copy.deepcopy(self.d["preguntas"]), copy.deepcopy(self.d["preguntas"][n])
+            self.op("pregunta_borrar", indices=[n])
+            self.assertEqual(self.op("recuperar_pregunta", pregunta=dict(p, _k="k1"), n=n)["pregunta"], n)
+            self.assertEqual(self.d["preguntas"], antes)
+        self.op("recuperar_pregunta", pregunta=dict(p, statementId="E99", factIds=["E99H1"]), n=2)
+        self.assertEqual((self.d["preguntas"][2]["statementId"], self.d["preguntas"][2]["factIds"]), (self.d["preguntas"][1]["statementId"], []))
+
     def test_fechas_del_caso(self):
         e = self.d["enunciados"][0]
         e["factBlocks"] = e["factBlocks"][:1]

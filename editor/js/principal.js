@@ -26,6 +26,7 @@ import { ventanaPendiente } from './pendiente.js';
 import { leer } from './leer.js';
 import { repasoDeEstilo } from './estilo.js';
 import * as aspecto from './aspecto.js';
+import { papelera } from './papelera.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
 
@@ -58,7 +59,10 @@ async function cargar(quitar) {
     if (almacen.soloMemoria) avisarVentana('Este navegador no deja guardar', 'Parece una ventana privada: lo que guardes aquí se pierde al cerrarla. Publica antes de salir.');
     /* #supuesto, o #supuesto:5 para abrirlo por esa pregunta (el botón «Editar» de la web) */
     const pedido = /^([A-Za-z0-9_-]+)(?::(\d+))?$/.exec(decodeURIComponent(location.hash.slice(1)));
+    /* ?rapido: desde la web, para arreglar esa pregunta y publicar, sin lo demás del editor */
+    if (pedido && pedido[2] && new URLSearchParams(location.search).has('rapido')) rapido(true);
     if (pedido && proyecto.huellaAqui('supuestos/' + pedido[1] + '.html') && await archivo.abrir('supuestos/' + pedido[1] + '.html', true) && pedido[2] && +pedido[2] <= doc.datos.preguntas.length) irAPregunta(+pedido[2] - 1);
+    if (aspecto.rapido() && !doc.datos) rapido(false);
     await archivo.contarJuntados(juntados); vigilar();
 }
 async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.sucio = false; api.salir(); google.olvidar(); location.reload(); }
@@ -89,6 +93,8 @@ const temas = { claro: 'claro', oscuro: 'oscuro' };
 /* Sin la lista ni «Así se ve»: solo lo que se escribe */
 function soloLaFicha(si) { aspecto.concentrar(si); aFicha(); vista.recolocar(); if (si) estado('Solo la ficha. Alt+C o «Salir» para volver.'); }
 function ponerTema(t) { document.documentElement.dataset.tema = t; prefs.poner('tema', t); }
+/* Solo la pregunta que se venía a arreglar. Se sale a todo lo demás con «Editor entero» */
+function rapido(si) { document.body.classList.toggle('rapido', si); if (!si) { history.replaceState(null, '', location.pathname + location.hash); cab(); vista.recolocar(); } }
 /* Lo de cada día, a la vista; lo demás, en tres grupos que se abren ahí mismo */
 function filasMenu() {
     const hay = !!doc.datos, nada = !hay || !doc.datos.preguntas.length, ayudas = document.body.classList.contains('con-tecnicas'), oscuro = document.documentElement.dataset.tema === 'oscuro';
@@ -96,8 +102,8 @@ function filasMenu() {
         { texto: 'Tema oscuro', marcada: oscuro, al: () => ponerTema(oscuro ? 'claro' : 'oscuro') }, { texto: 'Letra y espacio…', al: () => aspecto.ventanaAspecto(ponerTema) }, hay && !MOVIL.matches && { texto: 'Solo la ficha', tecla: 'Alt+C', marcada: aspecto.concentrado(), al: () => soloLaFicha(!aspecto.concentrado()) }, hay && { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
         hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }] };
     return (hay ? [
-        { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) }, { texto: 'Importar preguntas…', al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar }, { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, '-',
-        { grupo: 'Herramientas', filas: [{ texto: 'Repaso de estilo…', apagado: nada, al: () => repasoDeEstilo(irASitio) }, { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }] },
+        { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) }, { texto: 'Importar preguntas…', al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar }, { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, { texto: 'Hacerlo como un alumno…', apagado: nada, al: () => vista.comoAlumno(irAPregunta) }, '-',
+        { grupo: 'Herramientas', filas: [{ texto: 'Repaso de estilo…', apagado: nada, al: () => repasoDeEstilo(irASitio) }, { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Papelera…', al: () => papelera(irAPregunta) }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }] },
         { grupo: 'Este supuesto', filas: [
             { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, { texto: 'Descargar en un solo archivo…', al: util.autonomo },
             doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
@@ -125,7 +131,7 @@ function montar() {
     marco = h('div.marco', { dataset: { vista: 'ficha' } }, lado, cuerpo, vista.alLado(() => cab()), abajo); texto.burbuja();
     /* «Así se ve» acompaña a lo que se edita: en un enunciado, a la primera pregunta que lo usa */
     vista.seguir(() => { const e = apartado === 'enunciados' && doc.datos.enunciados[doc.sel.enunciado], n = e ? doc.datos.preguntas.findIndex(q => q.statementId === e.id) : -1; return n >= 0 ? n : doc.sel.pregunta; });
-    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), bDes, bRe, bAvisos, bVer, bGuardar, bPublicar, bMenu)), aviso, marco);
+    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, bPublicar, bMenu)), aviso, marco);
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
         const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar', solo = hay && archivo.seGuardaSolo(), d = doc.datos;

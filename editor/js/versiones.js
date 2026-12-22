@@ -9,10 +9,10 @@ import { terminar } from './texto.js';
 import { doc, operar } from './documento.js';
 import { nombreDe } from './archivo.js';
 
-const cuando = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const cuando = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /* Las imágenes que esa versión usaba y ya no están: se traen de entonces, y al guardar vuelven a su carpeta */
-async function imagenesDeEntonces(datos, commit) {
+export async function imagenesDeEntonces(datos, commit) {
     const listas = datos.enunciados.flatMap(e => e.factBlocks.map(f => f.imgs)).concat(datos.preguntas.flatMap(q => [q.imgs, q.imgsLaw]));
     for (const im of listas.flat().filter(x => x && x.src && !proyecto.huellaAqui('supuestos/' + x.src))) { try { im.origen = await fotos.guardarNueva(im.src.split('/').pop(), await api.contenido('supuestos/' + im.src, commit)); } catch (e) { /* se avisará al guardar */ } }
 }
