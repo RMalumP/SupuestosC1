@@ -79,8 +79,9 @@ export function acotar() {
 export function operar(operacion, args, alFallar) {
     const una = async () => {
         await terminar(); anotar();
-        try {
+        const de = doc.datos; try {
             const r = await py.llamar('operar', Object.assign({ datos: doc.datos, operacion }, typeof args === 'function' ? args() : args));
+            if (doc.datos !== de) return null;                       // mientras tanto se ha cerrado o se ha abierto otro
             doc.datos = claves(r.datos); doc.sucio = true; doc.vuelta++;
             const ir = r.ir || {}; ['bloque', 'enunciado', 'hecho', 'hito', 'pregunta'].forEach(k => { if (ir[k] !== undefined) doc.sel[k] = ir[k]; });
             if (ir.marcadas && ir.marcadas.length) doc.sel.marcadas = ir.marcadas; else if (ir.pregunta !== undefined) doc.sel.marcadas = [ir.pregunta];

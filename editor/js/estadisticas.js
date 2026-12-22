@@ -15,13 +15,13 @@ const dato = (n, texto, clase) => h('div.cifra', { clase: clase || '' }, h('b', 
 
 export async function estadisticas(irAPregunta) {
     await terminar(); let r, texto; try { r = await py.llamar('estadisticas_numeros', { datos: doc.datos }); texto = await py.llamar('estadisticas', { datos: doc.datos }); } catch (e) { return avisar('Estadísticas', e.message); }
-    const total = r.letras.reduce((s, x) => s + x[1], 0), ideal = total / Math.max(1, r.letras.length), mal = r.letras.filter(x => Math.abs(pc(x[1], total) - 100 / r.letras.length) > 15).map(x => x[0]);
+    const total = r.letras.reduce((s, x) => s + x[1], 0), ideal = total / Math.max(1, r.letras.length), mal = r.letras.some(x => Math.abs(pc(x[1], total) - 100 / r.letras.length) > 15);
     const ir = n => { v.cerrar(null); irAPregunta(n); }, enlaces = (l, tope) => h('span.saltos', l.slice(0, tope || 40).map(n => boton(String(n + 1), () => ir(n), { clase: 'enlace', 'aria-label': 'Ir a la pregunta ' + (n + 1) })));
     const lista = (titulo, l, nota) => h('div.que-falta', h('b', titulo + ': ' + l.length), nota && h('span.menudo', ' ' + nota), l.length > 0 && enlaces(l));
     const v = ventana({ titulo: 'Estadísticas del supuesto', ancho: 'ancha', cuerpo: [
         h('div.cifras', dato(r.preguntas, 'preguntas'), dato(doc.datos.config.minutos, 'minutos'), dato((doc.datos.config.minutos * 60 / Math.max(1, r.preguntas) / 60).toFixed(1).replace('.', ','), 'minutos por pregunta'), dato(r.media, 'letras por respuesta, de media')),
         h('section', h('h3', 'En qué letra está la correcta'), barras(r.letras.map(([l, n]) => ({ rotulo: l, valor: n, texto: n + ' (' + pc(n, total) + ' %)', detalle: 'La ' + l + ' es la correcta en ' + veces(n, 'pregunta', 'preguntas') + '. Repartidas por igual serían ' + Math.round(ideal) + '.' }))),
-            h('p.menudo', mal.length ? '⚠ Reparto desigual en ' + mal.join(', ') + '. Al hacer el examen se barajan, así que solo se nota en el editor y al imprimir.' : 'Reparto razonable.')),
+            h('p.menudo', mal ? 'Reparto desigual, pero no importa: al hacer el examen se barajan. Solo se nota aquí y al imprimir.' : 'Reparto razonable.')),
         (r.bloques.length > 1 || r.enunciados.length > 1) && h('section', h('h3', 'Preguntas de cada parte'), barras((r.enunciados.length > 1 ? r.enunciados : r.bloques).map(x => ({ rotulo: x.id, valor: x.preguntas, texto: veces(x.preguntas, 'pregunta', 'preguntas'), detalle: resumen(x.titulo, 90) })))),
         h('section.faltas', h('h3', 'Lo que conviene mirar'), lista('La correcta es la más larga', r.correctaMasLarga, r.correctaMasLarga.length * 2 > r.preguntas ? '⚠ en más de la mitad: es una pista sin querer.' : ''), lista('Sin motivación', r.sinMotivacion), lista('Sin consejo', r.sinConsejo), lista('De respuesta múltiple', r.multiples)),
         h('details', h('summary', 'Ver en texto'), h('pre.informe', { tabindex: '0' }, texto))], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] });

@@ -14,7 +14,7 @@ const fallo = (titulo, e) => avisar(titulo, e.message || String(e));
 
 /* ¿Se puede dejar lo que hay abierto? */
 export async function soltar() {
-    await terminar(); if (!doc.datos || !doc.sucio) return true;
+    await terminar(); if (enCurso) await enCurso; if (!doc.datos || !doc.sucio) return true;
     if (await guardarSolo()) return true;
     const r = await elegir('Cambios sin guardar', '«' + (doc.datos.config.titulo || 'Supuesto nuevo') + '» tiene cambios sin guardar.', [{ texto: 'Cancelar', valor: null }, { texto: 'No guardar', valor: 'no', clase: 'peligro' }, { texto: 'Guardar', valor: 'si', clase: 'principal' }]);
     if (r === 'si') return guardar();
@@ -78,7 +78,6 @@ export async function abrir(ruta, yaSoltado) {
         }
         const d = await ocupado('Abriendo…', async () => { await proyecto.imagenesDe(nombreDe(ruta)); return py.llamar('abrir', { ruta }); });
         fotos.olvidar(); falloSolo = ''; doc.base = proyecto.huellaAqui(ruta); poner(d); doc.base = proyecto.huellaAqui(ruta); enDireccion(); prefs.poner('recientes', [ruta].concat(prefs.leer('recientes', []).filter(r => r !== ruta)).slice(0, 4));
-        estado('');
         const b = await almacen.leer('borradores', clave(ruta)); if (b) await ofrecer(b);
         if (d.modo === 'js-sin-config') await avisar('Plantilla antigua', 'Este archivo usa la plantilla antigua: el título, la referencia, el ámbito y los minutos están escritos a mano dentro del HTML.\n\nLos enunciados y las preguntas se guardan bien, pero los cambios del apartado «Examen» no se aplicarán.');
         return true;
@@ -124,8 +123,9 @@ async function pedirSitioMenu(ruta, letra) {
     return r === null ? undefined : r === 'si' ? { clave: clave_, letra: e.value } : null;
 }
 /* opciones: {como: pedir nombre, plantillaNueva: pasar a la plantilla nueva} */
-let guardando = false;
-export async function guardar(o) {
+let guardando = false, enCurso = null;
+export async function guardar(o) { const yo = guardarYa(o); if (!enCurso) enCurso = yo; const ok = await yo; if (enCurso === yo) enCurso = null; return ok; }
+async function guardarYa(o) {
     o = o || {}; if (!doc.datos || guardando) return false; clearTimeout(esperaSolo); if (guardandoSolo) await guardandoSolo; guardando = true;
     try {
         await terminar();
@@ -175,7 +175,7 @@ export async function traer(rama) {
         await borrador(); if (doc.sucio) await guardarSolo(); const antes = proyecto.p.commit, ruta = doc.ruta;
         const juntados = await ocupado('Mirando qué hay en GitHub…', decir => proyecto.actualizar(rama, (n, t) => decir('Trayendo archivos… ' + n + ' de ' + t)));
         estado(antes === proyecto.p.commit ? 'Ya tenías lo último.' : 'Traído lo último de «' + proyecto.p.rama + '».'); await contarJuntados(juntados);
-        avisarDoc(doc.datos ? 'estado' : 'todo'); if (!ruta || doc.base === proyecto.huellaAqui(ruta)) return true;
+        avisarDoc(doc.datos ? 'estado' : 'todo'); if (!ruta || doc.ruta !== ruta || doc.base === proyecto.huellaAqui(ruta)) return true;
         if (!proyecto.huellaAqui(ruta)) { await avisar('Ya no está', '«' + nombreDe(ruta) + '» no existe en «' + proyecto.p.rama + '». Si lo guardas, se volverá a crear.'); return true; }
         if (!doc.sucio) { await abrir(ruta, true); return true; }
         await avisar('Ha cambiado el supuesto abierto', '«' + nombreDe(ruta) + '» es distinto en GitHub y aquí tienes cambios sin guardar. Sigues viendo los tuyos: al guardar se te preguntará.');

@@ -327,6 +327,7 @@ summary { cursor: pointer; font-weight: 700; }
 .menu [aria-checked]::before { content: '☐'; margin-right: -8px; } .menu [aria-checked=true]::before { content: '☑'; } .menu [aria-checked] span { flex: 1; }
 .menu-titulo { padding: 8px 12px 4px; font-size: .78rem; font-weight: 700; color: var(--suave); }
 .menu kbd { font: .74rem 'JetBrains Mono', monospace; color: var(--suave); }
+@media (min-width: 860px) { .menu button { min-height: 31px; padding-block: 5px; } }
 .menu hr { border: 0; border-top: 1px solid var(--linea); margin: 5px 0; }
 .menu-formato { min-width: 160px; }
 /* Lo que se acaba de hacer: encima de la cabecera, donde no tapa nada de lo que se escribe */
@@ -362,6 +363,7 @@ summary { cursor: pointer; font-weight: 700; }
     .menu-partes { grid-template-rows: minmax(180px, 1fr) auto; } .menu-acciones { max-height: 38dvh; } .cuenta { flex-direction: column; align-items: stretch; } .cuenta > .fila { justify-content: flex-start; }
     .v-pie button { flex: 1 1 auto; } .ventana, .ventana.ancha, .ventana.grande, .ventana.entera { width: calc(100vw - 12px); max-width: none; max-height: calc(100dvh - 12px); }
     .ventana.entera, .ventana.grande { height: calc(100dvh - 12px); } .atajos { grid-template-columns: minmax(0, 1fr); } .falladas .g-fila { grid-template-columns: 2em 20% minmax(0, 1fr); }
+    .menu kbd { display: none; }
     .estado { left: 8px; right: 8px; top: 6px; width: auto; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 2.5s !important; transition: none !important; } }

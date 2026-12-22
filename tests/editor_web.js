@@ -52,23 +52,26 @@ async function pagina(ctx, BASE, ruta) {
 }
 async function entrar(pg, clave, correo) {
     await pg.fill('input[type=email]', correo || JEFA); await pg.fill('input[type=password]', clave || CLAVE); await pg.click('form button[type=submit]');
-    if (!clave || correo) await pg.waitForSelector('.inicio .tarjeta, .dos, .una', { timeout: 120000 });
+    if (!clave || correo) await pg.waitForSelector('.inicio .tarjeta, .derecha', { timeout: 120000 });
 }
 const datosDe = html => JSON.parse(/<script type="application\/json" id="datos-supuesto">([\s\S]*?)<\/script>/.exec(html)[1]);
 /* Lo que repiten todas las pruebas. «a.pg» es la página que se mira si algo falla */
 function ayudas(grupo, registrar) {
     const a = { pg: null };
     const ver = (nombre, ok, detalle) => registrar(grupo, nombre, !!ok, detalle === undefined ? '' : typeof detalle === 'string' ? detalle : JSON.stringify(detalle).slice(0, 700));
-    const probar = async (nombre, fn) => { try { const r = await fn(); ver(nombre, r === undefined || r === true, r); } catch (e) {
+    const probar = async (nombre, fn) => { try { const r = await fn(); ver(nombre, r === undefined || r === true, r); } catch (e) { /*FOTO*/ await a.pg.screenshot({ path: '/tmp/an/f-' + grupo + '-' + nombre.slice(0, 18).replace(/\W/g, '_') + '.png' }).catch(() => {});
         ver(nombre, false, String(e && e.stack || e).split('\n').slice(0, 5).join('\n') + '\n' + await a.pg.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => { const t = d.textContent.slice(0, 160); d.close(); return 'ventana abierta: ' + t; }).join('\n')).catch(() => ''));
     } };
     const doc = pg => pg.evaluate(async () => { const { doc } = await import('/editor/js/documento.js'); return { datos: doc.datos, sel: doc.sel, sucio: doc.sucio, ruta: doc.ruta }; });
     const estado = pg => pg.textContent('#estado');
-    const abrir = async (pg, nombre) => { if (await pg.$('.dos, .una')) await pg.click('.cab-botones >> text=Abrir'); await pg.click('[data-ruta="supuestos/' + nombre + '.html"]'); await pg.waitForFunction(n => location.hash === '#' + n && document.querySelector('.dos, .una') && !document.querySelector('.ocupado'), nombre); };
-    const pestana = (pg, k) => pg.click('#tab-' + k);
+    const abrir = async (pg, nombre) => { if (await pg.$('.derecha')) await pg.click('.cab-volver'); await pg.click('.inicio [data-ruta="supuestos/' + nombre + '.html"]'); await pg.waitForFunction(n => location.hash === '#' + n && document.querySelector('.derecha') && !document.querySelector('.ocupado'), nombre); };
+    /* En el móvil, los apartados están detrás del botón de abajo */
+    const pestana = async (pg, k) => { if (!await pg.isVisible('#tab-' + k)) await pg.click('.barra-movil .abrir-lado'); await pg.click('#tab-' + k); };
+    const titulo = async (pg, t) => { await pestana(pg, 'examen'); await pg.locator('.izquierda .fila-lista').first().click(); await pg.fill('.derecha input >> nth=0', t); };
+    const menu = async (pg, texto) => { await pg.click('.b-menu'); await pg.click('.menu >> text=' + texto); };
     const escribir = async (pg, i, texto) => { const z = pg.locator('.derecha .escribir').nth(i); await z.click(); await pg.keyboard.press('Control+A'); await pg.keyboard.type(texto); };
     const ventana = (pg, boton) => pg.click('dialog[open] .v-pie button:has-text("' + boton + '")');
     const guardado = pg => pg.waitForFunction(() => /^(Guardado|●)/.test(document.getElementById('estado').textContent) && !document.title.startsWith('●'));
-    return Object.assign(a, { ver, probar, doc, estado, abrir, pestana, escribir, ventana, guardado });
+    return Object.assign(a, { ver, probar, doc, estado, abrir, pestana, titulo, menu, escribir, ventana, guardado });
 }
 module.exports = { montar, pagina, entrar, ayudas, datosDe, CLAVE, JEFA };

@@ -157,7 +157,7 @@ export class Caja {
         const { lineas, sel } = this.leer();
         if (M.vacia(sel)) {                                          // sin nada seleccionado: se aplicará a lo que se escriba ahora
             const w = this.proximo || M.envoltura(lineas, sel.a), g = M.grupo(ap), habia = w.some(x => M.grupo(x) === g && (x === ap || 'bius'.includes(g)));
-            this.proximo = w.filter(x => M.grupo(x) !== g).concat(habia ? [] : ap); this.zona.focus(); refrescarBarras(); return;
+            this.proximo = w.filter(x => M.grupo(x) !== g).concat(habia ? [] : ap); this.enProximo = sel.a.l + ':' + sel.a.o; this.zona.focus(); refrescarBarras(); return;
         }
         this.orden((l, s) => ({ lineas: M.formatear(l, s, ap), sel: s }));
     }
@@ -221,7 +221,7 @@ export class Caja {
             if (t === 'insertReplacementText') { const r = e.getTargetRanges()[0]; if (!r) return; const p = [{ nodo: r.startContainer, desp: r.startOffset }, { nodo: r.endContainer, desp: r.endOffset }]; leerPagina(this.zona, p); return propia(l => { const w = M.envoltura(l, p[1].en), x = M.borrar(l, { a: p[0].en, b: p[1].en }); return M.insertar(x.lineas, x.en, [{ cls: [], runs: [{ t: texto, w }] }]); }); }
             const enVineta = lineas[sel.a.l].runs[0] && !lineas[sel.a.l].runs[0].br && lineas[sel.a.l].runs[0].w.includes('<span class="vi">') && sel.a.o <= lineas[sel.a.l].runs[0].t.length;
             if (!this.proximo && !enVineta && M.vacia(sel)) { this.paso('teclear'); return; }
-            const w = this.proximo; this.proximo = null;
+            const w = this.proximo; this.proximo = this.enProximo = null;
             return propia((l, s) => {
                 const antes = w || (M.vacia(s) ? M.envoltura(l, s.a) : M.envoltura(l, { l: s.a.l, o: s.a.o + 1 })), x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s);
                 const vi = x.lineas[x.en.l].runs[0], tope = vi && !vi.br && vi.w.includes('<span class="vi">') ? vi.t.length : 0;
