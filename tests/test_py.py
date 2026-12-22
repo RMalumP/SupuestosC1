@@ -29,7 +29,7 @@ def copia_del_proyecto():
     d = Path(tempfile.mkdtemp(prefix="supc1_"))
     shutil.copytree(PY, d / "Py", ignore=shutil.ignore_patterns("__pycache__", "*.bak"))
     shutil.copytree(RAIZ / "supuestos", d / "supuestos")
-    for f in ("sw.js", "index.html", "mi-estudio.html", "privacidad.html", "condiciones.html", "manifest.webmanifest"):
+    for f in ("sw.js", "index.html", "mi-estudio.html", "practicar.html", "repaso.html", "privacidad.html", "condiciones.html", "manifest.webmanifest"):
         shutil.copy(RAIZ / f, d / f)
     for carpeta in ("js", "css", "datos", "config"):
         shutil.copytree(RAIZ / carpeta, d / carpeta)
@@ -81,6 +81,31 @@ class MenuDatos(unittest.TestCase):
         menu["secciones"][0]["grupos"][0]["items"][0]["oculto"] = True
         menu2 = menu_datos.leer(menu_datos.escribir_texto(t, menu))
         self.assertTrue(menu2["secciones"][0]["grupos"][0]["items"][0]["oculto"])
+
+
+    def test_apunta_el_dia_en_que_sale_un_supuesto(self):
+        """«publicado» lo llevan los nuevos y los que dejan de estar ocultos; los demás se quedan como estaban."""
+        from datetime import date
+        t = (RAIZ / "datos" / "supuestos-datos.js").read_text(encoding="utf-8")
+        menu = menu_datos.leer(t)
+        lista = menu["secciones"][0]["grupos"][0]["items"]
+        lista[0].pop("publicado", None)
+        lista[1]["oculto"] = True
+        lista[1].pop("publicado", None)
+        t = menu_datos.escribir_texto("", menu)                    # recién creado: nadie es nuevo
+        self.assertNotIn("publicado", menu_datos.leer(t)["secciones"][0]["grupos"][0]["items"][0])
+        menu_datos.ocultar(menu, lista[1]["archivo"], False)
+        menu_datos.anadir(menu, {"archivo": "nuevo", "titulo": "Nuevo"}, "temas/iniciales")
+        menu_datos.anadir(menu, {"archivo": "escondido", "titulo": "Escondido", "oculto": True}, "temas/iniciales")
+        t2 = menu_datos.escribir_texto(t, menu)
+        fechas = {it["archivo"]: it.get("publicado") for it in menu_datos.aplanar(menu_datos.leer(t2))}
+        hoy = date.today().isoformat()
+        self.assertEqual([fechas[lista[0]["archivo"]], fechas[lista[1]["archivo"]], fechas["nuevo"], fechas["escondido"]], [None, hoy, hoy, None])
+        # ocultarlo y volver a sacarlo no lo hace nuevo otra vez, ni guardar el menú con una copia que no traía la fecha
+        menu = menu_datos.leer(t2.replace(hoy, "2026-01-02"))
+        t3 = menu_datos.escribir_texto("", menu)
+        menu_datos.buscar(menu, "nuevo")[1][-2].pop("publicado", None)
+        self.assertEqual(menu_datos.escribir_texto(t3, menu), t3)
 
 
 class EdicionDelMenu(unittest.TestCase):

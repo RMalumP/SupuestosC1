@@ -244,3 +244,15 @@ button.btn-practicar { border: 0; cursor: pointer; font-family: inherit; }
     .btn-tema { position: absolute; top: 12px; bottom: auto; right: 12px; box-shadow: 0 2px 8px rgba(61,42,32,.2); }
     .btn-editar { position: absolute; top: 12px; bottom: auto; right: 64px; box-shadow: 0 2px 8px rgba(61,42,32,.2); }
 }
+
+/* Repaso de hoy (menú, «Mi estudio» y «Practicar») y etiqueta «Nuevo» */
+.repaso-hoy { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; padding: 16px 18px; border: 1.5px solid var(--blue); border-radius: 12px; background: rgba(143,196,217,0.14); }
+.repaso-hoy strong { display: block; font-size: 1.1rem; }
+.repaso-hoy span { font-size: 0.9rem; opacity: 0.85; }
+.repaso-hoy[hidden] { display: none; }
+.menu-hoy { margin: 0 0 16px; }
+.chip.nuevo { margin-left: 8px; background: #2f6f93; color: #fff; vertical-align: middle; font-size: 0.72rem; }
+
+/* Logotipo propio: en oscuro, la versión clara */
+.logo-wrap img { filter: none; }
+:root[data-tema="oscuro"] .logo-wrap img { content: url("../icons/logo-claro.svg"); }

@@ -63,6 +63,8 @@ function normalizarBloques(datos) {
             // las preguntas de este bloque: se quedan como diga "modo".
             opcionUnaEnUna: b.opcionUnaEnUna !== false,
             porIntento: Math.max(0, parseInt(b.porIntento, 10) || 0),
+            // Preguntas de reserva: se corrigen, pero no cuentan para la nota
+            reserva:    b.reserva === true,
             envio:      b.envio || {},
             acierto:    numeroSeguro(b.acierto, 1),
             fallo:      Math.abs(numeroSeguro(b.fallo, 0)),
@@ -181,6 +183,9 @@ const BLOCKS_BY_ID    = new Map(BLOCKS_BANK.map(b => [b.id, b]));
 const QUESTIONS_BANK  = BLOCKS_BANK.reduce((acc, b) => acc.concat(b.preguntas), []);
 // Porcentaje de puntuación a partir del cual el resultado es APTO
 const APTO_PCT        = numeroSeguro(EXAM_CONFIG.aptoPorcentaje, 50);
+// Examen por partes: cuánto vale cada una (0 = una sola nota para todo).
+// Hay que llegar al porcentaje de APTO en CADA parte, no en la suma.
+const PUNTOS_PARTE    = Math.max(0, numeroSeguro(EXAM_CONFIG.puntosPorParte, 0));
 // Qué botones se ven y cómo se llaman, y a dónde se envían los resultados
 const INTERFAZ        = DATOS_SUPUESTO.interfaz || {};
 const ENVIO           = DATOS_SUPUESTO.envio    || {};
@@ -2044,9 +2049,48 @@ function calcResultados() {
         ['total', 'aciertos', 'fallos', 'blancos', 'puntos', 'max'].forEach(k => { tot[k] += r[k]; });
     });
     tot.bloques = bloques;
+
+    // Las preguntas de reserva no puntúan (salvo que el intento sea solo de ellas)
+    const cuentan = bloques.filter(r => !r.bloque.reserva);
+    if (cuentan.length && cuentan.length < bloques.length && !esPractica()) {
+        tot.reserva = tot.total - cuentan.reduce((s, r) => s + r.total, 0);
+        ['puntos', 'max'].forEach(k => { tot[k] = cuentan.reduce((s, r) => s + r[k], 0); });
+    }
+
+    // Examen por partes: cada bloque es una parte, con su nota y su mínimo
+    if (PUNTOS_PARTE && cuentan.length > 1 && !esPractica()) {
+        const minimo = PUNTOS_PARTE * APTO_PCT / 100;
+        tot.partes = cuentan.map(r => {
+            const nota = r.max > 0 ? Math.max(0, r.puntos / r.max) * PUNTOS_PARTE : 0;
+            return { bloque: r.bloque, nota, max: PUNTOS_PARTE, minimo, apto: nota >= minimo };
+        });
+        tot.puntos = tot.partes.reduce((s, p) => s + p.nota, 0);
+        tot.max    = tot.partes.length * PUNTOS_PARTE;
+    }
+
     tot.pct = tot.max > 0 ? Math.max(0, (tot.puntos / tot.max) * 100) : 0;
-    tot.apto = tot.pct >= APTO_PCT;
+    tot.apto = tot.partes ? tot.partes.every(p => p.apto) : tot.pct >= APTO_PCT;
     return tot;
+}
+
+// Nota de cada parte y lo que hace falta en ella (examen por partes)
+function notaPorPartesHTML(res) {
+    if (!res.partes) return '';
+    return `<div class="score-partes">${res.partes.map((p, i) => `
+        <div class="sp-fila ${p.apto ? 'apto' : 'no-apto'}">
+            <span class="sp-nombre">Parte ${i + 1}</span>
+            <span class="sp-nota">${nUm(p.nota)} / ${nUm(p.max)}</span>
+            <span class="sp-minimo">${p.apto ? '✔ superada' : '✗ hacen falta ' + nUm(p.minimo)}</span>
+        </div>`).join('')}</div>
+        <p class="score-aviso">Nota orientativa: hay que superar cada parte por separado.${res.reserva ? ' Las ' + res.reserva + ' preguntas de reserva no cuentan: en el examen solo se usan si se anula alguna.' : ''}</p>`;
+}
+
+// Por qué no es apto, cuando la suma sí llega
+function veredicto(res, siNo) {
+    if (res.apto) return 'APTO — Buen dominio normativo';
+    const falla = (res.partes || []).map((p, i) => p.apto ? 0 : i + 1).filter(Boolean);
+    if (!falla.length || res.pct < APTO_PCT) return siNo;
+    return 'NO APTO — No llegas al mínimo en la ' + (falla[0] === 1 ? 'primera' : falla[0] === 2 ? 'segunda' : falla[0] + 'ª') + ' parte';
 }
 
 // Desglose por bloques (solo tiene sentido si hay más de uno en el intento)
@@ -2056,7 +2100,7 @@ function desgloseBloquesHTML(res) {
         <div class="sb-fila blq-${r.bloque.id}">
             <span class="sb-nombre">${r.bloque.titulo}</span>
             <span class="sb-detalle">${r.aciertos} ✓ · ${r.fallos} ✗ · ${r.blancos} —</span>
-            <span class="sb-puntos">${nUm(r.puntos)} / ${nUm(r.max)}</span>
+            <span class="sb-puntos">${r.bloque.reserva && res.reserva ? 'no cuenta' : nUm(r.puntos) + ' / ' + nUm(r.max)}</span>
         </div>`).join('')}</div>`;
 }
 
@@ -2068,8 +2112,7 @@ function buildScoreBanner() {
     const res     = calcResultados();
     const emoji   = res.aciertos === res.total ? '🏆' : res.apto ? '✅' : '📚';
     const verdict = res.aciertos === res.total ? '¡Expediente magistralmente resuelto!'
-                  : res.apto ? 'APTO — Buen dominio normativo'
-                             : 'NO APTO — Revise cada motivación legal';
+                  : veredicto(res, 'NO APTO — Revise cada motivación legal');
 
     const banner  = document.getElementById('score-banner');
     banner.style.display = 'block';
@@ -2078,7 +2121,7 @@ function buildScoreBanner() {
         <div class="score-big">${nUm(res.puntos)} / ${nUm(res.max)}</div>
         <div class="score-lbl">${lineaRecuento(res)}</div>
         <div class="score-verdict ${res.apto ? 'apto':'no-apto'}">${verdict}</div>
-        ${desgloseBloquesHTML(res)}`;
+        ${notaPorPartesHTML(res)}${desgloseBloquesHTML(res)}`;
 }
 
 function buildInlineScore() {
@@ -2094,8 +2137,8 @@ function buildInlineScore() {
         <div class="ml-emoji" aria-hidden="true">${emoji}</div>
         <div class="ml-puntos">${nUm(res.puntos)} / ${nUm(res.max)}</div>
         <div class="ml-recuento">${lineaRecuento(res)}</div>
-        <div class="ml-veredicto ${res.apto ? 'apto' : 'no-apto'}">${res.apto?'APTO — Buen dominio normativo':'NO APTO — Revise la motivación de cada respuesta'}</div>
-        ${desgloseBloquesHTML(res)}`;
+        <div class="ml-veredicto ${res.apto ? 'apto' : 'no-apto'}">${veredicto(res, 'NO APTO — Revise la motivación de cada respuesta')}</div>
+        ${notaPorPartesHTML(res)}${desgloseBloquesHTML(res)}`;
 
     // Los enunciados viven dentro del hilo de preguntas, así que el
     // marcador se coloca antes de la barra de progreso: encabeza todo el
@@ -2347,6 +2390,15 @@ function loQueContesto(qIdx, q) {
                 .join(' | ');
 }
 
+// Título con el que se manda un resultado: lleva detrás el archivo del supuesto
+// («Los otros Alcántara. [supuesto_1]»). Así se puede cambiar el título sin que
+// los resultados de antes y los de después queden como de dos supuestos.
+function tituloDeEnvio(titulo) {
+    const limpio  = String(titulo || '').trim();
+    const archivo = (location.pathname.split('/').pop() || '').replace(/\.html?$/i, '');
+    return /^https?:$/.test(location.protocol) && /^[\w-]+$/.test(archivo) ? `${limpio} [${archivo}]` : limpio;
+}
+
 function enviarDetalleCorreccion() {
     if (detalleEnviado) return;                 // una sola vez por intento
     if (esPractica()) return;                   // la práctica personal no se manda
@@ -2360,7 +2412,7 @@ function enviarDetalleCorreccion() {
 
     const res = calcResultados();
 
-    anota(ENVIO_DETALLE.nombre,   (EXAM_CONFIG.titulo || document.title || '').trim());
+    anota(ENVIO_DETALLE.nombre,   tituloDeEnvio(EXAM_CONFIG.titulo || document.title));
     anota(ENVIO_DETALLE.tiempo,   fechaHoraEnvio());
     anota(ENVIO_DETALLE.aciertos, res.aciertos);
     anota(ENVIO_DETALLE.fallos,   res.fallos);
@@ -2442,7 +2494,7 @@ async function enviarResultados() {
         if (nombre) fieldMap[nombre] = valor;
     };
 
-    anota(ENVIO.examen,         examId);
+    anota(ENVIO.examen,         tituloDeEnvio(examId));
     anota(ENVIO.usuario,        userName);
     anota(ENVIO.tiempoAsignado, tiempoAsignado);
     anota(ENVIO.tiempoEmpleado, tiempoEmpleado);

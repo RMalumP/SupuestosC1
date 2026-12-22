@@ -66,10 +66,24 @@
         });
         return out;
     }
+    /* Cómo va cada pregunta ({archivo: {huella: [aciertos, veces, ¿última bien?, cuándo]}}): vale la que más veces se ha hecho y, a igualdad, la más reciente */
+    function mezclarResp(a, b) {
+        a = a || {}; b = b || {}; var out = {};
+        [a, b].forEach(function (m) {
+            Object.keys(m).forEach(function (arch) {
+                var o = out[arch] = out[arch] || {};
+                Object.keys(m[arch] || {}).forEach(function (h) {
+                    var n = m[arch][h], v = o[h]; if (!Array.isArray(n)) return;
+                    if (!v || n[1] > v[1] || (n[1] === v[1] && (n[3] || 0) > (v[3] || 0))) o[h] = n;
+                });
+            });
+        });
+        return out;
+    }
     function mezclarTodo(local, remoto, ahora) {
         local = local || {}; remoto = remoto || {};
         var mc = mezclarCurso(local.curso, remoto.curso, local.cursoBorr, remoto.cursoBorr, ahora);
-        var out = { v: 1, banco: mezclarBanco(local.banco, remoto.banco, ahora), prog: {}, curso: mc.curso, cursoBorr: mc.cursoBorr };
+        var out = { v: 1, banco: mezclarBanco(local.banco, remoto.banco, ahora), prog: {}, curso: mc.curso, cursoBorr: mc.cursoBorr, resp: mezclarResp(local.resp, remoto.resp) };
         var claves = {};
         Object.keys(local.prog || {}).concat(Object.keys(remoto.prog || {})).forEach(function (k) { claves[k] = 1; });
         Object.keys(claves).forEach(function (k) {
@@ -94,7 +108,7 @@
         return r;
     }
 
-    var nucleo = { mezclarBanco: mezclarBanco, mezclarProg: mezclarProg, mezclarCurso: mezclarCurso, mezclarTodo: mezclarTodo, novedades: novedades };
+    var nucleo = { mezclarBanco: mezclarBanco, mezclarProg: mezclarProg, mezclarCurso: mezclarCurso, mezclarResp: mezclarResp, mezclarTodo: mezclarTodo, novedades: novedades };
     if (!W) return nucleo;
 
     /* ═══════════ NAVEGADOR: Google Drive + ventanas ═══════════ */
@@ -125,9 +139,10 @@
     }
 
     function leerLocal() {
-        var prog = {};
+        var prog = {}, resp = {};
         for (var i = 0; i < W.localStorage.length; i++) {
             var k = W.localStorage.key(i);
+            if (k.indexOf('supc1:resp:') === 0) { try { resp[k.slice(11)] = JSON.parse(W.localStorage.getItem(k)); } catch (e) { /* ignorar */ } }
             if (k.indexOf('supc1:prog:') === 0) { try { prog[k.slice(11)] = JSON.parse(W.localStorage.getItem(k)); } catch (e) { /* ignorar */ } }
         }
         var curso = {}, cursoBorr = {};
@@ -138,7 +153,7 @@
                 else if (c.indexOf('supc1:cursoborr:') === 0) cursoBorr[c.slice(16)] = JSON.parse(W.localStorage.getItem(c));
             } catch (e) { /* ignorar */ }
         }
-        return { banco: S.get('banco', null), prog: prog, curso: curso, cursoBorr: cursoBorr };
+        return { banco: S.get('banco', null), prog: prog, curso: curso, cursoBorr: cursoBorr, resp: resp };
     }
     var aplicando = false;      // mientras se escribe lo recibido, no se programa otra sincronización
     function escribirLocal(f) {
@@ -146,6 +161,7 @@
         try {
             S.set('banco', f.banco);
             Object.keys(f.prog).forEach(function (k) { S.set('prog:' + k, f.prog[k]); });
+            Object.keys(f.resp || {}).forEach(function (k) { S.set('resp:' + k, f.resp[k]); });
             Object.keys(f.curso || {}).forEach(function (k) {
                 var l = S.get('curso:' + k, null); if (!l || (l.ts || 0) < (f.curso[k].ts || 0)) S.set('curso:' + k, f.curso[k]);
             });
@@ -154,6 +170,26 @@
                 S.set('cursoborr:' + k, f.cursoBorr[k]);
             });
         } finally { aplicando = false; }
+    }
+
+    /* ─── Copia en un archivo (sin Google) ───
+       Lo mismo que va a Drive, en un archivo que guarda la persona. Al recuperarla se suma a lo que haya, y lo que
+       trae la copia vuelve aunque aquí se hubiera borrado: para eso se recupera. */
+    function copia() { return { app: 'supuestosc1', v: 1, fecha: new Date().toISOString(), datos: leerLocal() }; }
+    function recuperar(c) {
+        var d = c && c.app === 'supuestosc1' && c.datos, ahora = Date.now();
+        if (!d || typeof d !== 'object') throw new Error('Ese archivo no es una copia de Supuestos C1.');
+        var local = leerLocal(), lb = local.banco = normBanco(local.banco), cb = normBanco(d.banco);
+        COLECCIONES.forEach(function (col) {
+            Object.keys(cb[col]).forEach(function (k) {
+                var t = TIPO[col] + ':' + k;
+                if (lb.borradas[t]) { delete lb.borradas[t]; if (!lb[col][k]) cb[col][k].ts = ahora; }      // con la fecha de hoy, para que Drive no lo vuelva a quitar
+            });
+        });
+        var f = mezclarTodo(local, { banco: cb, prog: d.prog, resp: d.resp, curso: d.curso, cursoBorr: d.cursoBorr }, ahora), nov = novedades(local, f);
+        escribirLocal(f);
+        if (sesion()) auto();
+        return nov;
     }
 
     /* ─── Sesión: se recuerda hasta pulsar «Cerrar sesión» ─── */
@@ -367,7 +403,7 @@
         }, calma ? Math.max(4000, ultimaEnExamen + PAUSA_EXAMEN - Date.now()) : 4000);
     }
     function vigilar() {
-        var set = S.set, del = S.del, claves = /^(banco$|prog:|curso:|cursoborr:)/;
+        var set = S.set, del = S.del, claves = /^(banco$|prog:|resp:|curso:|cursoborr:)/;
         S.set = function (k, v) { set.call(S, k, v); if (!aplicando && sesion() && claves.test(k)) programar(enExamen()); };
         S.del = function (k) { del.call(S, k); if (!aplicando && sesion() && claves.test(k)) programar(enExamen()); };
         // el acceso es compartido entre pestañas: si otra lo renueva, esta vigila la nueva caducidad
@@ -629,6 +665,7 @@
     }
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 
+    nucleo.copia = copia; nucleo.recuperar = recuperar;
     nucleo.sincronizar = sincronizar; nucleo.cerrarSesion = cerrarSesion;
     return nucleo;
 });

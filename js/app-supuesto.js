@@ -6,6 +6,7 @@
      · «Repetir solo las falladas»
      · marcar preguntas para más tarde (punto naranja en la casilla) y notas personales
      · banco personal de preguntas falladas / marcadas / con nota (lo lee «Mi estudio»)
+     · cómo va cada pregunta (aciertos y veces), para «Cómo vas por temas»
      · historial de intentos para las estadísticas y «?practicar=falladas|marcadas»
      · tamaño de letra y tema oscuro en el panel ⚙
    Si el motor no tiene lo que hace falta (uno anterior al 10), no hace nada:
@@ -18,11 +19,14 @@
 
     var S = window.SupC1;
     var ID = (location.pathname.split('/').pop() || 'supuesto').replace(/\.html?$/i, '');
+    // «repaso.html» junta preguntas de varios supuestos: cada una dice de cuál es («origen») y nada cuenta como intento
+    var MEZCLA = !!DATOS_SUPUESTO.mezcla;
+    var archivoDe = function (q) { return q && q.origen || ID; };
     var K_PROG = 'prog:' + ID, K_CURSO = 'curso:' + ID;
     var TRES_DIAS = 3 * 24 * 3600 * 1000;
 
     var marcas = new Set();
-    var parcial = false;               // intento solo con las falladas
+    var parcial = MEZCLA;              // intento solo con las falladas
     var durOrig = examDurationSeconds;
     var durCambiada = false;
     var yaEvaluado = false;
@@ -34,13 +38,9 @@
     var K_BANCO = 'banco';
     function huella(t) { return S.huella(t); }
     function textoPlano(q) { return String(q.q || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }
-    function claveDe(q) { return ID + ':' + huella(textoPlano(q)); }
+    function claveDe(q) { return archivoDe(q) + ':' + huella(textoPlano(q)); }
     function corto(q) { var t = textoPlano(q); return t.length > 220 ? t.slice(0, 217) + '…' : t; }
-    function banco() {
-        var b = S.get(K_BANCO, null) || {};
-        b.falladas = b.falladas || {}; b.marcadas = b.marcadas || {}; b.notas = b.notas || {}; b.favoritas = b.favoritas || {}; b.borradas = b.borradas || {};
-        return b;
-    }
+    var banco = S.banco;
     function guardarBanco(b) { S.set(K_BANCO, b); }
     function aviso(texto) {
         var t = document.createElement('div');
@@ -48,30 +48,44 @@
         document.body.appendChild(t); setTimeout(function () { t.remove(); }, 4500);
     }
 
-    /* Resultado de cada pregunta en el banco de falladas: una pregunta entra al
-       fallarla y sale tras acertarla dos veces seguidas. «memo» evita contar dos
-       veces lo mismo dentro de un intento. */
+    /* Resultado de cada pregunta en el banco de falladas: entra al fallarla y sale tras
+       acertarla en sus cuatro repasos (ver prefs.js). Acertarla antes de que toque no
+       adelanta nada. «memo» evita contar dos veces lo mismo dentro de un intento. */
     var memoBanco = {};
     // Anota en «b» (el banco ya leído) y dice si ha cambiado algo; quien llama lo guarda
     function anotarEnBanco(b, q, i) {
-        if (sinResponder(i)) return false;
         var k = claveDe(q), est = esAcierto(i) ? 'ok' : 'ko';
-        if (memoBanco[k] === est) return false;
-        var f = b.falladas[k], cambia = est === 'ko' || !!f;
+        var f = b.falladas[k];
         if (est === 'ko') {
-            f = f || { f: ID, h: k.split(':')[1], t: corto(q), n: 0, ok: 0 };
-            f.n++; f.ok = 0; f.ts = Date.now(); b.falladas[k] = f; delete b.borradas['f:' + k];
-        } else if (f) {
+            f = f || { f: archivoDe(q), h: k.split(':')[1], t: corto(q), n: 0 };
+            f.n++; f.ok = 0; f.prox = S.dentroDe(S.REPASO[0]); f.ts = Date.now(); b.falladas[k] = f; delete b.borradas['f:' + k];
+        } else {
+            if (!f || !S.toca(f)) return false;
             f.ok = (f.ok || 0) + 1;
-            if (f.ok >= 2) { delete b.falladas[k]; b.borradas['f:' + k] = Date.now(); } else f.ts = Date.now();
+            if (f.ok >= S.REPASO.length) { delete b.falladas[k]; b.borradas['f:' + k] = Date.now(); }
+            else { f.prox = S.dentroDe(S.REPASO[f.ok]); f.ts = Date.now(); }
         }
-        memoBanco[k] = est;
-        return cambia;
+        return true;
+    }
+    /* Cómo va cada pregunta, por supuesto: {huella: [aciertos, veces, ¿la última bien?, cuándo]} */
+    function anotarRespuestas(indices) {
+        var porArchivo = {};
+        indices.forEach(function (i) {
+            var k = claveDe(questions[i]).split(':'), r = porArchivo[k[0]] = porArchivo[k[0]] || S.get('resp:' + k[0], {}), bien = esAcierto(i) ? 1 : 0, antes = r[k[1]] || [0, 0];
+            r[k[1]] = [antes[0] + bien, antes[1] + 1, bien, Date.now()];
+        });
+        Object.keys(porArchivo).forEach(function (a) { S.set('resp:' + a, porArchivo[a]); });
     }
     // El banco se lee y se guarda UNA vez para todas: con mucho historial, hacerlo
     // en cada pregunta dejaba la página parada al corregir.
     function anotarResultados(indices) {
+        indices = indices.filter(function (i) {
+            var k = claveDe(questions[i]), est = esAcierto(i) ? 'ok' : 'ko';
+            if (sinResponder(i) || memoBanco[k] === est) return false;
+            memoBanco[k] = est; return true;
+        });
         if (!indices.length) return;
+        anotarRespuestas(indices);
         var b = banco(), cambia = false;
         indices.forEach(function (i) { if (anotarEnBanco(b, questions[i], i)) cambia = true; });
         if (cambia) guardarBanco(b);
@@ -111,7 +125,7 @@
         var q = questions[i]; if (!q) return;
         var b = banco(), k = claveDe(q);
         if (b.favoritas[k]) { delete b.favoritas[k]; b.borradas['v:' + k] = Date.now(); }
-        else { b.favoritas[k] = { f: ID, h: k.split(':')[1], t: corto(q), ts: Date.now() }; delete b.borradas['v:' + k]; }
+        else { b.favoritas[k] = { f: archivoDe(q), h: k.split(':')[1], t: corto(q), ts: Date.now() }; delete b.borradas['v:' + k]; }
         guardarBanco(b); pintarFav(i);
     }
 
@@ -127,7 +141,7 @@
         var q = questions[i]; if (!q) return;
         var b = banco(), k = claveDe(q);
         if (marcas.has(i)) { marcas.delete(i); delete b.marcadas[k]; b.borradas['m:' + k] = Date.now(); }
-        else { marcas.add(i); b.marcadas[k] = { f: ID, h: k.split(':')[1], t: corto(q), ts: Date.now() }; delete b.borradas['m:' + k]; }
+        else { marcas.add(i); b.marcadas[k] = { f: archivoDe(q), h: k.split(':')[1], t: corto(q), ts: Date.now() }; delete b.borradas['m:' + k]; }
         guardarBanco(b); pintarMarca(i); guardar();
     }
     function marcasDelBanco() {
@@ -152,7 +166,7 @@
         var q = questions[i]; if (!q) return;
         var b = banco(), k = claveDe(q);
         texto = texto.trim();
-        if (texto) { b.notas[k] = { f: ID, h: k.split(':')[1], t: corto(q), txt: texto, ts: Date.now() }; delete b.borradas['n:' + k]; }
+        if (texto) { b.notas[k] = { f: archivoDe(q), h: k.split(':')[1], t: corto(q), txt: texto, ts: Date.now() }; delete b.borradas['n:' + k]; }
         else if (b.notas[k]) { delete b.notas[k]; b.borradas['n:' + k] = Date.now(); }
         guardarBanco(b); pintarNota(i);
     }
@@ -248,7 +262,7 @@
         if (!parcial) registrar();
         borrarCurso();
         quitarBotonesExtra();
-        if (parcial) botonExtra('completo-btn', '↩ Intento completo', intentoCompleto);
+        if (parcial && !MEZCLA) botonExtra('completo-btn', '↩ Intento completo', intentoCompleto);
         var fall = questions.filter(function (q, i) { return !esAcierto(i); }).length;
         if (fall) botonExtra('falladas-btn', '↺ Repetir solo las falladas (' + fall + ')', repetirFalladas);
     }
@@ -265,14 +279,15 @@
         p.hist = (p.hist || []).concat([u]).slice(-40);
         if (!p.mejor || u.pct > p.mejor.pct) p.mejor = u;
         S.set(K_PROG, p);
+        if (!/firefox/i.test(navigator.userAgent)) S.conservar();
     }
 
     /* ── Intento a medias ── */
     // Al borrarlo se deja una lápida con la fecha para que la sincronización lo quite también en los otros dispositivos
-    function borrarCurso() { S.del(K_CURSO); S.set('cursoborr:' + ID, Date.now()); }
+    function borrarCurso() { if (MEZCLA) return; S.del(K_CURSO); S.set('cursoborr:' + ID, Date.now()); }
     function guardar() {
         anotarReveladas();
-        if (evaluated || !Object.keys(userAns).length) return;
+        if (MEZCLA || evaluated || !Object.keys(userAns).length) return;
         var q = questions.map(function (x) { return QUESTIONS_BANK.indexOf(x); });
         if (q.indexOf(-1) !== -1) return;
         var cards = [], ok = true;
@@ -378,7 +393,7 @@
     // la práctica (solo falladas…) y recupera la duración original.
     document.addEventListener('supc1:antes-inicio', function (e) {
         if (e.detail.modo !== 'answers') {
-            parcial = false;
+            parcial = MEZCLA;
             if (durCambiada) { examDurationSeconds = durOrig; durCambiada = false; }
         }
         marcas.clear(); memoBanco = {};
@@ -407,16 +422,18 @@
     window.addEventListener('pagehide', guardar);
 
     // Al volver al menú con el examen a medias, el motor pregunta con este texto
-    S.textoSalir = 'Vas a salir con el test a medias. Tu intento queda guardado y podrás continuarlo desde este mismo supuesto.';
+    S.textoSalir = MEZCLA ? 'Lo que ya has visto corregido queda anotado; el resto de este repaso no se guarda.' : 'Vas a salir con el test a medias. Tu intento queda guardado y podrás continuarlo desde este mismo supuesto.';
 
     // API para app-uso.js (atajos de teclado, etc.)
-    S.sup = { id: ID, huella: huella, clave: claveDe, corto: corto, marcar: alternarMarca, nota: alternarNota, favorita: alternarFav, aplicarCorazon: aplicarCorazon, corazonDisponible: corazonDisponible, esParcial: function () { return parcial; } };
+    S.sup = { id: ID, mezcla: MEZCLA, archivo: archivoDe, huella: huella, clave: claveDe, corto: corto, marcar: alternarMarca, nota: alternarNota, favorita: alternarFav, aplicarCorazon: aplicarCorazon, corazonDisponible: corazonDisponible, esParcial: function () { return parcial; } };
 
     marcasDelBanco();
     decorar();
     ajustesVisuales();
+    document.body.classList.toggle('intento-parcial', parcial);
+    document.body.classList.toggle('es-repaso', DATOS_SUPUESTO.mezcla === 'repaso');
     practicarDesdeUrl().then(function (practicando) {
-        if (practicando) return;
+        if (practicando || MEZCLA) return;
         var st = S.get(K_CURSO, null);
         if (st && st.v === 1 && st.n === QUESTIONS_BANK.length && Date.now() - st.ts < TRES_DIAS &&
             !evaluated && st.q && st.o && st.q.length === st.o.length && st.q.every(function (i) { return QUESTIONS_BANK[i]; })) {

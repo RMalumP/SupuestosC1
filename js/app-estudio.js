@@ -11,6 +11,8 @@
     (D.secciones || []).forEach(function (s) { (s.grupos || []).forEach(function (g) { (g.items || []).forEach(function (it) { info[it.archivo] = it; }); }); });
     (D.examenes || []).forEach(function (it) { info[it.archivo] = it; });
     (D.lista || []).forEach(function (it) { info[it.archivo] = it; });
+    // Los que se ven en el menú: los ocultos solo sirven aquí para saber su nombre
+    var visibles = Object.keys(info).filter(function (a) { return !info[a].oculto; });
     var nombre = function (a) { return info[a] ? info[a].titulo : a; };
 
     function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -32,17 +34,17 @@
     }
 
     function pintar() {
-        var banco = S.get('banco', null) || {}, falladas = banco.falladas || {}, marcadas = banco.marcadas || {}, notas = banco.notas || {}, favoritas = banco.favoritas || {}, subrayados = banco.subrayados || {};
+        var banco = S.banco(), falladas = banco.falladas, marcadas = banco.marcadas, notas = banco.notas, favoritas = banco.favoritas, subrayados = banco.subrayados;
 
         /* ── Evolución ── */
         var prog = [];
         Object.keys(info).forEach(function (a) { var p = S.get('prog:' + a, null); if (p && p.mejor) prog.push({ a: a, p: p }); });
         var ultimas = prog.map(function (x) { return x.p.ultima.pct; });
         var res = $('estudio-resumen'); vaciar(res);
-        [[prog.length + '/' + Object.keys(info).length, 'supuestos hechos'],
+        [[prog.filter(function (x) { return !info[x.a].oculto; }).length + '/' + visibles.length, 'supuestos hechos'],
          [prog.reduce(function (s, x) { return s + (x.p.intentos || 0); }, 0), 'intentos en total'],
          [ultimas.length ? Math.round(ultimas.reduce(function (s, v) { return s + v; }, 0) / ultimas.length) + ' %' : '—', 'nota media (último intento)'],
-         [Object.keys(falladas).length, 'preguntas por repasar']].forEach(function (d) {
+         [S.paraHoy(banco).length, 'preguntas te tocan hoy']].forEach(function (d) {
             var c = el('div', 'dato'); c.appendChild(el('strong', null, d[0])); c.appendChild(el('span', null, d[1])); res.appendChild(c);
         });
 
@@ -67,6 +69,7 @@
         });
 
         /* ── Falladas ── */
+        pintarHoy(banco);
         var fa = $('estudio-falladas'); vaciar(fa);
         var porArch = {};
         Object.keys(falladas).forEach(function (k) { var f = falladas[k]; (porArch[f.f] = porArch[f.f] || []).push([k, f]); });
@@ -78,6 +81,7 @@
                 li.appendChild(textoPregunta('', par[1].t, par[0], par[1].f));
                 var m = el('div', 'item-meta');
                 m.appendChild(el('span', 'chip', 'fallada ' + par[1].n + (par[1].n === 1 ? ' vez' : ' veces')));
+                m.appendChild(el('span', 'chip' + (S.toca(par[1]) ? ' curso' : ''), S.toca(par[1]) ? 'toca hoy' : 'toca ' + cuandoToca(par[1].prox)));
                 var q = el('button', 'btn-link', 'Quitar'); q.type = 'button';
                 q.addEventListener('click', function () { var b = S.get('banco', {}); b.borradas = b.borradas || {}; delete b.falladas[par[0]]; b.borradas['f:' + par[0]] = Date.now(); S.set('banco', b); pintar(); });
                 m.appendChild(q); li.appendChild(m); g.appendChild(li);
@@ -149,7 +153,27 @@
             });
             ma.appendChild(g);
         });
-        pintarImpugnaciones(banco.impugnaciones || {});
+        pintarImpugnaciones(banco.impugnaciones);
+        cuentas({ repasar: Object.keys(falladas).length, guardadas: Object.keys(favoritas).length + Object.keys(claves).length, subrayados: Object.keys(subrayados).length, impugnaciones: Object.keys(banco.impugnaciones).length });
+    }
+
+    /* ── Repaso de hoy ── */
+    function cuandoToca(ts) {
+        var dias = Math.round((ts - S.dentroDe(0)) / 86400000);
+        return dias <= 1 ? 'mañana' : 'el ' + new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+    }
+    function pintarHoy(banco) {
+        var cont = $('estudio-hoy'), n = S.paraHoy(banco).length, fa = banco.falladas, resto = Object.keys(fa).filter(function (k) { return !S.toca(fa[k]); }); vaciar(cont);
+        if (!n && !resto.length) return;
+        var c = el('div', 'repaso-hoy'), t = el('div');
+        t.appendChild(el('strong', null, n ? 'Hoy te ' + (n === 1 ? 'toca 1 pregunta' : 'tocan ' + n + ' preguntas') : 'Hoy no te toca ninguna'));
+        if (resto.length) {
+            var prox = Math.min.apply(null, resto.map(function (k) { return fa[k].prox; })), esas = resto.filter(function (k) { return fa[k].prox === prox; }).length;
+            t.appendChild(el('span', null, 'Las siguientes, ' + cuandoToca(prox) + ' (' + esas + ').'));
+        }
+        c.appendChild(t);
+        if (n) { var a = el('a', 'btn-practicar', 'Repasar'); a.href = 'repaso.html?hoy'; c.appendChild(a); }
+        cont.appendChild(c);
     }
 
     /* ── Mis impugnaciones: las guardadas en este navegador + su estado en la hoja (se lee una vez) ── */
@@ -202,6 +226,82 @@
         if (textoBoton) { var a = el('a', 'btn-practicar', textoBoton + ' (' + (nBoton != null ? nBoton : n) + ')'); a.href = href; cab.appendChild(a); }
         g.appendChild(cab); return g;
     }
+
+    /* ── Pestañas ── */
+    var paneles = Array.prototype.slice.call(document.querySelectorAll('.pestana')), barra = $('estudio-pestanas'), P = S.practica;
+    paneles = paneles.filter(function (p) { if (p.hasAttribute('data-oculta') && !(P && P.temasVisibles)) { p.hidden = true; return false; } return true; });
+    var botones = paneles.map(function (p) {
+        var b = el('button', null, p.dataset.titulo); b.type = 'button'; b.id = 'pest-' + p.id;
+        b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', p.id); b.appendChild(el('span', 'cuenta'));
+        b.addEventListener('click', function () { history.replaceState(null, '', '#' + p.id); abrir(p.id); });
+        p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', b.id); barra.appendChild(b); return b;
+    });
+    barra.addEventListener('keydown', function (e) {
+        var i = botones.indexOf(document.activeElement), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d || i < 0) return;
+        e.preventDefault(); var b = botones[(i + d + botones.length) % botones.length]; b.click(); b.focus();
+    });
+    function abrir(id) {
+        if (!paneles.some(function (p) { return p.id === id; })) id = 'resumen';
+        paneles.forEach(function (p, i) { var si = p.id === id; p.hidden = !si; botones[i].setAttribute('aria-selected', String(si)); botones[i].tabIndex = si ? 0 : -1; });
+        var b = botones[paneles.map(function (p) { return p.id; }).indexOf(id)]; barra.scrollLeft = b.offsetLeft - (barra.clientWidth - b.offsetWidth) / 2;
+        if (id === 'temas') pintarTemas();
+    }
+    function cuentas(n) { Object.keys(n).forEach(function (k) { var b = $('pest-' + k); if (b) b.querySelector('.cuenta').textContent = n[k] || ''; }); }
+    window.addEventListener('hashchange', function () { abrir(location.hash.slice(1)); });
+
+    /* ── Cómo vas por temas ── (no sale hasta que se activa en el editor) */
+    var pintados = false;
+    function pintarTemas() {
+        var cont = $('estudio-temas'); if (pintados) return; pintados = true;
+        vaciar(cont); cont.appendChild(el('p', 'grupo-desc', 'Mirando tus respuestas…'));
+        P.leerVarios(P.visibles).then(function (l) {
+            vaciar(cont);
+            if (!P.temasActivos) cont.appendChild(el('p', 'aviso-prueba', 'Esto todavía no lo ve nadie más: se activa en el editor, en «Temas de las preguntas». '));
+            var de = {}, sin = 0;
+            P.sinRepetir(P.preguntas(l)).forEach(function (p) {
+                if (!p.tema) { sin++; return; }
+                var t = de[p.tema] = de[p.tema] || { total: 0, hechas: 0, bien: 0 }, u = P.ultima(p);
+                t.total++; if (u !== null) { t.hechas++; if (u) t.bien++; }
+            });
+            var filas = P.temas.filter(function (t) { return de[t.id]; }).map(function (t) { var x = de[t.id]; return { id: t.id, nombre: t.nombre, x: x, pc: x.hechas ? Math.round(100 * x.bien / x.hechas) : null }; });
+            if (!filas.length) { cont.appendChild(el('p', 'grupo-desc vacio', l.length ? 'Ninguna pregunta tiene tema todavía.' : 'No se han podido cargar las preguntas. Comprueba tu conexión.')); pintados = l.length > 0; return; }
+            cont.appendChild(el('p', 'grupo-desc', 'De las preguntas que has hecho de cada tema, cuántas acertaste la última vez. Primero, los que llevas peor.'));
+            filas.sort(function (a, b) { return (a.pc === null ? 101 : a.pc) - (b.pc === null ? 101 : b.pc); }).forEach(function (f) {
+                var li = el('div', 'tema-fila'), cab = el('div', 'tema-cab'), b = el('div', 'tema-barra'), r = el('span');
+                cab.appendChild(el('strong', null, f.nombre)); cab.appendChild(el('span', 'tema-pc', f.pc === null ? 'sin hacer' : f.pc + ' %'));
+                r.style.width = (f.pc || 0) + '%'; r.className = f.pc === null ? '' : f.pc >= 70 ? 'bien' : f.pc >= 50 ? 'regular' : 'mal'; b.appendChild(r);
+                li.appendChild(cab); li.appendChild(b);
+                var pie = el('div', 'item-meta'); pie.appendChild(el('span', null, 'Hechas ' + f.x.hechas + ' de ' + f.x.total));
+                if (f.x.bien < f.x.total) { var a = el('a', 'btn-practicar', 'Practicar'); a.href = 'repaso.html?flojas&temas=' + f.id; a.setAttribute('aria-label', 'Practicar ' + f.nombre); pie.appendChild(a); }
+                li.appendChild(pie); cont.appendChild(li);
+            });
+            if (sin && !P.temasActivos) cont.appendChild(el('p', 'grupo-desc', 'Quedan ' + sin + ' preguntas sin tema.'));
+        });
+    }
+
+    /* ── Copia en un archivo ── */
+    function pintarCopia() {
+        var cont = $('estudio-copia'), N = window.SupC1Sync; vaciar(cont); if (!N || !N.copia) return;
+        var g = el('button', 'btn-practicar', 'Guardar una copia'), r = el('button', 'btn-practicar secundario', 'Recuperar una copia'), f = el('input'), nota = el('p', 'grupo-desc'); nota.setAttribute('role', 'status');
+        g.type = r.type = 'button'; f.type = 'file'; f.accept = '.json,application/json'; f.hidden = true; f.id = 'copia-archivo';
+        g.addEventListener('click', function () {
+            var u = URL.createObjectURL(new Blob([JSON.stringify(N.copia())], { type: 'application/json' })), a = el('a');
+            a.href = u; a.download = 'supuestosc1-copia-' + new Date().toLocaleDateString('sv-SE') + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+            S.set('copia-ultima', Date.now()); nota.textContent = 'Copia guardada en tus descargas.'; S.conservar();
+        });
+        r.addEventListener('click', function () { f.click(); });
+        f.addEventListener('change', function () {
+            var a = f.files[0]; f.value = ''; if (!a) return;
+            a.text().then(function (t) { var c; try { c = JSON.parse(t); } catch (e) { throw new Error('Ese archivo no es una copia de Supuestos C1.'); } return N.recuperar(c); }).then(function (n) {
+                var suma = n.falladas + n.marcadas + n.notas + n.favoritas + n.subrayados + n.impugnaciones; pintar();
+                nota.textContent = suma || n.intentos ? 'Copia recuperada. Se ha sumado a lo que ya tenías: ' + n.intentos + (n.intentos === 1 ? ' intento' : ' intentos') + ' y ' + suma + (suma === 1 ? ' pregunta, nota o subrayado.' : ' preguntas, notas o subrayados.') : 'Copia recuperada: ya lo tenías todo.';
+            }).catch(function (e) { nota.textContent = e.message; });
+        });
+        var u = S.get('copia-ultima', null); if (u) nota.textContent = 'Última copia: ' + new Date(u).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+        [g, r, f, nota].forEach(function (x) { cont.appendChild(x); });
+    }
+
     window.SupC1Estudio = { repintar: pintar };
-    pintar();
+    pintar(); abrir(location.hash.slice(1));
+    if (document.readyState === 'complete') pintarCopia(); else window.addEventListener('DOMContentLoaded', pintarCopia);      // app-sync.js se carga después
 })();

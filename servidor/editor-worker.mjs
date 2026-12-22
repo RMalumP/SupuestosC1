@@ -94,7 +94,7 @@ const VISIBLES = /^(supuestos\/|datos\/|config\/)/;
 const PERMITIDAS = [
     /^supuestos\/[A-Za-z0-9_-]+\.html$/,
     /^supuestos\/img\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)$/i,
-    /^datos\/(supuestos|normas|impugnaciones)-datos\.js$/,
+    /^datos\/(supuestos|normas|impugnaciones|temas)-datos\.js$/,
     /^config\/version\.js$/
 ];
 const permitida = ruta => typeof ruta === 'string' && PERMITIDAS.some(p => p.test(ruta));
@@ -363,7 +363,7 @@ async function ramaValida(env, persona, rama, escribir) {
 }
 
 /* Lo que este servidor hace y uno de antes no: el editor no lo ofrece si falta */
-const SABE = ['respuestas', 'actividad'];
+const SABE = ['respuestas', 'actividad', 'temas'];
 async function estado(env, persona) {
     const rama = await principal(env);
     const [commit, refs] = await Promise.all([cabeza(env, rama), githubJson(env, '/git/matching-refs/heads/editor-')]);
@@ -618,7 +618,7 @@ async function boe(q, cors) {
    Si al llegar la hora la web ha cambiado en lo mismo, no se pisa: la ficha queda como fallida, con el motivo.
    El menú es la excepción: cambia con cada supuesto, así que se juntan sus líneas. */
 const ID = /^[a-z0-9]{10,24}$/, MENU = 'datos/supuestos-datos.js', DIA = 86400, MAX_PROGRAMADO = 180 * DIA, MAX_ARCHIVOS = 30, MAX_ESPERA = 30;
-const nombreDe = ruta => ruta === MENU ? 'el menú de inicio' : ruta === 'datos/normas-datos.js' ? 'las normas' : ruta === 'datos/impugnaciones-datos.js' ? 'las respuestas a las impugnaciones' : '«' + ruta.split('/').pop().replace(/\.html$/, '') + '»';
+const nombreDe = ruta => ruta === MENU ? 'el menú de inicio' : ruta === 'datos/normas-datos.js' ? 'las normas' : ruta === 'datos/impugnaciones-datos.js' ? 'las respuestas a las impugnaciones' : ruta === 'datos/temas-datos.js' ? 'los temas' : '«' + ruta.split('/').pop().replace(/\.html$/, '') + '»';
 function puedeProgramar(env, persona) { conAlmacen(env); if (!persona.directo) throw new Fallo(403, 'permiso', 'Tu cuenta no publica directo en la web, así que no puede programar.'); }
 function horaValida(cuando) {
     if (!Number.isFinite(cuando) || cuando < Date.now() - 60000) throw new Fallo(400, 'hora', 'Esa hora ya ha pasado.');

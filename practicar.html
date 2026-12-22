@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3d2a20">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Supuestos C1">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <script src="js/migracion.js"></script>
+    <script src="js/prefs.js"></script>
+    <script src="js/pwa.js" defer></script>
+    <title>Practicar | Supuestos C1</title>
+    <link rel="stylesheet" href="fuentes/fuentes.css">
+
+    <link rel="stylesheet" href="css/pagina-estudio.css">
+    <link rel="stylesheet" href="css/tema-menu.css">
+</head>
+<body>
+
+<div class="hero">
+    <div class="hero-inner">
+        <h1>Practicar<strong>preguntas de todos los supuestos</strong></h1>
+        <p>Lo que hagas aquí no cuenta como intento ni sale en «Resultados».</p>
+    </div>
+</div>
+
+<div class="container">
+    <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
+
+    <section id="hoy">
+        <div class="seccion-head"><h2>Repaso de hoy</h2><span class="linea"></span></div>
+        <div id="practicar-hoy"></div>
+    </section>
+
+    <section id="articulo">
+        <div class="seccion-head"><h2>Por artículo</h2><span class="linea"></span></div>
+        <p class="grupo-desc">Todas las preguntas que citan un artículo, estén en el supuesto que estén.</p>
+        <form id="art-form" class="art-form" role="search">
+            <label>Norma <select id="art-norma" disabled><option>Leyendo los supuestos…</option></select></label>
+            <label>Artículo <input id="art-num" type="text" inputmode="numeric" placeholder="305" autocomplete="off" disabled></label>
+        </form>
+        <div id="art-lista" class="art-lista"></div>
+        <div id="art-resultado" aria-live="polite"></div>
+    </section>
+
+    <section id="simulacro" hidden>
+        <div class="seccion-head"><h2>Simulacro a medida</h2><span class="linea"></span></div>
+        <p class="grupo-desc">Elige temas y cuántas preguntas quieres. Salen al azar y se corrigen al final.</p>
+        <form id="sim-form" class="sim-form"></form>
+    </section>
+
+    <footer>LO QUE PRACTICAS SE GUARDA EN ESTE NAVEGADOR</footer>
+</div>
+
+<script src="datos/supuestos-datos.js"></script>
+<script src="datos/normas-datos.js"></script>
+<script src="datos/temas-datos.js"></script>
+<script src="js/app-menu.js" defer></script>
+<script src="js/practica-datos.js"></script>
+<script src="js/app-practicar.js" defer></script>
+</body>
+</html>

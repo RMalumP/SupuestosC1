@@ -24,7 +24,7 @@ export async function estadisticas(irAPregunta) {
             h('div.fila', boton('Repartirlas mejor', async () => { if (await operar('repartir_correctas', {}, t => estado(t, 'mal'))) { v.cerrar(null); estadisticas(irAPregunta); } }, { title: 'Cambia de sitio las respuestas de las menos preguntas posibles. Se puede deshacer' })),
             h('p.menudo', mal ? 'Reparto desigual, pero no importa: al hacer el examen se barajan. Solo se nota aquí y al imprimir.' : 'Reparto razonable.')),
         (r.bloques.length > 1 || r.enunciados.length > 1) && h('section', h('h3', 'Preguntas de cada parte'), barras((r.enunciados.length > 1 ? r.enunciados : r.bloques).map(x => ({ rotulo: x.id, valor: x.preguntas, texto: veces(x.preguntas, 'pregunta', 'preguntas'), detalle: resumen(x.titulo, 90) })))),
-        h('section.faltas', h('h3', 'Lo que conviene mirar'), lista('La correcta es la más larga', r.correctaMasLarga, r.correctaMasLarga.length * 2 > r.preguntas ? '⚠ en más de la mitad: es una pista sin querer.' : ''), lista('Sin motivación', r.sinMotivacion), lista('Sin consejo', r.sinConsejo), lista('De respuesta múltiple', r.multiples)),
+        h('section.faltas', h('h3', 'Lo que conviene mirar'), lista('La correcta es la más larga', r.correctaMasLarga, r.sinLeer.apto ? '⚠ Se aprueba sin leer: marcando siempre la más larga se saca un ' + r.sinLeer.pct + ' %.' : r.preguntas ? 'Marcando siempre la más larga se saca un ' + r.sinLeer.pct + ' %.' : ''), lista('Sin motivación', r.sinMotivacion), lista('Sin consejo', r.sinConsejo), lista('De respuesta múltiple', r.multiples)),
         h('details', h('summary', 'Ver en texto'), h('pre.informe', { tabindex: '0' }, texto))], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] });
 }
 
@@ -32,10 +32,10 @@ export async function estadisticas(irAPregunta) {
    Sale del detalle que manda la web al corregir cada examen (Ajustes → Envío de resultados). */
 export async function falladas(irAPregunta) {
     await terminar(); let r;
-    try { r = await ocupado('Bajando los exámenes hechos…', async () => py.llamar('falladas', { csv: (await api.hojaExamenes(true)).csv, datos: doc.datos })); } catch (e) {
+    try { r = await ocupado('Bajando los exámenes hechos…', async () => py.llamar('falladas', { csv: (await api.hojaExamenes(true)).csv, datos: doc.datos, ruta: doc.ruta })); } catch (e) {
         return avisar('Qué preguntas se fallan más', e.codigo === 'no_existe' || e.estado === 404 ? 'El servidor del editor es de una versión anterior y todavía no sabe bajar los exámenes hechos. Hay que ponerlo al día (servidor/LEEME-EDITOR.md).' : e.message);
     }
-    const con = r.filas.map(x => Object.assign(x, { n1: x.aciertos + x.fallos + x.blancos })).filter(x => x.n1); if (!con.length) return avisar('Qué preguntas se fallan más', 'Todavía no hay ningún examen corregido con este título. Si se ha cambiado el título, los de antes no cuentan.');
+    const con = r.filas.map(x => Object.assign(x, { n1: x.aciertos + x.fallos + x.blancos })).filter(x => x.n1); if (!con.length) return avisar('Qué preguntas se fallan más', 'Todavía no hay ningún examen corregido de este supuesto.');
     let orden = 'fallos'; const sitio = h('div'), porFallo = x => pc(x.fallos + x.blancos, x.n1);
     const pintar = () => vaciar(sitio, barras(con.slice().sort((a, b) => orden === 'fallos' ? porFallo(b) - porFallo(a) || a.n - b.n : a.n - b.n).map(x => ({
         rotulo: String(x.n + 1), valor: porFallo(x), texto: porFallo(x) + ' %  ·  ' + resumen((doc.datos.preguntas[x.n] || {}).q, 70), al: () => { v.cerrar(null); irAPregunta(x.n); },

@@ -35,6 +35,8 @@ import respuestas_datos
 import revision
 import simulacro
 import sincronizar_local as sl
+import temas_datos
+import titulos_datos
 from puente_web import RAIZ, _abierto, _con_cambios, _en_blanco, _en_proyecto, _entrada, _normas, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
@@ -375,6 +377,43 @@ def estadisticas(datos):
     return herr.estadisticas(datos)
 
 
+def nota(datos, examen):
+    """El tanto por ciento de un examen {pregunta: acertada (o None, en blanco)}, como lo calcula la web
+    (calcResultados, en js/motor-supuesto.js)."""
+    bloques, partes = {b["id"]: b for b in datos["bloques"]}, {}
+    for n, p in enumerate(datos["preguntas"]):
+        b = bloques[p["bloqueId"]]
+        if b.get("reserva"):
+            continue
+        acierto, fallo, blanco = (abs(float(b.get(k) or 0)) for k in ("acierto", "fallo", "blanco"))
+        x = partes.setdefault(b["id"], [0, 0])
+        x[0] += {True: acierto, False: -fallo, None: -blanco}[examen.get(n)]
+        x[1] += acierto
+    if datos["config"].get("puntosPorParte") and len(partes) > 1:      # cada parte vale lo mismo
+        return 100 * sum(max(0, p / m) if m else 0 for p, m in partes.values()) / len(partes)
+    puntos, maximo = (sum(x[k] for x in partes.values()) for k in (0, 1))
+    return max(0, 100 * puntos / maximo) if maximo else 0
+
+
+def _mas_larga(p):
+    """La posición de la respuesta más larga, si hay una más larga que las demás; si no, None."""
+    tam = [len(herr.RE_TAG.sub("", a)) for a in p.get("a") or []]
+    mayor = max(tam, default=0)
+    return tam.index(mayor) if tam.count(mayor) == 1 else None
+
+
+def sin_leer(datos):
+    """Lo que se saca marcando siempre la respuesta más larga (en blanco si no hay una más larga):
+    {pct, apto: si con eso se aprueba, preguntas: las que se aciertan así}."""
+    examen = {}
+    for n, p in enumerate(datos["preguntas"]):
+        k = _mas_larga(p)
+        examen[n] = None if k is None else [k] == list(p.get("correctas") or [0])
+    pct = nota(datos, examen) if examen else 0
+    return {"pct": round(pct), "apto": pct >= dh.numero(datos["config"].get("aptoPorcentaje"), 50.0),
+            "preguntas": [n for n, bien in examen.items() if bien]}
+
+
 @publica
 def estadisticas_numeros(datos):
     """Lo mismo que «estadisticas», en números, para dibujarlo."""
@@ -399,7 +438,7 @@ def estadisticas_numeros(datos):
     return {"preguntas": len(ps), "letras": [[x, letras.get(x, 0)] for x in usadas], "bloques": por_bloque,
             "enunciados": [{"id": e["id"], "titulo": e.get("title") or "", "preguntas": sum(
                 1 for p in ps if p.get("statementId") == e["id"])} for e in datos["enunciados"]],
-            "media": sum(largos) // max(1, len(largos)), "maxima": max(largos or [0]), "correctaMasLarga": larga,
+            "media": sum(largos) // max(1, len(largos)), "maxima": max(largos or [0]), "correctaMasLarga": larga, "sinLeer": sin_leer(datos),
             "sinMotivacion": [n for n, p in enumerate(ps) if not (p.get("law") or "").strip()],
             "sinConsejo": [n for n, p in enumerate(ps) if not (p.get("tip") or "").strip()],
             "multiples": [n for n, p in enumerate(ps) if p.get("multiple")]}
@@ -605,9 +644,11 @@ def impugnaciones_de(csv, datos, ruta):
     """Las que son del supuesto abierto, con el número que tiene ahora cada pregunta: [{clave, n, texto, fecha}]."""
     archivo = _en_proyecto(ruta)
     nombres = {imp._plano(datos["config"].get("titulo")), archivo.stem.lower(), archivo.name.lower()}
+    antes = _titulos_de_antes()
     res, contestadas = [], _respuestas()
     for f in pub.leer_impugnaciones(csv):
-        if imp._plano(pub.columna(f, "supuesto")) not in nombres:
+        suyo = pub.columna(f, "supuesto")
+        if imp._plano(suyo) not in nombres and antes.get(titulos_datos.plano(suyo)) != archivo.stem:
             continue
         _r, n, _p = imp.localizar(f, [(archivo, datos)])
         if n is not None:
@@ -615,6 +656,43 @@ def impugnaciones_de(csv, datos, ruta):
                         "texto": pub.columna(f, "texto", "impugn", "motivo"), "marcada": pub.columna(f, "marcada"),
                         **_contestada(f, contestadas)})
     return res
+
+
+# ── el tema de cada pregunta ────────────────────────────────────────
+@publica
+def temas_todos(abierto=None):
+    """Las preguntas de todos los supuestos con su tema: {activo, temas, preguntas: [{ruta, titulo, n, texto, ley, tema}]}.
+    abierto: {ruta, datos} del que se está editando, que manda sobre lo guardado."""
+    res = temas_datos.leer_texto((RAIZ / temas_datos.ARCHIVO).read_text(encoding="utf-8"))
+    res["preguntas"] = []
+    for f, d in _todos():
+        if abierto and abierto["ruta"] == _rel(f):
+            d = abierto["datos"]
+        res["preguntas"] += [{"ruta": _rel(f), "titulo": _titulo(f, d), "n": n, "texto": p.get("q") or "",
+                              "ley": " · ".join(x for x in (p.get("tag"), p.get("law")) if x)[:300], "tema": p.get("tema") or ""}
+                             for n, p in enumerate(d["preguntas"])]
+    return res
+
+
+@publica
+def temas_poner(cuales, tema):
+    """Pone el tema («» lo quita) a preguntas de supuestos guardados: {ruta: [número de pregunta]}."""
+    antes = foto()
+    for ruta, indices in cuales.items():
+        archivo = _en_proyecto(ruta)
+        datos, modo, html = dh.leer_html(archivo)
+        for n in indices:
+            estructura.poner_tema(estructura._uno(datos["preguntas"], n, "ninguna pregunta"), tema)
+        dh.escribir_html(archivo, html, datos, modo, copia=False)
+    return _con_cambios(antes, {})
+
+
+@publica
+def temas_activar(activo):
+    """Enseña en la web, o esconde, lo que va por temas."""
+    antes, ruta = foto(), RAIZ / temas_datos.ARCHIVO
+    ruta.write_text(temas_datos.activar(ruta.read_text(encoding="utf-8"), activo), encoding="utf-8")
+    return _con_cambios(antes, {})
 
 
 # ── qué preguntas se fallan más ─────────────────────────────────────
@@ -644,20 +722,28 @@ def _hoja(texto):
     return res
 
 
-def _examenes_de(csv, titulo, vistos=None):
-    """Las filas de la hoja que son de ese supuesto, por su título."""
-    vistos, res = {} if vistos is None else vistos, []
+def _titulos_de_antes():
+    f = RAIZ / titulos_datos.ARCHIVO
+    return titulos_datos.leer_texto(f.read_text(encoding="utf-8")) if f.is_file() else {}
+
+
+def _examenes_de(csv, titulo, archivo=""):
+    """Las filas de la hoja que son de ese supuesto: por el archivo que lleva el envío o, en las de antes,
+    por el título (el de ahora o los que ha tenido)."""
+    antes, vistos, res = _titulos_de_antes(), {}, []
     for f in _hoja(csv):
         t = pub.columna(f, "nombre supuesto", "supuesto")
         if t not in vistos:
-            vistos[t] = _mismo_titulo(t, titulo)
+            solo, suyo = titulos_datos.separar(t)
+            suyo = suyo or antes.get(titulos_datos.plano(solo), "")
+            vistos[t] = suyo == archivo if suyo and archivo else _mismo_titulo(solo, titulo)
         if vistos[t]:
             res.append(f)
     return res
 
 
 def _repartir(filas, preguntas):
-    """Lo que se contestó en cada examen, puesto en la pregunta que es ahora: [(n, bien, opción, texto)].
+    """Lo que se contestó en cada examen, puesto en la pregunta que es ahora: [(n, bien, opción, texto, examen)].
 
     La hoja solo dice «Pregunta 5: Incorrecta: lo que marcó». Se reconoce por el texto de la respuesta: así, si
     después se ha cambiado el orden o la que se da por buena, los exámenes de antes siguen contando donde toca."""
@@ -683,7 +769,7 @@ def _repartir(filas, preguntas):
         return vistos[(n, t)]
 
     casillas, votos = [], {}
-    for f in filas:
+    for examen, f in enumerate(filas):
         for nombre, v in f.items():
             m, v = re.fullmatch(r"(?:pregunta )?(\d+)", nombre), (v or "").strip()
             if not m or not v:
@@ -693,15 +779,15 @@ def _repartir(filas, preguntas):
             sitio = buscar(n, texto.strip()) if bien is not None and texto.strip() else None
             if sitio:
                 votos.setdefault(n, []).append(sitio[0])
-            casillas.append((n, bien, texto.strip(), sitio))
+            casillas.append((n, bien, texto.strip(), sitio, examen))
     ahora = {n: max(set(l), key=l.count) for n, l in votos.items()}
-    for n, bien, texto, sitio in casillas:
+    for n, bien, texto, sitio, examen in casillas:
         k = sitio[1] if sitio else None
         n = sitio[0] if sitio else ahora.get(n, n)
         if n < len(preguntas):
             if k is not None and not preguntas[n].get("multiple"):
                 bien = k in preguntas[n]["correctas"]
-            yield n, bien, k, texto
+            yield n, bien, k, texto, examen
 
 
 MIN_DUDOSA = 8          # con menos fallos no se sospecha de nadie
@@ -713,7 +799,7 @@ def _recuento(filas, datos):
     res = [{"n": n, "aciertos": 0, "fallos": 0, "blancos": 0, "marcada": "", "veces": 0, "opcion": None, "dudosa": False}
            for n in range(len(preguntas))]
     marcadas = [{} for _ in preguntas]
-    for n, bien, k, texto in _repartir(filas, preguntas):
+    for n, bien, k, texto, _examen in _repartir(filas, preguntas):
         res[n]["blancos" if bien is None else "aciertos" if bien else "fallos"] += 1
         if bien is False:
             clave = texto if k is None else k
@@ -732,10 +818,10 @@ def _recuento(filas, datos):
 
 
 @publica
-def falladas(csv, datos):
+def falladas(csv, datos, ruta=""):
     """Cómo ha ido cada pregunta en los exámenes hechos (la hoja del envío automático del detalle).
     {"examenes": cuántos, "filas": lo de _recuento}"""
-    filas = _examenes_de(csv, datos["config"].get("titulo"))
+    filas = _examenes_de(csv, datos["config"].get("titulo"), Path(ruta or "").stem)
     return {"examenes": len(filas), "filas": _recuento(filas, datos)}
 
 
@@ -809,14 +895,16 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
     impugnadas, examenes   las hojas de Google, o "" si no se han podido bajar
     estados                lo que ya se ha decidido: {clave: {estado}}
     notas                  {supuesto: {id: {q, n, nota…}}}
-    → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas | etiquetas: [{n, texto…}]}}"""
+    → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas | etiquetas: [{n, texto…}],
+            sinLeer: [{pct, cuantas}] si se aprueba marcando siempre la respuesta más larga}}"""
     abierta = lambda clave: ((estados or {}).get(clave) or {}).get("estado", "pendiente") == "pendiente"   # noqa: E731
     normas, res = _normas(), {}
     for f, d in _todos():
         hallazgos = revision.revisar(d, normas=normas, carpeta=RAIZ / "supuestos")
-        dudosas = _recuento(_examenes_de(examenes, d["config"].get("titulo")), d) if examenes else []
+        dudosas = _recuento(_examenes_de(examenes, d["config"].get("titulo"), f.stem), d) if examenes else []
         l = (notas or {}).get(f.stem) or {}
         donde = notas_situar(d, l) if l else {}
+        larga = sin_leer(d)
         res[_rel(f)] = {
             "titulo": _titulo(f, d), "preguntas": len(d["preguntas"]), "avisos": len(revision.avisos(hallazgos)),
             "errores": [{"n": h.pregunta, "texto": h.texto} for h in revision.errores(hallazgos)],
@@ -825,6 +913,7 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
             "notas": [{"n": donde[k], "texto": _ETIQUETA.sub("", x.get("nota", "")).strip(), "quien": x.get("quien", "")}
                       for k, x in l.items() if _ETIQUETA.sub("", x.get("nota", "")).strip()],
             "etiquetas": [{"n": donde[k], "texto": t.lower()} for k, x in l.items() for t in _ETIQUETA.findall(x.get("nota", ""))],
+            "sinLeer": [{"n": None, "pct": larga["pct"], "cuantas": len(larga["preguntas"])}] if larga["apto"] else [],
             "impugnaciones": []}
     for x in impugnaciones(impugnadas) if impugnadas else []:
         if x["ruta"] in res and abierta(x["clave"]) and not x["resuelta"]:

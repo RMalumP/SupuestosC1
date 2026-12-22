@@ -133,7 +133,7 @@ test('no deja salir de los archivos y ramas del editor', async () => {
 });
 
 test('qué ha tocado cada uno: quién firma cada cambio y qué archivos toca', async () => {
-    const s = await conAna(), otra = 'datos/impugnaciones-datos.js', nuevo = 'supuestos/supuesto_9.html'; assert.deepEqual((await s.pedir('GET', '/estado')).j.sabe, ['respuestas', 'actividad']);
+    const s = await conAna(), otra = 'datos/impugnaciones-datos.js', nuevo = 'supuestos/supuesto_9.html'; assert.deepEqual((await s.pedir('GET', '/estado')).j.sabe, ['respuestas', 'actividad', 'temas']);
     assert.equal((await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', directo: true })).estado, 200); await s.comoAna();
     const r = await s.pedir('POST', '/subir', { rama: PRINCIPAL, padre: cabeza(s), mensaje: 'Contesto', cambios: [{ ruta: otra, texto: 'self.SUPC1_RESPUESTAS = {\n};\n' }, { ruta: nuevo, texto: HTML }, { ruta: 'supuestos/supuesto_1.html', borrar: true }] }); assert.equal(r.estado, 200, JSON.stringify(r.j)); s.poner(s.maestra);
     for (const ruta of ['supuestos', 'datos']) { const h = (await s.pedir('GET', '/historial?ruta=' + ruta + '&ref=' + PRINCIPAL)).j[0]; assert.deepEqual([h.commit, h.mensaje, h.editor, h.padre === s.gh.commits.get(h.commit).padres[0]], [r.j.commit, 'Contesto', 'Ana Pérez', true]); }

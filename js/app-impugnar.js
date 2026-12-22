@@ -56,7 +56,7 @@
         var ops = opts.map(function (o, n) { return txt(n); }).filter(Boolean);
         var panel = card && card.dataset.panel ? $(card.dataset.panel) : null;
         return {
-            n: i + 1, q: plano(card && card.querySelector('.q-text') ? card.querySelector('.q-text').textContent : ''),
+            n: questions[i].numero || i + 1, archivo: questions[i].origen || ARCH, titulo: questions[i].titulo, q: plano(card && card.querySelector('.q-text') ? card.querySelector('.q-text').textContent : ''),
             enun: panel ? plano(panel.textContent).slice(0, 1500) : '',
             marcada: dadas.length ? dadas.map(txt).join(' | ') : '(en blanco)',
             correcta: cor.map(txt).join(' | '), ops: ops
@@ -67,7 +67,7 @@
         estilo();
         var ctx = contexto(i), fondo = el('div', 'impug-fondo'), caja = el('div', 'impug-caja');
         fondo.setAttribute('role', 'dialog'); fondo.setAttribute('aria-modal', 'true');
-        caja.appendChild(el('h3', null, 'Impugnar la pregunta ' + ctx.n));
+        caja.appendChild(el('h3', null, 'Impugnar la pregunta ' + (i + 1)));
         caja.appendChild(el('small', null, 'Se envía la pregunta, la respuesta correcta y la que marcaste, junto con tu texto.'));
         var ta = el('textarea'); ta.rows = 5; ta.placeholder = 'Explica por qué crees que la respuesta es discutible…'; ta.setAttribute('aria-label', 'Texto de la impugnación');
         caja.appendChild(ta);
@@ -93,8 +93,8 @@
             var a = new Uint8Array(6); (window.crypto || window.msCrypto).getRandomValues(a);
             var id = 'I' + Date.now().toString(36) + Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
             if (!anon.checked && nom.value.trim()) S.set(K_NOMBRE, nom.value.trim());
-            var titulo = (typeof EXAM_CONFIG !== 'undefined' && EXAM_CONFIG && EXAM_CONFIG.titulo) || document.title || ARCH;
-            var d = { id: id, f: ARCH, h: S.huella(ctx.q), t: ctx.q.length > 220 ? ctx.q.slice(0, 217) + '…' : ctx.q, q: ctx.q, ops: ctx.ops, sup: titulo, n: ctx.n,
+            var titulo = ctx.titulo || (typeof EXAM_CONFIG !== 'undefined' && EXAM_CONFIG && EXAM_CONFIG.titulo) || document.title || ARCH;
+            var d = { id: id, f: ctx.archivo, h: S.huella(ctx.q), t: ctx.q.length > 220 ? ctx.q.slice(0, 217) + '…' : ctx.q, q: ctx.q, ops: ctx.ops, sup: titulo, n: ctx.n,
                       enun: ctx.enun, correcta: ctx.correcta, marcada: ctx.marcada, imp: texto, pub: pub.checked, anon: anon.checked,
                       nombre: anon.checked ? '' : nom.value.trim(), ts: Date.now(), env: false };
             var b = banco(); b.impugnaciones[id] = d; S.set(K_BANCO, b);

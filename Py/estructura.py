@@ -329,8 +329,16 @@ def pregunta_llevar(datos, indices, junto, despues=False):
             "mensaje": "Movida al nº %d." % (d[0] + 1) if len(d) == 1 else "Movidas %d preguntas." % len(d)}
 
 
-def preguntas_cambiar(datos, indices, bloque_id=None, statement_id=None, tag=None):
-    """Cambia varias a la vez. Lo que venga a None no se toca; statement_id «» las deja sueltas."""
+def poner_tema(pregunta, tema):
+    """El tema del programa (datos/temas-datos.js). Sin tema, la pregunta no lleva el campo."""
+    if tema:
+        pregunta["tema"] = str(tema).strip()
+    else:
+        pregunta.pop("tema", None)
+
+
+def preguntas_cambiar(datos, indices, bloque_id=None, statement_id=None, tag=None, tema=None):
+    """Cambia varias a la vez. Lo que venga a None no se toca; statement_id «» las deja sueltas y tema «», sin tema."""
     suyas = [datos["preguntas"][i] for i in sorted(set(indices)) if 0 <= i < len(datos["preguntas"])]
     if not suyas:
         raise NoSePuede("No hay ninguna pregunta marcada.")
@@ -345,9 +353,11 @@ def preguntas_cambiar(datos, indices, bloque_id=None, statement_id=None, tag=Non
             q["statementId"] = statement_id or None
         if tag is not None:
             q["tag"] = str(tag).strip()
+        if tema is not None:
+            poner_tema(q, tema)
     ajustar(datos)
     d = _donde(datos, suyas)
-    return {"pregunta": d[0], "marcadas": d, "mensaje": "%d preguntas cambiadas. Se puede deshacer." % len(d)}
+    return {"pregunta": d[0], "marcadas": d, "mensaje": "%s. Se puede deshacer." % ("Una pregunta cambiada" if len(d) == 1 else "%d preguntas cambiadas" % len(d))}
 
 
 def _llevar(lista, i, a):

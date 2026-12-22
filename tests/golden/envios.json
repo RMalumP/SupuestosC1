@@ -3,7 +3,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=SUPUESTO 0. HAY QUE ESPABILAR QUE EL VERANO SE OS VA A COMER",
+    "entry.315726614=SUPUESTO 0. HAY QUE ESPABILAR QUE EL VERANO SE OS VA A COMER [supuesto_0]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -27,7 +27,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=SUPUESTO 0. HAY QUE ESPABILAR QUE EL VERANO SE OS VA A COMER",
+    "entry.241409513=SUPUESTO 0. HAY QUE ESPABILAR QUE EL VERANO SE OS VA A COMER [supuesto_0]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -42,7 +42,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=Los otros Alcántara.",
+    "entry.315726614=Los otros Alcántara. [supuesto_1]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -66,7 +66,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=Los otros Alcántara.",
+    "entry.241409513=Los otros Alcántara. [supuesto_1]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -81,7 +81,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=SUPUESTO 1 Inicial. Conceptos básicos de temas 2 y 3",
+    "entry.315726614=SUPUESTO 1 Inicial. Conceptos básicos de temas 2 y 3 [supuesto_1I]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -105,7 +105,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=SUPUESTO 1 Inicial. Conceptos básicos de temas 2 y 3",
+    "entry.241409513=SUPUESTO 1 Inicial. Conceptos básicos de temas 2 y 3 [supuesto_1I]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -120,7 +120,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=Un repasito antes de empezar",
+    "entry.315726614=Un repasito antes de empezar [supuesto_2]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -144,7 +144,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=Un repasito antes de empezar",
+    "entry.241409513=Un repasito antes de empezar [supuesto_2]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -159,7 +159,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=SUPUESTO 2 Inicial. Un poco más de cotización para estar calentitos",
+    "entry.315726614=SUPUESTO 2 Inicial. Un poco más de cotización para estar calentitos [supuesto_2I]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -183,7 +183,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=SUPUESTO 2 Inicial. Un poco más de cotización para estar calentitos",
+    "entry.241409513=SUPUESTO 2 Inicial. Un poco más de cotización para estar calentitos [supuesto_2I]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -198,7 +198,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=SUPUESTO 3. UN MIX DE VERSIONES DEL TRIBUNAL",
+    "entry.315726614=SUPUESTO 3. UN MIX DE VERSIONES DEL TRIBUNAL [supuesto_3]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -222,7 +222,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=SUPUESTO 3. UN MIX DE VERSIONES DEL TRIBUNAL",
+    "entry.241409513=SUPUESTO 3. UN MIX DE VERSIONES DEL TRIBUNAL [supuesto_3]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -237,7 +237,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=EXAMEN EXTRAORDINARIO · 12 de septiembre de 2026",
+    "entry.315726614=EXAMEN EXTRAORDINARIO · 12 de septiembre de 2026 [supuesto_EX03E]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -337,7 +337,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLScspKSpCd4513IvCQX4vWbW1Aa2gQvOJihzjYTnve4Dyv_5Pg/formResponse",
    "body": [
-    "entry.241409513=EXAMEN EXTRAORDINARIO · 12 de septiembre de 2026",
+    "entry.241409513=EXAMEN EXTRAORDINARIO · 12 de septiembre de 2026 [supuesto_EX03E]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=120:00",
     "entry.815398067=TIEMPO",
@@ -356,7 +356,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=SUPUESTO TEMA 2. Encuadramientos y más encuadramientos",
+    "entry.315726614=SUPUESTO TEMA 2. Encuadramientos y más encuadramientos [supuesto_T2]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -380,7 +380,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=SUPUESTO TEMA 2. Encuadramientos y más encuadramientos",
+    "entry.241409513=SUPUESTO TEMA 2. Encuadramientos y más encuadramientos [supuesto_T2]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -395,7 +395,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=SUPUESTO TEMA 2 Inicial. Encuadramientos y más encuadramientos",
+    "entry.315726614=SUPUESTO TEMA 2 Inicial. Encuadramientos y más encuadramientos [supuesto_T2I]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -429,7 +429,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=SUPUESTO TEMA 2 Inicial. Encuadramientos y más encuadramientos",
+    "entry.241409513=SUPUESTO TEMA 2 Inicial. Encuadramientos y más encuadramientos [supuesto_T2I]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=45:00",
     "entry.815398067=TIEMPO",
@@ -440,440 +440,11 @@
    ]
   }
  ],
- "supuesto_tema3.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 3 · Casos avanzados",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: Se halla en situación asimilada a la de alta a los exclusivos efectos de la conservación del derecho a la asistencia sanitaria.",
-    "entry.709874002=Correcta: El período de inactividad se considera situación asimilada al alta, pero por su propia naturaleza no permite causar derecho a la prestación económica por incapacidad temporal común al no haber puesto de trabajo efectivo sobre el que recaiga el riesgo, conservando la asimilación para prestaciones de larga duración (jubilación o incapacidad permanente).",
-    "entry.661924675=Correcta: Sí, porque la norma le considera expresamente en situación asimilada a la de alta a los solos efectos de que pueda declararse una incapacidad permanente derivada de enfermedad profesional.",
-    "entry.1030651222=Correcta: Rectifica y reduce la base de cotización del Convenio Especial en la cuantía necesaria para que la suma de ambas bases no supere el tope máximo de cotización vigente.",
-    "entry.200283712=Correcta: Desde la fecha de presentación de la comunicación (25 de junio), al haber superado el plazo reglamentario de 10 días naturales para notificarlo.",
-    "entry.134789499=Correcta: La sustitución efectuada sin consentimiento de la TGSS no libera a Elena; el pago hecho por Pedro se considera realizado por un tercero sin legitimación para ejercer derechos, y el impago produce la extinción del convenio a nombre de Elena.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 3 · Casos avanzados",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema3lA.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=TEMA 3 INICIAL · NORMAS SOBRE AFILIACIÓN. ALTAS Y BAJAS. EL CONVENIO ESPECIAL Y SITUACIONES ASIMILADAS AL ALTA · PARTE 1",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: No, la inscripción de la empresa es única y válida para todo el territorio del Estado y para toda la vida de la empresa.",
-    "entry.709874002=Correcta: Asigna un número único de inscripción que actúa como CCC principal en Alicante, vinculando a este los CCC secundarios de la nueva actividad y de Murcia.",
-    "entry.661924675=Correcta: Matilde formaliza un documento de asociación para la cobertura de sus empleados, mientras que Ignacio y la propia Matilde formalizan un documento de adhesión para su propia cobertura.",
-    "entry.1030651222=Correcta: No, porque si se opta por una Mutua para la incapacidad temporal por contingencias comunes, es obligatorio gestionar también las contingencias profesionales con esa misma Mutua.",
-    "entry.200283712=Correcta: Debe presentarla con carácter previo al inicio de la prestación de servicios, con una antelación máxima de 60 días naturales.",
-    "entry.134789499=Correcta: Dispone de 6 días naturales siguientes al cese en el trabajo o a aquel en que la variación se produzca.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=TEMA 3 INICIAL · NORMAS SOBRE AFILIACIÓN. ALTAS Y BAJAS. EL CONVENIO ESPECIAL Y SITUACIONES ASIMILADAS AL ALTA · PARTE 1",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema3lB.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=TEMA 3 INICIAL B · AFILIACIÓN. ALTAS Y BAJAS. CONVENIO ESPECIAL Y ASIMILADAS AL ALTA",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: Se encuentra en situación asimilada al alta, existiendo obligación de cotizar por el periodo de vacaciones retribuidas.",
-    "entry.709874002=Correcta: Permanecen en situación de alta especial, quedando en suspenso la obligación de cotizar por parte del empresario y del trabajador.",
-    "entry.661924675=Correcta: Puede tramitar directamente el alta de oficio del trabajador con base en los datos obrantes en su poder o facilitados por otros organismos.",
-    "entry.1030651222=Correcta: Se encuentra en situación asimilada al alta a efectos de conservar la protección en determinadas contingencias.",
-    "entry.200283712=Correcta: Dejar sin efecto la solicitud de alta previa comunicando el no inicio de la prestación de servicios.",
-    "entry.134789499=Correcta: Haber cotizado al menos 1.080 días en los 12 años inmediatamente anteriores a la baja en el régimen.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=TEMA 3 INICIAL B · AFILIACIÓN. ALTAS Y BAJAS. CONVENIO ESPECIAL Y ASIMILADAS AL ALTA",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema4.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 4. Cotización a la Seguridad Social 2026",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: «BioSalud»: 3.230,76 €; «Distribuidora Farma»: 1.870,44 €.",
-    "entry.709874002=Correcta: No; en las situaciones de pluriempleo la cuota adicional de solidaridad se analiza de forma individualizada para cada relación laboral, por lo que ninguna empresa debe liquidarla al no superar ninguna de las nóminas por sí sola la base máxima de 5.101,20 €.",
-    "entry.661924675=Correcta: A partir de la liquidación de cuotas correspondiente al mes de abril de 2026, mes en que se acredita la situación de pluriempleo ante la TGSS.",
-    "entry.1030651222=Correcta: 200,00 € al mes.",
-    "entry.200283712=Correcta: La valoración es de 500,00 € al mes (5 % valor catastral) y no vulnera el límite legal de salario en especie.",
-    "entry.134789499=Correcta: Por 65,00 € mensuales, al aplicarse la regla específica del coste marginal prevista para centros educativos autorizados en enseñanzas regladas.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 4. Cotización a la Seguridad Social 2026",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema4I.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 4 Inicial. Cotización a la Seguridad Social 2026",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: 23,60 % a cargo de la empresa y 4,70 % a cargo del trabajador (Total: 28,30 %).",
-    "entry.709874002=Correcta: Hasta el penúltimo día natural del respectivo plazo reglamentario de ingreso (mes de abril de 2026).",
-    "entry.661924675=Correcta: Un 14,00 % en total (12,00 % a cargo de la empresa y 2,00 % a cargo del trabajador).",
-    "entry.1030651222=Correcta: 33,62 €, a cargo exclusivo del empresario.",
-    "entry.200283712=Correcta: La TGSS tiene 48 horas y la empresa hasta el penúltimo día natural del plazo reglamentario de ingreso.",
-    "entry.134789499=Correcta: 7,05 % (5,50 % a cargo de la empresa y 1,55 % a cargo del trabajador).",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 4 Inicial. Cotización a la Seguridad Social 2026",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema5.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 5. La gestión recaudatoria",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: No, porque la exención por ingreso de 1/3 excede el limite requerido.",
-    "entry.709874002=Correcta: Las sanciones pecuniarias y los recargos sobre prestaciones por falta de medidas de seguridad.",
-    "entry.661924675=Correcta: Recargo del 20%; los intereses del recargo devengan tras transcurrir 15 días naturales desde la notificación de la providencia de apremio.",
-    "entry.1030651222=Correcta: El interés de demora vigente incrementado en 2 puntos porcentuales.",
-    "entry.200283712=Correcta: 40.000 € (Únicamente el principal de la deuda).",
-    "entry.134789499=Correcta: 2.040 € (20 % sobre los 10.200 € impagados en plazo).",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 5. La gestión recaudatoria",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema5I.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 5 Inicial. La gestión recaudatoria",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: 10%",
-    "entry.709874002=Correcta: No, por ser el total de la deuda aplazable igual o inferior a 150.000 €.",
-    "entry.661924675=Correcta: 5 años.",
-    "entry.1030651222=Correcta: 25 años.",
-    "entry.200283712=Correcta: A los 4 años.",
-    "entry.134789499=Correcta: Recargo del 20% (600 €); Total = 3.600 €.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 5 Inicial. La gestión recaudatoria",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema6.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 6. La recaudación en vía ejecutiva",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: 702,15 €",
-    "entry.709874002=Correcta: 4.800 € en total, de los que como máximo 1.440 € pueden ser costas.",
-    "entry.661924675=Correcta: Sí, porque supera el 25 % del tipo (15.000 €) aunque no llega al 50 % (30.000 €) ni cubre la deuda.",
-    "entry.1030651222=Correcta: Suspende el procedimiento de apremio de forma automática sin necesidad de constituir garantías.",
-    "entry.200283712=Correcta: No produce efecto liberatorio frente a la TGSS, pudiendo la Tesorería exigir a Comercial Maltica el importe embargado de 15.000 €.",
-    "entry.134789499=Correcta: Resuelve el Director Provincial de la TGSS en 3 meses y suspende la ejecución sobre el camión.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 6. La recaudación en vía ejecutiva",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema6I.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 6 Inicial. La recaudación en vía ejecutiva",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: 210,00 €",
-    "entry.709874002=Correcta: 110.000 €",
-    "entry.661924675=Correcta: 55.000 €",
-    "entry.1030651222=Correcta: 4.500 €",
-    "entry.200283712=Correcta: 235.000 €",
-    "entry.134789499=Correcta: 63.600 €",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 6 Inicial. La recaudación en vía ejecutiva",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema7.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 7. La acción protectora",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: 147,60 € (4 hijos × 36,90 €)",
-    "entry.709874002=Correcta: Desde el 1 de septiembre de 2026.",
-    "entry.661924675=Correcta: 3.359,60 €, límite máximo de las pensiones públicas en 2026.",
-    "entry.1030651222=Correcta: 3.840,00 €",
-    "entry.200283712=Correcta: 27 plazos.",
-    "entry.134789499=Correcta: Se inicia automáticamente la vía ejecutiva por toda la deuda pendiente, con intereses desde el día siguiente al vencimiento del plazo de mayo.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 7. La acción protectora",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
- "supuesto_tema7I.html": [
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
-   "body": [
-    "entry.315726614=Tema 7 Inicial. La acción protectora",
-    "entry.1329722701=FECHA",
-    "entry.979170555=6",
-    "entry.1962238201=1",
-    "entry.712361381=Correcta: Desde el 20 de julio de 2025, tres meses antes de la solicitud.",
-    "entry.709874002=Correcta: Sí, porque el derecho a la pensión de jubilación es imprescriptible.",
-    "entry.661924675=Correcta: Durante 1 año desde el día siguiente a la notificación del reconocimiento.",
-    "entry.1030651222=Correcta: No varía: mantiene el mismo importe.",
-    "entry.200283712=Correcta: No, la jubilación parcial no da derecho al complemento; lo tendrá cuando acceda a la jubilación plena.",
-    "entry.134789499=Correcta: Formular reclamación previa en 30 días; la entidad resuelve en 45 días y el silencio es desestimatorio.",
-    "entry.966701265=Incorrecta",
-    "entry.2110630525=En blanco",
-    "entry.1056110206=En blanco",
-    "entry.960222499=En blanco",
-    "entry.1846963224=En blanco",
-    "entry.900211285=En blanco",
-    "entry.1003793269=En blanco",
-    "entry.263573841=En blanco",
-    "entry.784118366=En blanco"
-   ]
-  },
-  {
-   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
-   "body": [
-    "entry.241409513=Tema 7 Inicial. La acción protectora",
-    "entry.1810433543=Alumno Prueba",
-    "entry.1069013600=30:00",
-    "entry.815398067=TIEMPO",
-    "entry.771114786=15",
-    "entry.1903892811=6",
-    "entry.1155230396=1",
-    "entry.943386498=8"
-   ]
-  }
- ],
  "supuesto_T8IT.html": [
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=Tema 8 avanzado. Incapacidad temporal: el caso de Cristina",
+    "entry.315726614=Tema 8 avanzado. Incapacidad temporal: el caso de Cristina [supuesto_T8IT]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -897,7 +468,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=Tema 8 avanzado. Incapacidad temporal: el caso de Cristina",
+    "entry.241409513=Tema 8 avanzado. Incapacidad temporal: el caso de Cristina [supuesto_T8IT]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -912,7 +483,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=Incapacidad temporal · Supuesto 1",
+    "entry.315726614=Incapacidad temporal · Supuesto 1 [supuesto_T8ITI]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -936,7 +507,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=Incapacidad temporal · Supuesto 1",
+    "entry.241409513=Incapacidad temporal · Supuesto 1 [supuesto_T8ITI]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -951,7 +522,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=Incapacidad temporal · Supuesto 2",
+    "entry.315726614=Incapacidad temporal · Supuesto 2 [supuesto_T8ITII]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -975,7 +546,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=Incapacidad temporal · Supuesto 2",
+    "entry.241409513=Incapacidad temporal · Supuesto 2 [supuesto_T8ITII]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",
@@ -990,7 +561,7 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
    "body": [
-    "entry.315726614=Incapacidad temporal · Supuesto 3",
+    "entry.315726614=Incapacidad temporal · Supuesto 3 [supuesto_T8ITIII]",
     "entry.1329722701=FECHA",
     "entry.979170555=6",
     "entry.1962238201=1",
@@ -1014,7 +585,436 @@
   {
    "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
    "body": [
-    "entry.241409513=Incapacidad temporal · Supuesto 3",
+    "entry.241409513=Incapacidad temporal · Supuesto 3 [supuesto_T8ITIII]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema3.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 3 · Casos avanzados [supuesto_tema3]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: Se halla en situación asimilada a la de alta a los exclusivos efectos de la conservación del derecho a la asistencia sanitaria.",
+    "entry.709874002=Correcta: El período de inactividad se considera situación asimilada al alta, pero por su propia naturaleza no permite causar derecho a la prestación económica por incapacidad temporal común al no haber puesto de trabajo efectivo sobre el que recaiga el riesgo, conservando la asimilación para prestaciones de larga duración (jubilación o incapacidad permanente).",
+    "entry.661924675=Correcta: Sí, porque la norma le considera expresamente en situación asimilada a la de alta a los solos efectos de que pueda declararse una incapacidad permanente derivada de enfermedad profesional.",
+    "entry.1030651222=Correcta: Rectifica y reduce la base de cotización del Convenio Especial en la cuantía necesaria para que la suma de ambas bases no supere el tope máximo de cotización vigente.",
+    "entry.200283712=Correcta: Desde la fecha de presentación de la comunicación (25 de junio), al haber superado el plazo reglamentario de 10 días naturales para notificarlo.",
+    "entry.134789499=Correcta: La sustitución efectuada sin consentimiento de la TGSS no libera a Elena; el pago hecho por Pedro se considera realizado por un tercero sin legitimación para ejercer derechos, y el impago produce la extinción del convenio a nombre de Elena.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 3 · Casos avanzados [supuesto_tema3]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema3lA.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=TEMA 3 INICIAL · NORMAS SOBRE AFILIACIÓN. ALTAS Y BAJAS. EL CONVENIO ESPECIAL Y SITUACIONES ASIMILADAS AL ALTA · PARTE 1 [supuesto_tema3lA]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: No, la inscripción de la empresa es única y válida para todo el territorio del Estado y para toda la vida de la empresa.",
+    "entry.709874002=Correcta: Asigna un número único de inscripción que actúa como CCC principal en Alicante, vinculando a este los CCC secundarios de la nueva actividad y de Murcia.",
+    "entry.661924675=Correcta: Matilde formaliza un documento de asociación para la cobertura de sus empleados, mientras que Ignacio y la propia Matilde formalizan un documento de adhesión para su propia cobertura.",
+    "entry.1030651222=Correcta: No, porque si se opta por una Mutua para la incapacidad temporal por contingencias comunes, es obligatorio gestionar también las contingencias profesionales con esa misma Mutua.",
+    "entry.200283712=Correcta: Debe presentarla con carácter previo al inicio de la prestación de servicios, con una antelación máxima de 60 días naturales.",
+    "entry.134789499=Correcta: Dispone de 6 días naturales siguientes al cese en el trabajo o a aquel en que la variación se produzca.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=TEMA 3 INICIAL · NORMAS SOBRE AFILIACIÓN. ALTAS Y BAJAS. EL CONVENIO ESPECIAL Y SITUACIONES ASIMILADAS AL ALTA · PARTE 1 [supuesto_tema3lA]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema3lB.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=TEMA 3 INICIAL B · AFILIACIÓN. ALTAS Y BAJAS. CONVENIO ESPECIAL Y ASIMILADAS AL ALTA [supuesto_tema3lB]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: Se encuentra en situación asimilada al alta, existiendo obligación de cotizar por el periodo de vacaciones retribuidas.",
+    "entry.709874002=Correcta: Permanecen en situación de alta especial, quedando en suspenso la obligación de cotizar por parte del empresario y del trabajador.",
+    "entry.661924675=Correcta: Puede tramitar directamente el alta de oficio del trabajador con base en los datos obrantes en su poder o facilitados por otros organismos.",
+    "entry.1030651222=Correcta: Se encuentra en situación asimilada al alta a efectos de conservar la protección en determinadas contingencias.",
+    "entry.200283712=Correcta: Dejar sin efecto la solicitud de alta previa comunicando el no inicio de la prestación de servicios.",
+    "entry.134789499=Correcta: Haber cotizado al menos 1.080 días en los 12 años inmediatamente anteriores a la baja en el régimen.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=TEMA 3 INICIAL B · AFILIACIÓN. ALTAS Y BAJAS. CONVENIO ESPECIAL Y ASIMILADAS AL ALTA [supuesto_tema3lB]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema4.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 4. Cotización a la Seguridad Social 2026 [supuesto_tema4]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: «BioSalud»: 3.230,76 €; «Distribuidora Farma»: 1.870,44 €.",
+    "entry.709874002=Correcta: No; en las situaciones de pluriempleo la cuota adicional de solidaridad se analiza de forma individualizada para cada relación laboral, por lo que ninguna empresa debe liquidarla al no superar ninguna de las nóminas por sí sola la base máxima de 5.101,20 €.",
+    "entry.661924675=Correcta: A partir de la liquidación de cuotas correspondiente al mes de abril de 2026, mes en que se acredita la situación de pluriempleo ante la TGSS.",
+    "entry.1030651222=Correcta: 200,00 € al mes.",
+    "entry.200283712=Correcta: La valoración es de 500,00 € al mes (5 % valor catastral) y no vulnera el límite legal de salario en especie.",
+    "entry.134789499=Correcta: Por 65,00 € mensuales, al aplicarse la regla específica del coste marginal prevista para centros educativos autorizados en enseñanzas regladas.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 4. Cotización a la Seguridad Social 2026 [supuesto_tema4]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema4I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 4 Inicial. Cotización a la Seguridad Social 2026 [supuesto_tema4I]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 23,60 % a cargo de la empresa y 4,70 % a cargo del trabajador (Total: 28,30 %).",
+    "entry.709874002=Correcta: Hasta el penúltimo día natural del respectivo plazo reglamentario de ingreso (mes de abril de 2026).",
+    "entry.661924675=Correcta: Un 14,00 % en total (12,00 % a cargo de la empresa y 2,00 % a cargo del trabajador).",
+    "entry.1030651222=Correcta: 33,62 €, a cargo exclusivo del empresario.",
+    "entry.200283712=Correcta: La TGSS tiene 48 horas y la empresa hasta el penúltimo día natural del plazo reglamentario de ingreso.",
+    "entry.134789499=Correcta: 7,05 % (5,50 % a cargo de la empresa y 1,55 % a cargo del trabajador).",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 4 Inicial. Cotización a la Seguridad Social 2026 [supuesto_tema4I]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema5.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 5. La gestión recaudatoria [supuesto_tema5]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: No, porque la exención por ingreso de 1/3 excede el limite requerido.",
+    "entry.709874002=Correcta: Las sanciones pecuniarias y los recargos sobre prestaciones por falta de medidas de seguridad.",
+    "entry.661924675=Correcta: Recargo del 20%; los intereses del recargo devengan tras transcurrir 15 días naturales desde la notificación de la providencia de apremio.",
+    "entry.1030651222=Correcta: El interés de demora vigente incrementado en 2 puntos porcentuales.",
+    "entry.200283712=Correcta: 40.000 € (Únicamente el principal de la deuda).",
+    "entry.134789499=Correcta: 2.040 € (20 % sobre los 10.200 € impagados en plazo).",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 5. La gestión recaudatoria [supuesto_tema5]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema5I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 5 Inicial. La gestión recaudatoria [supuesto_tema5I]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 10%",
+    "entry.709874002=Correcta: No, por ser el total de la deuda aplazable igual o inferior a 150.000 €.",
+    "entry.661924675=Correcta: 5 años.",
+    "entry.1030651222=Correcta: 25 años.",
+    "entry.200283712=Correcta: A los 4 años.",
+    "entry.134789499=Correcta: Recargo del 20% (600 €); Total = 3.600 €.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 5 Inicial. La gestión recaudatoria [supuesto_tema5I]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema6.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 6. La recaudación en vía ejecutiva [supuesto_tema6]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 702,15 €",
+    "entry.709874002=Correcta: 4.800 € en total, de los que como máximo 1.440 € pueden ser costas.",
+    "entry.661924675=Correcta: Sí, porque supera el 25 % del tipo (15.000 €) aunque no llega al 50 % (30.000 €) ni cubre la deuda.",
+    "entry.1030651222=Correcta: Suspende el procedimiento de apremio de forma automática sin necesidad de constituir garantías.",
+    "entry.200283712=Correcta: No produce efecto liberatorio frente a la TGSS, pudiendo la Tesorería exigir a Comercial Maltica el importe embargado de 15.000 €.",
+    "entry.134789499=Correcta: Resuelve el Director Provincial de la TGSS en 3 meses y suspende la ejecución sobre el camión.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 6. La recaudación en vía ejecutiva [supuesto_tema6]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema6I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 6 Inicial. La recaudación en vía ejecutiva [supuesto_tema6I]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 210,00 €",
+    "entry.709874002=Correcta: 110.000 €",
+    "entry.661924675=Correcta: 55.000 €",
+    "entry.1030651222=Correcta: 4.500 €",
+    "entry.200283712=Correcta: 235.000 €",
+    "entry.134789499=Correcta: 63.600 €",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 6 Inicial. La recaudación en vía ejecutiva [supuesto_tema6I]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema7.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 7. La acción protectora [supuesto_tema7]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: 147,60 € (4 hijos × 36,90 €)",
+    "entry.709874002=Correcta: Desde el 1 de septiembre de 2026.",
+    "entry.661924675=Correcta: 3.359,60 €, límite máximo de las pensiones públicas en 2026.",
+    "entry.1030651222=Correcta: 3.840,00 €",
+    "entry.200283712=Correcta: 27 plazos.",
+    "entry.134789499=Correcta: Se inicia automáticamente la vía ejecutiva por toda la deuda pendiente, con intereses desde el día siguiente al vencimiento del plazo de mayo.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 7. La acción protectora [supuesto_tema7]",
+    "entry.1810433543=Alumno Prueba",
+    "entry.1069013600=30:00",
+    "entry.815398067=TIEMPO",
+    "entry.771114786=15",
+    "entry.1903892811=6",
+    "entry.1155230396=1",
+    "entry.943386498=8"
+   ]
+  }
+ ],
+ "supuesto_tema7I.html": [
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+   "body": [
+    "entry.315726614=Tema 7 Inicial. La acción protectora [supuesto_tema7I]",
+    "entry.1329722701=FECHA",
+    "entry.979170555=6",
+    "entry.1962238201=1",
+    "entry.712361381=Correcta: Desde el 20 de julio de 2025, tres meses antes de la solicitud.",
+    "entry.709874002=Correcta: Sí, porque el derecho a la pensión de jubilación es imprescriptible.",
+    "entry.661924675=Correcta: Durante 1 año desde el día siguiente a la notificación del reconocimiento.",
+    "entry.1030651222=Correcta: No varía: mantiene el mismo importe.",
+    "entry.200283712=Correcta: No, la jubilación parcial no da derecho al complemento; lo tendrá cuando acceda a la jubilación plena.",
+    "entry.134789499=Correcta: Formular reclamación previa en 30 días; la entidad resuelve en 45 días y el silencio es desestimatorio.",
+    "entry.966701265=Incorrecta",
+    "entry.2110630525=En blanco",
+    "entry.1056110206=En blanco",
+    "entry.960222499=En blanco",
+    "entry.1846963224=En blanco",
+    "entry.900211285=En blanco",
+    "entry.1003793269=En blanco",
+    "entry.263573841=En blanco",
+    "entry.784118366=En blanco"
+   ]
+  },
+  {
+   "url": "https://docs.google.com/forms/d/e/1FAIpQLSd9h52UH7XzaRDRSIxSevScmqKZC28Fvtfnp39drKtC5SiwGA/formResponse",
+   "body": [
+    "entry.241409513=Tema 7 Inicial. La acción protectora [supuesto_tema7I]",
     "entry.1810433543=Alumno Prueba",
     "entry.1069013600=30:00",
     "entry.815398067=TIEMPO",

@@ -13,6 +13,7 @@ import { historia } from './historia.js';
 import { fichaArticulo } from './boe.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
 import { sePuede, cajaRespuesta } from './respuestas.js';
+import { opcionesDeTema } from './temas.js';
 
 let ley = null;      // el artículo que se está leyendo: {k: su pregunta, cita}
 let varias = false, verEntero = false, verDatos = prefs.leer('verDatos', false), verHechos = false, esperaBoe, esperaBuscar, alCargar = null, ganchos = {};      // ganchos: lo que se pinta fuera de aquí (principal.js)
@@ -115,13 +116,14 @@ export function trasSenales() { pintarFilas(); pintarSenales(); }
 /* ───────── varias marcadas ───────── */
 function deVarias() {
     const d = doc.datos, s = doc.sel, l = s.marcadas.map(i => d.preguntas[i]), igual = f => l.every(q => f(q) === f(l[0])) ? f(l[0]) : undefined, cambiar = x => operar('preguntas_cambiar', () => Object.assign({ indices: s.marcadas }, x));
-    const bl = igual(q => q.bloqueId), en = igual(q => q.statementId || ''), distinto = v => v === undefined ? [[null, '(distintos)']] : [];
+    const bl = igual(q => q.bloqueId), en = igual(q => q.statementId || ''), te = igual(q => q.tema || ''), distinto = v => v === undefined ? [[null, '(distintos)']] : [];
     const etiqueta = entrada(igual(q => q.tag) || '', () => {}, { placeholder: igual(q => q.tag) === undefined ? '(distintas)' : '' });
     return [h('div.cab-ficha', h('h2.titulo-ficha', l.length + ' preguntas marcadas'), boton('Volver a una', () => { varias = false; s.marcadas = [s.pregunta]; avisar('todo'); })),
         h('p.menudo.bajo-titulo', 'Las ' + s.marcadas.map(i => i + 1).join(', ') + '. Lo que cambies aquí se cambia en todas, y se puede deshacer.'),
         h('section.grupo', campo({ titulo: 'Bloque', control: desplegable(distinto(bl).concat(d.bloques.map(b => [b.id, b.id + ' · ' + resumen(b.titulo, 50)])), bl === undefined ? null : bl, v => v && cambiar({ bloque_id: v })) }),
             campo({ titulo: 'Enunciado', control: desplegable(distinto(en).concat([['', '(sueltas, sin hechos)']], d.enunciados.map(e => [e.id, e.id + ' · ' + resumen(nombreEnunciado(e.title), 60)])), en === undefined ? null : en, v => v !== null && cambiar({ statement_id: v }), { disabled: l.every(q => tipoDe(q.bloqueId) === 'test') }) }),
-            campo({ titulo: 'Etiqueta de materia', control: h('div.fila.sin-corte', { dataset: { foco: 'input' } }, etiqueta, boton('Ponerla en todas', () => cambiar({ tag: etiqueta.value }))) })),
+            campo({ titulo: 'Etiqueta de materia', control: h('div.fila.sin-corte', { dataset: { foco: 'input' } }, etiqueta, boton('Ponerla en todas', () => cambiar({ tag: etiqueta.value }))) }),
+            campo({ titulo: 'Tema del programa', control: desplegable(distinto(te).concat([['', '(sin tema)']], opcionesDeTema()), te === undefined ? null : te, v => v !== null && cambiar({ tema: v })) })),
         h('div.botones', boton('▲ Subir', () => mover(-1)), boton('▼ Bajar', () => mover(1)), boton('Duplicar', duplicar), boton('Exportar…', () => ganchos.exportar()), boton('Borrar', borrar, { clase: 'rojo' })), h('ul.marcadas', l.map((q, k) => h('li', h('b', s.marcadas[k] + 1), ' ', resumen(q.q, 140))))];
 }
 
@@ -153,12 +155,13 @@ export function pintar() {
     const fichitas = h('div.fichitas',
         d.bloques.length > 1 || ei >= 0 || !d.enunciados.length ? ficha_('Bloque', desplegable(d.bloques.map(b => [b.id, resumen(b.titulo, 40)]), p.bloqueId, v => operar('pregunta_bloque', { i, bloque_id: v }), { 'data-foco': 'bloque', 'aria-label': 'Bloque' }), 'En qué sección sale y con qué baremo se corrige') : ficha_('Bloque', h('b', resumen(d.bloques[0].titulo, 40))),
         !esTeoria && ficha_('Enunciado', desplegable([[null, 'ninguno (suelta)']].concat(d.enunciados.map(e => [e.id, e.id + ' · ' + resumen(nombreEnunciado(e.title), 40)])), p.statementId || null, v => operar('pregunta_enunciado', { i, statement_id: v }), { 'data-foco': 'enunciado', 'aria-label': 'Enunciado (hechos)' }), 'Los hechos que se enseñan encima de la pregunta'),
-        hechos.length > 0 && bHechos, ficha_('Etiqueta', entrada(p.tag, v => { p.tag = v.trim(); pintarCaso(); tocar(); }, { 'data-foco': 'etiqueta', placeholder: 'ninguna', 'aria-label': 'Etiqueta de materia' }), 'Línea pequeña en mayúsculas encima de la pregunta'));
+        hechos.length > 0 && bHechos, ficha_('Etiqueta', entrada(p.tag, v => { p.tag = v.trim(); pintarCaso(); tocar(); }, { 'data-foco': 'etiqueta', placeholder: 'ninguna', 'aria-label': 'Etiqueta de materia' }), 'Línea pequeña en mayúsculas encima de la pregunta'),
+        ficha_('Tema', desplegable([['', 'sin poner']].concat(opcionesDeTema()), p.tema || '', v => { if (v) p.tema = v; else delete p.tema; pintarCaso(); tocar(); }, { 'data-foco': 'tema', 'aria-label': 'Tema del programa' }), 'Para «Cómo vas por temas» y los simulacros a medida de la web'));
     /* ── de qué caso es: una línea con lo que tiene puesto; «Cambiar» enseña las casillas, y «Leer» el enunciado ── */
     const caso = h('section.caso'); function pintarCaso() {
         const suyos = enun && p.factIds.length && !verEntero ? hechos.filter(x => p.factIds.includes(x.id)) : hechos, bl = d.bloques.find(b => b.id === p.bloqueId);
         vaciar(caso, h('div.caso-cab', h('b', enun ? enun.id + ' · ' + resumen(nombreEnunciado(enun.title), 90) : esTeoria ? 'Pregunta de teoría' : 'Sin enunciado'), enun && h('span', boton(verEntero ? 'Recoger' : 'Leer', () => { verEntero = !verEntero; pintarCaso(); }, { clase: 'enlace', 'aria-expanded': String(verEntero), 'data-foco': 'caso', 'aria-label': verEntero ? 'Recoger el enunciado' : 'Leer el enunciado' }), boton('Editar', () => ganchos.aEnunciado(ei), { clase: 'enlace', 'aria-label': 'Editar el enunciado' }))),
-            h('div.caso-cab.caso-datos', h('span', [bl && resumen(bl.titulo, 40), enun && (p.factIds.length ? 'hechos ' + p.factIds.join(', ') : 'todos los hechos'), p.tag || 'sin etiqueta'].filter(Boolean).join('  ·  ')), boton(verDatos ? 'Cerrar' : 'Cambiar', () => { verDatos = !verDatos; prefs.poner('verDatos', verDatos); fichitas.hidden = !verDatos; pintarHechos(); }, { clase: 'enlace', 'aria-expanded': String(verDatos), 'data-foco': 'datos', 'aria-label': 'Cambiar el bloque, el enunciado, los hechos o la etiqueta' })),
+            h('div.caso-cab.caso-datos', h('span', [bl && resumen(bl.titulo, 40), enun && (p.factIds.length ? 'hechos ' + p.factIds.join(', ') : 'todos los hechos'), p.tag || 'sin etiqueta', p.tema && 'tema ' + p.tema].filter(Boolean).join('  ·  ')), boton(verDatos ? 'Cerrar' : 'Cambiar', () => { verDatos = !verDatos; prefs.poner('verDatos', verDatos); fichitas.hidden = !verDatos; pintarHechos(); }, { clase: 'enlace', 'aria-expanded': String(verDatos), 'data-foco': 'datos', 'aria-label': 'Cambiar el bloque, el enunciado, los hechos, la etiqueta o el tema' })),
             enun && verEntero && h('div.caso-entero', suyos.map(x => [h('p', h('b', x.id + (x.title ? ' · ' + x.title : ''))), x.paragraphs.map(t => h('p', resumen(t, 99999)))]), enun.timeline.length > 0 && h('ul', enun.timeline.map(t => h('li', h('b', t.date + ' '), resumen(t.text, 999))))));
     }
     fichitas.hidden = !verDatos;

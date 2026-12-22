@@ -21,6 +21,7 @@ _RE_URL = re.compile(r'url\(\s*(["\']?)([^)"\']+)\1\s*\)')
 _RE_IMG = re.compile(r'(<img\b[^>]*\bsrc=)(["\'])([^"\']+)\2', re.I)
 # Imágenes de los supuestos: no son etiquetas del HTML, van en los datos ("src": "img/…").
 _RE_IMG_DATOS = re.compile(r'("src"\s*:\s*")((?:[^"\\]|\\.)+\.(?:png|jpe?g|gif|webp))(")', re.I)
+_RE_LOGO = re.compile(r'("logo"\s*:\s*")((?:[^"\\]|\\.)+\.(?:png|jpe?g|gif|webp|svg))(")', re.I)
 
 
 def _local(ref):
@@ -72,6 +73,8 @@ def por_traer(html, carpeta, raiz):
                 mirar(u.group(2), ruta.parent)
     for m in _RE_IMG.finditer(html):
         mirar(m.group(3), carpeta)
+    for m in _RE_LOGO.finditer(html):
+        mirar(m.group(2), carpeta)
     return res
 
 
@@ -128,6 +131,7 @@ def exportar_html(html, carpeta):
             return m.group(0)
         return m.group(1) + _data_uri(ruta) + m.group(3)
 
+    html = _RE_LOGO.sub(img_datos, html)
     html = _RE_IMG_DATOS.sub(img_datos, html)     # antes de meter los scripts: solo toca los datos
     html = _RE_LINK_OTRO.sub("", html)
     html = _RE_LINK_CSS.sub(css, html)

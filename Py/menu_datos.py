@@ -15,6 +15,7 @@ Dentro del programa el menú se maneja como un diccionario anidado
 un formato al otro. También se lee el formato antiguo (todo anidado).
 Sin dependencias: solo la biblioteca estándar.
 """
+import datetime
 import imagenes
 import json
 import re
@@ -51,6 +52,7 @@ CABECERA = """/* ═════════════════════
    · archivo: nombre del .html de la carpeta supuestos/ SIN «.html».
    · letra: texto del círculo (máx. 4 caracteres).
    · "oculto": true  lo quita del menú sin borrarlo (se puede abrir con su enlace).
+   · "publicado": "2026-12-16"  día en que salió: lo pone el editor, y el menú enseña «Nuevo» 15 días.
    Para comprobar que todo está bien:  python Py/validar_supuestos.py
    El editor de Python (editor_supuestos.py) hace este alta solo al guardar.
 ════════════════════════════════════════════════════════════════ */
@@ -166,10 +168,28 @@ def _bloque_supuestos(menu):
     return "[\n" + ",\n".join(lineas) + "\n  ]"
 
 
+def fechar(texto_antiguo, menu):
+    """Apunta «publicado» en los supuestos que con este cambio empiezan a verse en el menú (nuevos
+    o que estaban ocultos). El que ya tiene fecha la conserva, aunque se oculte y vuelva a salir."""
+    try:
+        antes = {it.get("archivo"): it for it in aplanar(leer(texto_antiguo or ""))}
+    except ValueError:                         # menú recién creado: no hay nada con lo que comparar
+        return
+    for _clave, lista in _listas(menu):
+        for it in lista:
+            viejo = antes.get(it.get("archivo"))
+            fecha = it.get("publicado") or (viejo or {}).get("publicado")
+            if not fecha and not it.get("oculto") and (viejo is None or viejo.get("oculto")):
+                fecha = datetime.date.today().isoformat()
+            if fecha:
+                it["publicado"] = fecha
+
+
 def escribir_texto(texto_antiguo, menu):
     """Devuelve el nuevo contenido de supuestos-datos.js. Si el archivo ya tiene el
     formato de una línea por supuesto solo se cambian esas dos listas (se respeta lo
     demás); si no, se crea el archivo completo."""
+    fechar(texto_antiguo, menu)
     ms, mi = RE_SECCIONES.search(texto_antiguo or ""), RE_SUPUESTOS.search(texto_antiguo or "")
     if ms and mi:
         t = RE_SECCIONES.sub(lambda m: m.group(1) + _bloque_secciones(menu) + m.group(3), texto_antiguo, count=1)

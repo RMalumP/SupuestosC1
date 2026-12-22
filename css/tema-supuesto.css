@@ -516,9 +516,46 @@ html, body { overscroll-behavior-x: none; }
 }
 
 /* Al cargar, la página no da saltos: se guarda el sitio de las casillas de las
-   preguntas (las pone el motor) y el del logotipo (llega de otra web) */
+   preguntas (las pone el motor) y el del logotipo (llega después) */
 .inst-header .logo-img { height: 64px; }
 @media (max-width: 600px) {
     #nav-boxes:empty { min-height: 50px; }
     .inst-header .logo-img { height: 28px; }
 }
+
+@media print {
+    .score-partes .sp-fila { background: none; border: 1px solid #999; border-top-width: 4px; }
+    .score-partes .sp-nombre, .score-partes .sp-minimo, .score-partes .sp-nota, .score-aviso { color: #111; }
+}
+
+/* repaso.html mientras prepara las preguntas, o si no hay ninguna */
+.repaso-espera { max-width: 520px; margin: 18vh auto 0; padding: 0 20px; text-align: center; font-size: 1.1rem; line-height: 1.6; color: var(--t-ink, #2b2118); }
+.repaso-espera p { margin-bottom: 18px; }
+.repaso-espera .btn { display: inline-flex; margin: 0 6px 10px; text-decoration: none; }
+
+/* «Imprimir sin hacer»: nada marcado ni corregido, y la hoja de respuestas en su propia página */
+#hoja-respuestas { display: none; }
+@media print {
+    body.imprimir-blanco .marcador-linea, body.imprimir-blanco .feedback, body.imprimir-blanco .nota-caja, body.imprimir-blanco #print-fecha { display: none !important; }
+    body.imprimir-blanco .option, body.imprimir-blanco .option.selected, body.imprimir-blanco .option.correct, body.imprimir-blanco .option.wrong { background: none !important; border-color: #bbb !important; color: #111 !important; box-shadow: none !important; outline: none !important; transition: none !important; }
+    body.imprimir-blanco .option .opt-letter { background: none !important; color: #111 !important; border: 1.5px solid #777 !important; }
+    body.imprimir-blanco .option::after, body.imprimir-blanco .option::before { content: none !important; }
+    body.imprimir-blanco #hoja-respuestas { display: block; break-before: page; page-break-before: always; color: #111; font-family: 'Public Sans', sans-serif; }
+    #hoja-respuestas h2 { font-size: 16pt; margin-bottom: 4pt; }
+    #hoja-respuestas p { font-size: 9pt; margin-bottom: 12pt; }
+    #hoja-respuestas ol { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 24pt; }
+    #hoja-respuestas li { display: flex; align-items: center; gap: 6pt; padding: 3pt 0; break-inside: avoid; }
+    #hoja-respuestas b { width: 20pt; text-align: right; font-size: 10pt; }
+    #hoja-respuestas span { width: 15pt; height: 15pt; display: inline-flex; align-items: center; justify-content: center; border: 1pt solid #555; border-radius: 50%; font-size: 8pt; }
+}
+
+/* Logotipo propio: en oscuro, la versión clara */
+.inst-header .logo-img[src$="icons/logo.svg"] { filter: none; }
+@media screen { :root[data-tema="oscuro"] .inst-header .logo-img[src$="icons/logo.svg"] { content: url("../icons/logo-claro.svg"); } }
+
+/* Un repaso no es un examen: no se dice si es apto */
+body.es-repaso .ml-veredicto, body.es-repaso .score-verdict { display: none; }
+
+/* Compararse con los demás (app-comparar.js) */
+.comparar { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(var(--gold-rgb), 0.45); font-size: 0.88rem; font-style: italic; }
+.comparar-nota { margin: 14px auto 0; max-width: 60ch; font-size: 0.9rem; line-height: 1.5; color: rgba(255,255,255,0.88); }

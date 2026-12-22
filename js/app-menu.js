@@ -57,6 +57,14 @@
         return { clave: 'nuevo' };
     }
 
+    // «Nuevo»: publicado en los últimos 15 días («publicado», que pone el editor) y todavía sin hacer
+    function esNuevo(it) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(it.publicado || ''); if (!m) return false;
+        var dias = (Date.now() - new Date(+m[1], m[2] - 1, +m[3]).getTime()) / 86400000;
+        return dias >= 0 && dias < 16;
+    }
+    function etiquetaNuevo() { var s = document.createElement('span'); s.className = 'chip nuevo'; s.textContent = 'Nuevo'; return s; }
+
     function tarjeta(it) {
         var e = estado(it.archivo);
         var a = document.createElement('a');
@@ -67,6 +75,7 @@
         a.querySelector('.ref').textContent = 'REF: ' + it.ref;
         a.querySelector('h2').textContent = it.titulo;
         a.querySelector('.desc').textContent = it.desc;
+        if (esNuevo(it) && e.clave === 'nuevo') a.querySelector('h2').appendChild(etiquetaNuevo());
         var prog = a.querySelector('.prog'), go = a.querySelector('.go');
         if (e.clave === 'hecho') {
             var m = e.p.mejor;
@@ -106,6 +115,13 @@
     });
     var exa = $('examenes-grid');
     (D.examenes || []).forEach(function (it) { exa.appendChild(tarjeta(it)); });
+
+    /* ── Repaso de hoy: solo si hay algo que repasar ── */
+    (function () {
+        var hoy = $('menu-hoy'); if (!hoy || !S.paraHoy) return;
+        var n = S.paraHoy().length; if (!n) return;
+        hoy.hidden = false; hoy.querySelector('strong').textContent = 'Hoy te ' + (n === 1 ? 'toca 1 pregunta' : 'tocan ' + n + ' preguntas');
+    })();
 
     /* ── Buscador y filtros ── */
     var filtro = 'todos', texto = '';

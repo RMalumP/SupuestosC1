@@ -603,10 +603,6 @@ def comparar_versiones(antes, ahora, detalle=None):
         if isinstance(ca.get(k), (str, int, float, bool)) or isinstance(cb.get(k), (str, int, float, bool)):
             if ca.get(k) != cb.get(k):
                 lineas.append("Datos generales · %s: «%s» → «%s»" % (k, plano(ca.get(k))[:60], plano(cb.get(k))[:60]))
-                if k == "titulo" and plano(ca.get(k)):
-                    # La tabla de resultados agrupa los intentos por el título enviado
-                    lineas.append("   Ojo: el ranking agrupa por título. Si el supuesto ya tiene resultados, "
-                                  "añade el título antiguo a NOMBRES_ANTIGUOS en resultados/resultados.html.")
         elif distinto(ca, cb, k):
             lineas.append("Datos generales · %s: cambia" % k)
     ids_a = [b.get("id") for b in antes.get("bloques") or []]
@@ -642,7 +638,7 @@ def comparar_versiones(antes, ahora, detalle=None):
     claves_b = {plano(p.get("q")) for p in pb}                  # si sigue en otro sitio, es que se ha movido
     usadas = set()
     nombres = {"q": "texto", "a": "opciones", "correctas": "correcta", "law": "motivación", "tip": "consejo",
-               "bloqueId": "bloque", "statementId": "enunciado", "tag": "etiqueta", "multiple": "múltiple",
+               "bloqueId": "bloque", "statementId": "enunciado", "tag": "etiqueta", "tema": "tema", "multiple": "múltiple",
                "factIds": "modo foco", "respuestas": "nº de respuestas", "imgs": "imágenes",
                "imgsLaw": "imágenes de la motivación"}
     for n, p in enumerate(pb):
