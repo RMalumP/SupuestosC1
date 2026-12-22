@@ -120,6 +120,9 @@ faltan solo estas cosas:
   responde solo sí o no. Al editor se sigue entrando con contraseña.
 - Las **notas de revisión** de las preguntas, para que las vean todos los editores (sin esto se quedan en el
   navegador de quien las escribe). Van al almacén del paso 2.5, que es privado; en la web no salen.
+- **Leer las leyes sin salir del editor** y saber **qué artículos han cambiado** («Ha cambiado una ley»): el
+  servidor se los pide al servicio de datos abiertos del BOE, que es público y no necesita contraseña. Sin
+  esto, queda el enlace para abrir el artículo en boe.es.
 - **Pendiente**: las notas que han puesto los demás en todos los supuestos (sin esto salen solo las de ese
   navegador; lo demás sí sale).
 - **Qué preguntas se fallan más**, los aciertos de cada pregunta y las dudosas, que se leen de la hoja de Google con el detalle de los exámenes hechos. La pestaña

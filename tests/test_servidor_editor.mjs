@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import servidor from '../servidor/editor-worker.mjs';
-const requerir = createRequire(import.meta.url), { crearGitHub, crearAlmacen } = requerir('./falso_github.js'), { crearGoogle } = requerir('./falso_google.js');
+const requerir = createRequire(import.meta.url), { crearGitHub, crearAlmacen } = requerir('./falso_github.js'), { crearGoogle } = requerir('./falso_google.js'), { crearBoe } = requerir('./falso_boe.js');
 
 const ORIGEN = 'https://web.test', JEFA = 'jefa@correo.test', CLAVE = 'una clave bien larga', VERSION = 'self.SUPC1_VERSION = "v1.1";\n';
 const HTML = '<!doctype html><p>un supuesto de prueba</p>';
@@ -344,6 +344,15 @@ test('notas de revisión: las ven todos, cada una por separado y con sus topes',
     assert.deepEqual(Object.keys((await poner({ quitar: ['bbbbbb2'] })).j.notas), ['aaaaaa1']); assert.deepEqual(Object.keys((await s.pedir('GET', '/notas?supuesto=supuesto_1')).j.notas), ['aaaaaa1']); assert.deepEqual((await s.pedir('GET', '/notas?supuesto=supuesto_10')).j.notas, {});
     await s.pedir('POST', '/notas', { supuesto: 'supuesto_10', poner: [{ id: 'cccccc3', q: '¿Tres?', n: 0, nota: 'Otra' }] }); const t = (await s.pedir('GET', '/notas')).j.supuestos; assert.deepEqual(Object.keys(t).sort(), ['supuesto_1', 'supuesto_10']); assert.equal(t.supuesto_10.cccccc3.nota, 'Otra');
     for (const mala of [{ supuesto: '../x' }, { poner: [{ id: 'a:b', nota: 'x' }] }, { quitar: ['x'] }, { poner: Array.from({ length: 51 }, (_, i) => ({ id: 'aaaaaaa' + i, nota: 'x' })) }]) assert.equal((await poner(mala)).estado, 400);
+});
+
+test('el BOE: solo se le piden normas y artículos, y se da tal cual', async () => {
+    const s = montar(), boe = crearBoe(), antes = globalThis.fetch; assert.equal((await s.pedir('GET', '/boe?norma=BOE-A-2015-11724')).estado, 401); await s.entrar();
+    globalThis.fetch = (u, op) => new URL(u.url || u).hostname === 'www.boe.es' ? boe.fetch(u, op) : antes(u, op); boe.cambios['BOE-A-2015-11724/305'] = ['20261120', 'Nuevo.'];
+    const i = await s.pedir('GET', '/boe?norma=BOE-A-2015-11724'); assert.equal(i.estado, 200); assert.match(i.r.headers.get('content-type'), /xml/); assert.match(i.j, /<id>a305<\/id><titulo>Artículo 305<\/titulo><fecha_actualizacion>20261120/);
+    assert.match((await s.pedir('GET', '/boe?norma=BOE-A-2015-11724&bloque=a305')).j, /fecha_vigencia="20261120"/); assert.equal((await s.pedir('GET', '/boe?norma=BOE-A-2015-11724&bloque=a999')).j.error, 'no_esta');
+    const n = boe.peticiones.length; for (const q of ['', '?norma=../x', '?norma=BOE-A-2015-11724&bloque=../metadatos', '?norma=BOE-A-2015-11724%2Fx', '?norma=BOE-B-2015-1']) assert.equal((await s.pedir('GET', '/boe' + q)).estado, 400, q); assert.equal(boe.peticiones.length, n);
+    boe.caido = true; assert.equal((await s.pedir('GET', '/boe?norma=BOE-A-2015-11724')).j.error, 'boe');
 });
 
 test('detalle de los exámenes: solo la pestaña que dice la configuración', async () => {

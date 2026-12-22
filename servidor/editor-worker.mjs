@@ -63,6 +63,9 @@
      POST /notas     {supuesto, poner: [{id, q, n, nota}], quitar: [id]}  → {notas}   («q», el principio de la pregunta, y «n», su número: para reconocerla)
    Las respuestas de los exámenes, pregunta a pregunta («hojaDetalle» de config/impugnaciones-config.js):
      GET  /detalle                     → {csv}
+   La legislación consolidada del BOE (el navegador no puede pedírsela), tal cual la da su servicio de datos abiertos:
+     GET  /boe?norma=BOE-A-…           → XML con sus bloques (artículos, disposiciones) y cuándo cambió cada uno
+     GET  /boe?norma=BOE-A-…&bloque=…  → XML con ese bloque en todas sus versiones
 ════════════════════════════════════════════════════════════════ */
 const API = 'https://api.github.com';
 const SESION_CORTA = 12 * 3600, SESION_LARGA = 30 * 24 * 3600;      // segundos
@@ -569,6 +572,19 @@ const CABECERAS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosn
 const json = (datos, codigo, cors) => new Response(JSON.stringify(datos), { status: codigo || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CABECERAS, cors || {}) });
 const bytes = (r, cors) => new Response(r.body, { status: 200, headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, CABECERAS, cors) });
 
+/* ───────── el BOE ───────── */
+const BOE = 'https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/', MAX_BOE = 6 * 1024 * 1024;
+async function boe(q, cors) {
+    const norma = q.get('norma') || '', bloque = q.get('bloque') || '';
+    if (!/^BOE-A-\d{4}-\d{1,6}$/.test(norma) || !/^[a-z0-9-]{0,40}$/i.test(bloque)) throw new Fallo(400, 'norma', 'Esa norma no se puede consultar.');
+    const pedir = async ruta => { try { return await fetch(BOE + norma + ruta, { headers: { Accept: 'application/xml', 'User-Agent': 'editor-web' }, cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 21600, '300-599': 0 } }, signal: AbortSignal.timeout(20000) }); } catch (e) { throw new Fallo(502, 'boe', 'El BOE no contesta. Prueba otra vez en un rato.'); } };
+    let r = await pedir('/texto/' + (bloque ? 'bloque/' + bloque : 'indice')); if (r.status === 404 && !bloque) r = await pedir('/indice');
+    if (r.status === 404) throw new Fallo(404, 'no_esta', bloque ? 'El BOE no tiene ese artículo.' : 'El BOE no tiene esa norma consolidada.');
+    if (!r.ok) throw new Fallo(502, 'boe', 'El BOE ha contestado con el error ' + r.status + '.');
+    const t = await r.arrayBuffer(); if (t.byteLength > MAX_BOE) throw new Fallo(502, 'boe', 'El BOE ha contestado algo demasiado grande.');
+    return new Response(t, { status: 200, headers: Object.assign({ 'Content-Type': 'application/xml; charset=utf-8' }, CABECERAS, cors) });
+}
+
 async function atender(req, env, url, cors) {
     const ruta = url.pathname, q = url.searchParams, metodo = req.method;
     const falta = faltaConfiguracion(env);
@@ -612,6 +628,7 @@ async function atender(req, env, url, cors) {
     if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, await leerJson(req, 16384)), 200, cors);
     if (ruta === '/notas' && metodo === 'GET') return json(q.has('supuesto') ? await leerNotas(env, q.get('supuesto')) : await todasLasNotas(env), 200, cors);
     if (ruta === '/notas' && metodo === 'POST') return json(await ponerNotas(env, persona, await leerJson(req, 65536)), 200, cors);
+    if (ruta === '/boe' && metodo === 'GET') return boe(q, cors);
     if (ruta === '/detalle' && metodo === 'GET') return json(await detalle(env), 200, cors);
     if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/blob') return json(await subirImagen(req, env), 200, cors);

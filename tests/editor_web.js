@@ -7,6 +7,7 @@ const { pathToFileURL } = require('url');
 const { crearGitHub, crearAlmacen, archivosDelProyecto } = require('./falso_github.js');
 
 const { crearGoogle } = require('./falso_google.js');
+const { crearBoe } = require('./falso_boe.js');
 
 const RAIZ = path.resolve(__dirname, '..');
 const CLAVE = 'una clave de prueba bien larga', JEFA = 'jefa@correo.test', SESION = 'https://sesion.supuestosc1.com', API = 'https://editor-api.supuestosc1.com', CDN = 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/';
@@ -22,11 +23,11 @@ const irA = url => ({ status: 200, contentType: 'text/html', body: '<script>loca
    Salvo con «sinGoogle», la web ya está conectada a Drive con la cuenta de la maestra */
 async function montar(navegador, BASE, opciones) {
     const o = opciones || {}, origen = new URL(BASE).origin, gh = o.gh || crearGitHub({ archivos: archivosDelProyecto(RAIZ) });
-    const env = o.env || { EDITOR_CORREO: JEFA, EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(48), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: origen, ALMACEN: crearAlmacen() };
+    const boe = o.boe || crearBoe(); const env = o.env || { EDITOR_CORREO: JEFA, EDITOR_CLAVE: CLAVE, FIRMA: 'f'.repeat(48), GITHUB_TOKEN: gh.o.token, REPO: gh.o.repo, ORIGENES: origen, ALMACEN: crearAlmacen() };
     const servidor = (await import(pathToFileURL(path.join(RAIZ, 'servidor', 'editor-worker.mjs')).href)).default;
     const sesion = (await import(pathToFileURL(path.join(RAIZ, 'servidor', 'worker.mjs')).href)).default, envSesion = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'x', CLAVE: 'c'.repeat(48), ORIGENES: origen };
     const conectada = [{ origin: origen, localStorage: [{ name: 'supc1:sync-token', value: JSON.stringify({ t: google.acceso(JEFA), exp: Date.now() + 3600000 }) }] }];
-    globalThis.fetch = (u, op) => google.es(u.url || u) ? google.fetch(u, op) : ['api.github.com', 'docs.google.com'].includes(new URL(u.url || u).hostname) ? gh.fetch(u, op) : deVerdad(u, op);
+    globalThis.fetch = (u, op) => google.es(u.url || u) ? google.fetch(u, op) : new URL(u.url || u).hostname === 'www.boe.es' ? boe.fetch(u, op) : ['api.github.com', 'docs.google.com'].includes(new URL(u.url || u).hostname) ? gh.fetch(u, op) : deVerdad(u, op);
     const ctx = await navegador.newContext(Object.assign({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce', serviceWorkers: 'block' }, o.sinGoogle ? {} : { storageState: { cookies: [], origins: conectada } }, o.contexto));
     await ctx.route('**/*', async r => {
         const p = r.request(), u = new URL(p.url());
@@ -43,7 +44,7 @@ async function montar(navegador, BASE, opciones) {
         if (u.hostname === 'accounts.google.com') { google.sugerida = u.searchParams.get('login_hint'); return r.fulfill(irA(u.searchParams.get('redirect_uri') + '?' + new URLSearchParams(Object.assign({ state: u.searchParams.get('state') }, google.cuenta ? { code: google.codigo(google.cuenta) } : { error: 'access_denied' })))); }
         return r.abort();
     });
-    return { gh, env, ctx, google };
+    return { gh, env, ctx, google, boe };
 }
 async function pagina(ctx, BASE, ruta) {
     const pg = await ctx.newPage(); pg.setDefaultTimeout(6000); pg.errores = []; pg.on('pageerror', e => pg.errores.push(e.message));

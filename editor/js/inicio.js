@@ -9,6 +9,7 @@ import { menuInicio } from './menu-inicio.js';
 import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
+import { leyes } from './leyes.js';
 import { papelera } from './papelera.js';
 import * as pendiente from './pendiente.js';
 
@@ -28,7 +29,7 @@ export async function inicio(cuerpo, ir, sigue) {
     vaciar(cuerpo, h('div.inicio-partes',
         h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), boton('＋ Nuevo supuesto', () => archivo.nuevo(), { clase: 'principal', title: 'Alt+N' })), avisoEnvios(), l, enTodos),
         h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'), bPendiente,
-            uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Las que se enlazan solas al BOE', () => normas.enVentana()), uno('Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)), uno('Impugnaciones', 'Las recibidas, con su pregunta', () => impugnaciones(ir.pregunta)),
+            uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Las que se enlazan solas al BOE', () => normas.enVentana()), uno('Ha cambiado una ley', 'Qué preguntas la citan y hay que mirar', () => leyes(ir.sitio)), uno('Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)), uno('Impugnaciones', 'Las recibidas, con su pregunta', () => impugnaciones(ir.pregunta)),
             uno('Generar simulacro', 'Un examen con preguntas al azar', simulacro), uno('Poner todo al día', 'Rehacer páginas de una plantilla anterior', util.alDia), uno('Calculadora de plazos', 'Se abre aparte', util.calculadora),
             uno('Traer lo último publicado', 'Por si alguien ha cambiado algo', () => archivo.traer()), !proyecto.p.quien.propone && uno('Rama de trabajo', 'Ahora: ' + proyecto.p.rama, () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».'))),
             api.quien().maestra ? uno('Editores', 'Cuentas y lo que te mandan', editores) : uno('Cambiar mi contraseña', api.quien().nombre || 'La tuya de este editor', miClave))));

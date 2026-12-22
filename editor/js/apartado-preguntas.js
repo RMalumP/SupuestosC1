@@ -9,8 +9,10 @@ import { repaso, ya, deprisa } from './repaso.js';
 import * as senales from './senales.js';
 import * as papelera from './papelera.js';
 import { historia } from './historia.js';
+import { fichaArticulo } from './boe.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
 
+let ley = null;      // el artículo que se está leyendo: {k: su pregunta, cita}
 let varias = false, verEntero = false, verDatos = prefs.leer('verDatos', false), verHechos = false, esperaBoe, esperaBuscar, alCargar = null, ganchos = {};      // ganchos: lo que se pinta fuera de aquí (principal.js)
 export const conectar = g => { ganchos = g; };
 const total = () => doc.datos.preguntas.length;
@@ -203,10 +205,18 @@ export function pintar() {
     const cuantasSalen = h('label.fichita.suave', { title: 'Cuántas de estas respuestas salen en el examen. Nunca se quitan las correctas.' }, h('span', 'Respuestas que se muestran'), desplegable([[0, d.config.respuestas ? d.config.respuestas + ' (las del examen)' : 'todas']].concat(Array.from({ length: def.maxOpciones - def.minOpciones + 1 }, (_, k) => [k + def.minOpciones, String(k + def.minOpciones)])), p.respuestas || 0, v => { p.respuestas = v; pintarCorrectas(); tocar(); }, { 'aria-label': 'Cuántas respuestas salen' }));
 
     /* ── motivación, con sus citas en el BOE ── */
-    const boe = h('div.boe'), cuantasBoe = h('span.menudo'), mirarBoe = async () => {
-        const l = await py.llamar('citas_boe', { texto: p.law }).catch(() => []); if (!boe.isConnected) return; cuantasBoe.textContent = !l.length ? '' : l.length === 1 ? '1 enlace al BOE' : l.length + ' enlaces al BOE';
-        vaciar(boe, l.length > 0 && [h('span.menudo', '⚖ Abrir en el BOE:'), l.slice(0, 8).map(x => h('a', { href: x.url, target: '_blank', rel: 'noopener', title: x.url }, x.cita))]);
+    const boe = h('div.boe'), panelBoe = h('div.panel-boe', { hidden: true }), cuantasBoe = h('span.menudo'); let alDia = '';
+    const mirarBoe = async () => {
+        const { citas: l, fecha } = await py.llamar('citas_de', { texto: p.law, ambito: d.config.ambito }).catch(() => ({ citas: [], fecha: '' })); if (!boe.isConnected) return; alDia = fecha; cuantasBoe.textContent = !l.length ? '' : l.length === 1 ? '1 artículo del BOE' : l.length + ' artículos del BOE';
+        vaciar(boe, l.length > 0 && [h('span.menudo', '⚖ Leer:'), l.slice(0, 8).map(x => boton(x.cita, () => leerLey(x), { clase: 'enlace', 'data-cita': x.cita, 'aria-expanded': String(!!ley && ley.k === p._k && ley.cita.cita === x.cita) }))]);
+        if (ley && ley.k === p._k && panelBoe.hidden) abrirLey();
     }; queueMicrotask(mirarBoe);
+    /* El artículo, debajo de la motivación, para escribirla mirándolo */
+    const leerLey = x => { ley = ley && ley.k === p._k && ley.cita.cita === x.cita ? null : { k: p._k, cita: x }; abrirLey(); };
+    function abrirLey() {
+        boe.querySelectorAll('[data-cita]').forEach(b => b.setAttribute('aria-expanded', String(!!ley && ley.cita.cita === b.dataset.cita))); panelBoe.hidden = !ley; if (!ley) return vaciar(panelBoe); const x = ley.cita;
+        vaciar(panelBoe, fichaArticulo(x, { alDia, cerrar: () => { ley = null; abrirLey(); }, citar: (t, ap) => { p.law = (p.law.trim() ? p.law.trimEnd() + '\n' : '') + '«' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '» (art. ' + x.n + (ap ? '.' + ap : '') + ' ' + x.sigla + ')'; cajaL.poner(p.law); tocar(); estado('Puesto al final de la motivación.'); } }));
+    }
     const cajaL = new Caja({ valor: p.law, etiqueta: 'Motivación legal', vacio: 'Artículo y motivo por el que es la correcta', campo: 'law', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.law = v; tocar(); clearTimeout(esperaBoe); esperaBoe = setTimeout(mirarBoe, 700); } });
     const cajaT = new Caja({ valor: p.tip, etiqueta: 'Consejo o matiz práctico', vacio: 'Sale en un recuadro verde con 💡, debajo de la motivación', campo: 'tip', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.tip = v; tocar(); } });
     const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), bConsejo = boton('＋ Consejo', () => { consejo.hidden = false; bConsejo.hidden = true; cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
@@ -217,7 +227,7 @@ export function pintar() {
         problemas, avisosDe, caso, fichitas, panel,
         h('section.grupo.hoja', cajaQ.nodo, fotosQ, filas, correcta, aciertos,
             h('div.fila.bajo-respuestas', mas, boton('＋ Imagen', () => fotosQ.elegir(), { clase: 'enlace' }), casilla('Varias correctas', p.multiple, v => { p.multiple = v; if (!v) ponerCorrectas(p.correctas.slice(0, 1)); pintarRespuestas(); tocar(); }, { title: 'Respuesta múltiple: hay que marcar todas las que procedan, y solo cuenta si se aciertan todas' }), cuantasSalen, aviso)),
-        h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })))
+        h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, panelBoe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })))
     ];
     if (alCargar) { const f = alCargar; alCargar = null; requestAnimationFrame(() => requestAnimationFrame(f)); }
     return { lista: izq, ficha };

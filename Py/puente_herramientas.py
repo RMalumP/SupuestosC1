@@ -654,6 +654,65 @@ def falladas(csv, datos):
     return {"examenes": len(filas), "filas": _recuento(filas, datos)}
 
 
+# ── las leyes que se citan ──────────────────────────────────────────
+_SUFIJO = r"(?:\s*(?:bis|ter|qu[aá]ter|quinquies|sexies|septies|octies))?"
+_ARTICULO = re.compile(r"(?:^|(?P<otro>,|\b[ye]\b|\bo\b|\ba[l]?\b)\s*)(?P<n>\d+)(?P<suf>\b" + _SUFIJO + r")(?P<apartado>(?:\.\d+(?!\d*/)|\.?[a-zñ]\)|\.[a-zñ]\b(?!\w))*)", re.I)
+_MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+_AL_DIA = re.compile(r"\ba (\d{1,2})(?:\.?º)? de (" + "|".join(_MESES) + r")(?: (?:de|del) (\d{4}))?", re.I)
+
+
+def _citados(texto, normas):
+    """Los artículos que cita un texto: [{norma, sigla, n: «305 bis», apartado: «2», cita}], sin repetir."""
+    reglas = {s: n["boe"] for n in normas for s in n.get("siglas", []) if s and n.get("boe")}
+    if not reglas:
+        return []
+    siglas = "|".join(re.escape(s) for s in sorted(reglas, key=len, reverse=True))
+    patron = re.compile(r"\b[Aa]rt(ículos?|s?\.?)?\.?\s*(\d(?:(?!\bart)[^;:]){0,45}?)\b(" + siglas + r")(?![\wÀ-ÿ])")
+    res, vistos = [], set()
+    for m in patron.finditer(re.sub(r"<[^>]+>", "", texto or "")):
+        varios = (m[1] or "").rstrip(".").endswith("s")
+        for k, x in enumerate(_ARTICULO.finditer(m[2])):
+            if k and not (varios and x["otro"]):              # «art. 41.1 y 2»: el 2 es un apartado
+                break
+            n = re.sub(r"\s+", " ", x["n"] + (" " + x["suf"].strip().lower() if x["suf"].strip() else ""))
+            clave = (reglas[m[3]], n)
+            if clave not in vistos:
+                vistos.add(clave)
+                ap = (re.match(r"\.(\d+)", x["apartado"]) or ["", ""])[1]
+                res.append({"norma": clave[0], "sigla": m[3], "n": n, "apartado": ap, "cita": "art. %s %s" % (n, m[3])})
+    return res
+
+
+def _al_dia(ambito, hoy=None):
+    """«Legislación a 5 de septiembre de 2026» → «20260905». Sin año, el último en que esa fecha ya había pasado."""
+    m, hoy = _AL_DIA.search(ambito or ""), hoy or date.today()
+    if not m:
+        return ""
+    dia = "%02d%02d" % (_MESES.index(m[2].lower()) + 1, int(m[1]))
+    return (m[3] or str(hoy.year - (dia > hoy.strftime("%m%d")))) + dia
+
+
+@publica
+def citas_de(texto, ambito=""):
+    """Los artículos que cita una motivación y a qué fecha dice estar el supuesto."""
+    return {"citas": _citados(texto, _normas()), "fecha": _al_dia(ambito)}
+
+
+@publica
+def citas_de_todos():
+    """Todas las preguntas guardadas que citan algún artículo:
+    {normas: [{boe, nombre}], preguntas: [{ruta, titulo, fecha, n, clave, texto, citas}]}"""
+    normas, res = _normas(), []
+    for f, d in _todos():
+        fecha = _al_dia(d["config"].get("ambito"))
+        for n, p in enumerate(d["preguntas"]):
+            citas = _citados(" ; ".join([p.get("law") or "", p.get("tip") or "", p.get("q") or ""] + p["a"]), normas)
+            if citas:
+                res.append({"ruta": _rel(f), "titulo": _titulo(f, d), "fecha": fecha, "n": n, "texto": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", p["q"])).strip()[:400], "citas": citas,
+                            "clave": hashlib.sha1((_rel(f) + p["q"]).encode("utf-8")).hexdigest()[:12]})
+    return {"normas": [{"boe": n["boe"], "nombre": n["siglas"][0], "nota": n.get("nota", "")} for n in normas if n.get("boe")], "preguntas": res}
+
+
 # ── lo que queda por mirar, en todos los supuestos ──────────────────
 _ETIQUETA = re.compile(r"(?<!\S)#([\w-]{2,30})")          # las etiquetas propias van en la nota: «Mirar el plazo #difícil»
 

@@ -72,6 +72,8 @@ export const notas = supuesto => pedir('/notas' + q({ supuesto }));
 export const todasLasNotas = () => pedir('/notas');
 export const ponerNotas = datos => pedir('/notas', { metodo: 'POST', cuerpo: datos });
 export const detalle = () => pedir('/detalle');
+/* La ley en el BOE: el índice de una norma o, con «bloque», un artículo. En XML */
+export const boe = (norma, bloque) => pedir('/boe' + q(bloque ? { norma, bloque } : { norma }), { bytes: true }).then(x => new TextDecoder().decode(x));
 /* Las dos hojas las piden varios sitios: valen diez minutos, y «true» las vuelve a bajar */
 const unRato = pide => { let p = null, t = 0; return deNuevo => { if (!p || deNuevo || Date.now() - t > 600000) { t = Date.now(); const esta = p = pide(); esta.catch(() => { if (p === esta) p = null; }); } return p; }; };
 export const hojaImpugnaciones = unRato(impugnaciones), hojaExamenes = unRato(detalle);
