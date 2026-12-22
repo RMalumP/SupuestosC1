@@ -34,11 +34,12 @@
                                        si la web enseña el botón «Editar»; no abre ninguna sesión: para entrar sigue haciendo falta la contraseña
      POST /entrar    {correo, clave, recordar, google?} → {sesion, caduca, quien}   («google»: el acceso a Drive, a quien se le exige)
      POST /clave     {actual, nueva, recordar} → {sesion, caduca, quien}   (cambiar la propia)
-     GET  /estado                      → {repo, principal, commit, ramas: [{nombre, commit}], quien}
+     GET  /estado                      → {repo, principal, commit, ramas: [{nombre, commit}], quien, sabe}
      GET  /arbol?ref=rama  (o ?commit=…)  → {commit, archivos: {ruta: [huella, tamaño]}}
      GET  /blob?sha=…                  → el archivo con esa huella
      POST /blob      {content, encoding:"base64"}  → {sha}     (imágenes)
-     GET  /historial?ruta=…&ref=…&pagina=1  → [{commit, fecha, mensaje}]     («ruta=supuestos», lo de todos)
+     GET  /historial?ruta=…&ref=…&pagina=1  → [{commit, fecha, mensaje, editor, autor, padre}]     («ruta=supuestos» o «datos», lo de todos; «editor»: quién, si no fue la maestra)
+     GET  /cambio?commit=…             → {commit, padre, archivos: [{ruta, tipo}]}     qué tocó
      GET  /contenido?ruta=…&commit=…   → el archivo tal como estaba en ese momento
      POST /subir     {rama, padre, mensaje, cambios: [{ruta, texto | sha | borrar}]}  → {commit, enlace}
    Solo quien manda sus cambios a la maestra («propone»); /estado le da además su «envio»:
@@ -55,7 +56,7 @@
      GET  /comparar?rama=…             → qué trae una rama: {base, delante, commit, archivos, cambios}
      POST /subir con «unir»: rama      → además, deja esa rama como ya pasada a la web
    Las impugnaciones (la hoja de Google de config/impugnaciones-config.js):
-     GET  /impugnaciones                          → {csv, estados: {clave: {estado, nota, fecha}}}
+     GET  /impugnaciones                          → {csv, estados: {clave: {estado, nota, fecha, quien}}}
      POST /impugnaciones {claves, estado?, nota?} → lo mismo, solo de esas
    Las notas de revisión de las preguntas (no salen en la web: van en el almacén):
      GET  /notas?supuesto=NOMBRE       → {notas: {id: {q, n, nota, quien, fecha}}}
@@ -93,7 +94,7 @@ const VISIBLES = /^(supuestos\/|datos\/|config\/)/;
 const PERMITIDAS = [
     /^supuestos\/[A-Za-z0-9_-]+\.html$/,
     /^supuestos\/img\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)$/i,
-    /^datos\/(supuestos|normas)-datos\.js$/,
+    /^datos\/(supuestos|normas|impugnaciones)-datos\.js$/,
     /^config\/version\.js$/
 ];
 const permitida = ruta => typeof ruta === 'string' && PERMITIDAS.some(p => p.test(ruta));
@@ -361,13 +362,15 @@ async function ramaValida(env, persona, rama, escribir) {
     return rama;
 }
 
+/* Lo que este servidor hace y uno de antes no: el editor no lo ofrece si falta */
+const SABE = ['respuestas', 'actividad'];
 async function estado(env, persona) {
     const rama = await principal(env);
     const [commit, refs] = await Promise.all([cabeza(env, rama), githubJson(env, '/git/matching-refs/heads/editor-')]);
     const fecha = r => r.nombre.slice(-10) + r.nombre;
     const ramas = refs.map(r => ({ nombre: r.ref.replace('refs/heads/', ''), commit: r.object.sha }))
         .filter(r => esSuya(persona, r.nombre)).sort((a, b) => fecha(a) < fecha(b) ? 1 : -1).slice(0, persona.maestra ? 30 : 10);
-    const res = { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona };
+    const res = { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona, sabe: SABE };
     if (persona.propone) res.envio = await env.ALMACEN.get('e:' + persona.correo, 'json');
     if (persona.maestra && env.ALMACEN) res.envios = (await env.ALMACEN.list({ prefix: 'e:' })).keys.map(k => k.metadata).filter(Boolean);
     return res;
@@ -399,9 +402,15 @@ async function comparar(env, persona, rama) {
 
 async function historial(env, persona, q) {
     const ruta = q.get('ruta'), ref = await ramaValida(env, persona, q.get('ref')), pagina = Math.max(1, Math.min(50, parseInt(q.get('pagina'), 10) || 1));
-    if (ruta !== 'supuestos' && !permitida(ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede consultar desde el editor.');
+    if (!['supuestos', 'datos'].includes(ruta) && !permitida(ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede consultar desde el editor.');
     const j = await githubJson(env, '/commits?' + new URLSearchParams({ path: ruta, sha: ref, per_page: '20', page: String(pagina) }));
-    return j.map(c => ({ commit: c.sha, fecha: c.commit.committer.date, mensaje: c.commit.message.split('\n')[0].slice(0, 200) }));
+    return j.map(c => { const e = /\n\nEditor: ([^\n]{1,40})\s*$/.exec(c.commit.message); return { commit: c.sha, fecha: c.commit.committer.date, mensaje: c.commit.message.split('\n')[0].slice(0, 200), editor: e ? e[1].trim() : null, autor: String((c.commit.author || {}).name || '').slice(0, 60), padre: ((c.parents || [])[0] || {}).sha || null }; });
+}
+/* Qué archivos del editor tocó un commit de la web, para comparar cómo estaban y cómo quedaron */
+async function cambio(env, commit) {
+    if (!HUELLA.test(commit || '')) throw new Fallo(400, 'huella', 'Falta decir qué cambio se quiere ver.');
+    const j = await githubJson(env, '/commits/' + commit), TIPOS = { added: 'nuevo', removed: 'borrado' };
+    return { commit, padre: ((j.parents || [])[0] || {}).sha || null, archivos: (j.files || []).filter(f => permitida(f.filename)).map(f => ({ ruta: f.filename, tipo: TIPOS[f.status] || 'modificado' })) };
 }
 
 /* Un commit con los cambios, encima del que ha visto la persona («padre»). Si entretanto la
@@ -471,14 +480,14 @@ async function bajarHoja(env, clave, cual, siFalta) {
 }
 const impugnaciones = async env => ({ csv: await bajarHoja(env, 'hojaImpugnaciones', 'las impugnaciones', 'Impugnaciones'), estados: await estadosImpugnaciones(env) });
 const detalle = async env => ({ csv: await bajarHoja(env, 'hojaDetalle', 'el detalle de los exámenes') });
-async function marcarImpugnaciones(env, b) {
+async function marcarImpugnaciones(env, persona, b) {
     conAlmacen(env); const claves = Array.isArray(b.claves) ? [...new Set(b.claves)] : [];
     if (!claves.length || claves.length > 50 || !claves.every(k => typeof k === 'string' && /^[^\x00-\x1f]{1,80}$/.test(k))) throw new Fallo(400, 'clave', 'No se sabe de qué impugnaciones se trata.');
     if (b.estado !== undefined && !ESTADOS.includes(b.estado)) throw new Fallo(400, 'estado', 'Ese estado no existe.');
     if (b.nota !== undefined && (typeof b.nota !== 'string' || enc.encode(b.nota).length > MAX_NOTA)) throw new Fallo(400, 'nota', 'La nota es demasiado larga.');
     const res = {};
     await Promise.all(claves.map(async k => {
-        const { metadata } = await env.ALMACEN.getWithMetadata('i:' + k), x = Object.assign({ estado: 'pendiente', nota: '' }, metadata, { fecha: Date.now() });
+        const { metadata } = await env.ALMACEN.getWithMetadata('i:' + k), x = Object.assign({ estado: 'pendiente', nota: '' }, metadata, { fecha: Date.now(), quien: recortar(persona.nombre, 80) });
         if (b.estado !== undefined) x.estado = b.estado; if (b.nota !== undefined) x.nota = b.nota.trim();
         await env.ALMACEN.put('i:' + k, '', { metadata: x }); res[k] = x;
     }));
@@ -609,7 +618,7 @@ async function boe(q, cors) {
    Si al llegar la hora la web ha cambiado en lo mismo, no se pisa: la ficha queda como fallida, con el motivo.
    El menú es la excepción: cambia con cada supuesto, así que se juntan sus líneas. */
 const ID = /^[a-z0-9]{10,24}$/, MENU = 'datos/supuestos-datos.js', DIA = 86400, MAX_PROGRAMADO = 180 * DIA, MAX_ARCHIVOS = 30, MAX_ESPERA = 30;
-const nombreDe = ruta => ruta === MENU ? 'el menú de inicio' : ruta === 'datos/normas-datos.js' ? 'las normas' : '«' + ruta.split('/').pop().replace(/\.html$/, '') + '»';
+const nombreDe = ruta => ruta === MENU ? 'el menú de inicio' : ruta === 'datos/normas-datos.js' ? 'las normas' : ruta === 'datos/impugnaciones-datos.js' ? 'las respuestas a las impugnaciones' : '«' + ruta.split('/').pop().replace(/\.html$/, '') + '»';
 function puedeProgramar(env, persona) { conAlmacen(env); if (!persona.directo) throw new Fallo(403, 'permiso', 'Tu cuenta no publica directo en la web, así que no puede programar.'); }
 function horaValida(cuando) {
     if (!Number.isFinite(cuando) || cuando < Date.now() - 60000) throw new Fallo(400, 'hora', 'Esa hora ya ha pasado.');
@@ -868,6 +877,7 @@ async function atender(req, env, url, cors) {
         if (ruta === '/estado') return json(await estado(env, persona), 200, cors);
         if (ruta === '/arbol') return json(await arbol(env, persona, q.get('ref'), q.get('commit')), 200, cors);
         if (ruta === '/comparar') return json(await comparar(env, persona, q.get('rama')), 200, cors);
+        if (ruta === '/cambio') return json(await cambio(env, q.get('commit')), 200, cors);
         if (ruta === '/historial') return json(await historial(env, persona, q), 200, cors);
         if (ruta === '/blob') {
             if (!HUELLA.test(q.get('sha') || '')) throw new Fallo(400, 'huella', 'Falta la huella del archivo.');
@@ -879,7 +889,7 @@ async function atender(req, env, url, cors) {
         }
     }
     if (ruta === '/impugnaciones' && metodo === 'GET') return json(await impugnaciones(env), 200, cors);
-    if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, await leerJson(req, 16384)), 200, cors);
+    if (ruta === '/impugnaciones' && metodo === 'POST') return json(await marcarImpugnaciones(env, persona, await leerJson(req, 16384)), 200, cors);
     if (ruta === '/notas' && metodo === 'GET') return json(q.has('supuesto') ? await leerNotas(env, q.get('supuesto')) : await todasLasNotas(env), 200, cors);
     if (ruta === '/notas' && metodo === 'POST') return json(await ponerNotas(env, persona, await leerJson(req, 65536)), 200, cors);
     if (ruta === '/boe' && metodo === 'GET') return boe(q, cors);

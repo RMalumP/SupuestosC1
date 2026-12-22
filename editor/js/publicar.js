@@ -10,10 +10,11 @@ import { guardar, nombreDe, abrir, cuandoSale } from './archivo.js';
 import { rapido } from './aspecto.js';
 
 const DE_SUPUESTO = /^supuestos\/[^/]+\.html$/, TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
-export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Normas' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
+export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Normas' : r === proyecto.RESPUESTAS ? 'Respuestas a impugnaciones' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
 export const cuantos = () => [...proyecto.p.locales.keys()].filter(r => proyecto.estadoDe(r) === 'pendiente').length;
 function sugerir(l) {
-    const n = t => l.filter(x => x.tipo === t).length; if (l.length === 1 && l[0].tipo !== 'borrado') return 'Actualizo ' + l[0].ruta.split('/').pop();
+    const n = t => l.filter(x => x.tipo === t).length; if (l.some(x => x.ruta === proyecto.RESPUESTAS)) { const s = l.filter(x => DE_SUPUESTO.test(x.ruta)); if (l.length === 1 + s.length) return 'Contesto una impugnación' + (s.length ? ' y actualizo ' + s.map(x => x.ruta.split('/').pop()).join(', ') : ''); }
+    if (l.length === 1 && l[0].tipo !== 'borrado') return 'Actualizo ' + l[0].ruta.split('/').pop();
     return 'Actualizo ' + l.length + ' archivos (' + n('nuevo') + ' nuevos, ' + n('modificado') + ' modificados, ' + n('borrado') + ' borrados)';
 }
 
@@ -42,19 +43,34 @@ export async function publicar() {
     if (!deUnToque()) return elegirYPublicar(); if (enMarcha) return; enMarcha = true;
     try { if ((doc.sucio || doc.solo) && !await guardar({ callado: true })) return; await aLaWeb(false); } catch (e) { avisar('No se ha podido publicar', e.message); } finally { enMarcha = false; }
 }
-async function aLaWeb(todo, repetido) {
+/* Solo esos archivos (con sus imágenes): lo demás que haya sin publicar se queda como está */
+export async function publicarSolo(rutas) {
+    const van = rutas.filter(Boolean); if (doc.sucio && !await guardar({ callado: true })) return; if (!van.some(r => proyecto.estadoDe(r) === 'pendiente')) return estado('Hecho.');
+    if (!deUnToque()) return elegirYPublicar(); if (enMarcha) return; enMarcha = true;
+    try { await aLaWeb(true, false, van); } catch (e) { avisar('No se ha podido publicar', e.message); } finally { enMarcha = false; }
+}
+/* Lo que mandó un editor y se abrió aquí para retocarlo: cuando ya ha salido todo, se quita solo de la lista de «Editores» */
+async function cerrarTomados(rutas) {
+    const l = prefs.leer('tomados', []), cerrados = []; if (!l.length) return cerrados; const siguen = [];
+    for (const e of l) {
+        const faltan = e.faltan.filter(r => !rutas.includes(r) && proyecto.p.locales.has(r)); if (faltan.length || !e.faltan.some(r => rutas.includes(r))) { siguen.push(Object.assign(e, { faltan })); continue; }
+        try { await proyecto.cerrarEnvio(e); cerrados.push(e.nombre); } catch (x) { /* ha mandado algo más desde entonces: sigue en la lista */ }
+    }
+    prefs.poner('tomados', siguen); return cerrados;
+}
+async function aLaWeb(todo, repetido, solo) {
     cerrarNoticia(); if (!proyecto.p.locales.size) return estado('No hay nada que publicar: está todo publicado.');
     const r = await ocupado('Publicando…', async decir => {
-        const destino = await proyecto.mirar(proyecto.p.principal), filas = proyecto.pendientes(destino).filter(f => !f.ya), mias = filas.filter(f => proyecto.estadoDe(f.ruta) === 'pendiente'); if (!mias.length) return { elegir: true };
+        const destino = await proyecto.mirar(proyecto.p.principal), filas = proyecto.pendientes(destino).filter(f => !f.ya), mias = filas.filter(f => proyecto.estadoDe(f.ruta) === 'pendiente' && (!solo || solo.includes(f.ruta))); if (!mias.length) return { elegir: true };
         const este = !todo && mias.find(f => f.ruta === doc.ruta), va = f => rutas.includes(f.ruta); let rutas = proyecto.conImagenes(mias.map(f => f.ruta).filter(x => !este || x === doc.ruta || !/^supuestos\//.test(x)), filas);
         const menuDeOtro = () => rutas.includes(proyecto.MENU) && filas.some(f => DE_SUPUESTO.test(f.ruta) && f.tipo !== 'modificado' && !va(f)); if (este && este.tipo === 'modificado' && menuDeOtro()) rutas = rutas.filter(x => x !== proyecto.MENU);
         if (filas.some(f => f.choca && va(f)) || menuDeOtro()) return { elegir: true };
         const malos = await gravesDe(rutas); if (malos.length) return { malos };
         const l = filas.filter(va); try { return { rutas, hecho: await proyecto.publicar({ destino, rutas, mensaje: sugerir(l), subirVersion: prefs.leer('subirVersion', true), avance: decir }) }; } catch (e) { if (e.codigo === 'ha_cambiado' && !repetido) return { otraVez: true }; throw e; }
     });
-    if (r.otraVez) return aLaWeb(todo, true); if (r.elegir) return elegirYPublicar();
+    if (r.otraVez) return aLaWeb(todo, true, solo); if (r.elegir) return elegirYPublicar();
     if (r.malos) return avisar('No se ha publicado', 'Hay errores graves; arréglalos antes.\n\n' + r.malos.slice(0, 8).map(x => '· ' + x).join('\n\n'));
-    await sinRepetir(r.rutas); avisarDoc('estado'); hecho(r.hecho, 'principal', r.rutas);
+    await sinRepetir(r.rutas); const cerrados = await cerrarTomados(r.rutas); avisarDoc('estado'); hecho(r.hecho, 'principal', r.rutas, cerrados);
 }
 
 export async function elegirYPublicar() {
@@ -110,8 +126,8 @@ export async function elegirYPublicar() {
                 avisarDoc('estado'); v.cerrar(null); return estado(f ? 'Programado: saldrá solo el ' + cuandoSale(f.cuando) + '.' : 'No había nada que programar: ya estaba igual en la web.');
             }
             const r = await ocupado(manda ? 'Enviando…' : 'Publicando…', decir => proyecto.publicar({ destino, rutas, mensaje: mensaje.value.trim() || sugerir(filas.filter(f => rutas.includes(f.ruta))), subirVersion: version.firstChild.checked, avance: decir }));
-            if (clave === 'principal') await sinRepetir(rutas);
-            if (!manda) prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave, rutas);
+            let cerrados = []; if (clave === 'principal') { await sinRepetir(rutas); cerrados = await cerrarTomados(rutas); }
+            if (!manda) prefs.poner('destino', clave); avisarDoc('estado'); v.cerrar(null); hecho(r, clave, rutas, cerrados);
         } catch (e) {
             // Alguien ha publicado mientras tanto: se vuelve a mirar y, si no toca lo mismo, se sigue solo
             if (e.codigo === 'ha_cambiado' && !repetido) { const antes = marcadas; await mirar(); if (!filas.some(f => f.choca && antes.has(f.ruta))) { marcadas = new Set([...antes].filter(r => filas.some(f => f.ruta === r && !f.ya))); pintar(); if (marcadas.size) return subir(true); } }
@@ -124,11 +140,11 @@ export async function elegirYPublicar() {
 async function atras(r) {
     cerrarNoticia(); try { await ocupado('Volviendo a lo de antes…', () => proyecto.volverAtras(r)); avisarDoc('estado'); estado('La web vuelve a como estaba. Tus cambios siguen aquí, sin publicar.'); } catch (e) { avisar('No se ha podido volver atrás', e.message); }
 }
-function hecho(r, clave, rutas) {
+function hecho(r, clave, rutas, cerrados = []) {
     if (clave === 'envio') return estado('Enviado. Lo verá quien lleva la web; si lo publica, aquí saldrá como publicado.');
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const n = r.version ? ' Versión ' + r.version.despues + '.' : ''; if (clave !== 'principal') return noticia('Guardado para revisar en la rama «' + r.rama + '».' + n + ' ' + luego(), [h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub')]);
     const l = rutas.filter(x => DE_SUPUESTO.test(x)), que = l.length === 1 ? '«' + (l[0] === doc.ruta ? doc.datos.config.titulo || nombre(l[0]) : nombre(l[0])) + '»' : l.length ? l.length + ' supuestos' : nombre(rutas[0]), quedan = cuantos();
-    noticia([h('b', 'Publicado: ' + que + '.'), ' Se ve en la web en uno o dos minutos.' + n], [boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
+    noticia([h('b', 'Publicado: ' + que + '.'), ' Se ve en la web en uno o dos minutos.' + n + (cerrados.length ? ' Lo de ' + cerrados.join(' y ') + ' ya no sale en «Editores».' : '')], [boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
         rapido() && boton('Cerrar y volver a la web', () => close(), { clase: 'principal' })]);      // venía de la web a arreglar una pregunta: se vuelve allí
 }

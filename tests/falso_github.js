@@ -60,10 +60,14 @@ function crearGitHub(opciones) {
                 const x = arboles.get(commits.get(base).arbol), y = arboles.get(commits.get(b).arbol), distintos = [...new Set(Object.keys(x).concat(Object.keys(y)))].filter(p => x[p] !== y[p]);
                 return json({ merge_base_commit: { sha: base }, ahead_by: nuevos.length, files: distintos.map(p => ({ filename: p })), commits: nuevos.reverse().map(s => ({ commit: { message: commits.get(s).mensaje, committer: { date: commits.get(s).fecha } } })) });
             }
+            if ((m = /^\/commits\/(\w+)$/.exec(r))) {
+                const c = commits.get(m[1]); if (!c) return json({}, 404); const y = arboles.get(c.arbol), x = c.padres[0] ? arboles.get(commits.get(c.padres[0]).arbol) : {};
+                return json({ parents: c.padres.map(sha => ({ sha })), files: [...new Set(Object.keys(x).concat(Object.keys(y)))].filter(p => x[p] !== y[p]).map(filename => ({ filename, status: !x[filename] ? 'added' : !y[filename] ? 'removed' : 'modified' })) });
+            }
             if (r === '/commits') {
                 const lista = []; let s = refs.get(u.searchParams.get('sha')); const p = u.searchParams.get('path');
                 const de = x => { const y = arboles.get(commits.get(x).arbol); return y[p] || JSON.stringify(Object.entries(y).filter(([r]) => r.startsWith(p + '/')).sort()); };      // un archivo o una carpeta
-                while (s) { const c = commits.get(s), padre = c.padres[0]; if (padre ? de(s) !== de(padre) : arboles.get(c.arbol)[p] || de(s) !== '[]') lista.push({ sha: s, commit: { message: c.mensaje, committer: { date: c.fecha } } }); s = padre; }
+                while (s) { const c = commits.get(s), padre = c.padres[0]; if (padre ? de(s) !== de(padre) : arboles.get(c.arbol)[p] || de(s) !== '[]') lista.push({ sha: s, parents: c.padres.map(sha => ({ sha })), commit: { message: c.mensaje, author: { name: 'Quien sube' }, committer: { date: c.fecha } } }); s = padre; }
                 const n = +u.searchParams.get('per_page'), k = +u.searchParams.get('page'); return json(lista.slice((k - 1) * n, k * n));
             }
         }

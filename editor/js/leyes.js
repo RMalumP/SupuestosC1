@@ -2,6 +2,7 @@
 import { h, ventana, vaciar, boton, campo, desplegable, entrada, estado, prefs, resumen } from './ui.js';
 import * as api from './api.js';
 import * as py from './py.js';
+import * as cadena from './cadena.js';
 import { indice, buscarArticulo, hoy, enFecha, fichaArticulo } from './boe.js';
 
 const haceMedioAno = () => { const d = new Date(Date.now() - 182 * 86400000); return String(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()); };
@@ -9,7 +10,7 @@ const haceMedioAno = () => { const d = new Date(Date.now() - 182 * 86400000); re
 export async function leyes(ir) {
     const cambiados = h('div', h('p.menudo', { role: 'status' }, 'Mirando qué artículos se citan…')), citan = h('div'), v = ventana({ titulo: 'Ha cambiado una ley', ancho: 'ancha', clase: 'leyes', cuerpo: [cambiados, h('section', h('h3', 'Buscar quién cita un artículo'), citan)], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] });
     let t; try { t = await py.llamar('citas_de_todos'); } catch (e) { return vaciar(cambiados, h('p.error', e.message)); }
-    const nombre = new Map(t.normas.map(n => [n.boe, n.nombre])), filas = l => h('div.lista.resultados', l.map(x => boton(h('span.dos-renglones.entero', h('span', resumen(x.texto, 190) || '(sin texto)'), h('small', 'Pregunta ' + (x.n + 1) + ' de «' + x.titulo + '»' + (x.fecha ? '  ·  a ' + enFecha(x.fecha) : ''))), () => { v.cerrar(null); ir(x.ruta, ['preguntas', x.n]); }, { clase: 'fila-lista' })));
+    const nombre = new Map(t.normas.map(n => [n.boe, n.nombre])), filas = (l, todas = l, k = 0) => h('div.lista.resultados', l.map((x, i) => boton(h('span.dos-renglones.entero', h('span', resumen(x.texto, 190) || '(sin texto)'), h('small', 'Pregunta ' + (x.n + 1) + ' de «' + x.titulo + '»' + (x.fecha ? '  ·  a ' + enFecha(x.fecha) : ''))), () => { v.cerrar(null); cadena.empezar(todas.map(y => ({ ruta: y.ruta, sitio: ['preguntas', y.n], texto: 'Pregunta ' + (y.n + 1) + ' de ' + y.titulo })), k + i, ir); }, { clase: 'fila-lista' })));
     const leer = (cita, o) => ventana({ titulo: 'Art. ' + cita.n + ' ' + cita.sigla, ancho: 'ancha', cuerpo: fichaArticulo(cita, Object.assign({ suelta: true }, o)), botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] });
 
     /* ── buscar: no necesita el BOE ── */
@@ -36,8 +37,8 @@ export async function leyes(ir) {
         try { for (let i = 0; i < ks.length; i += 50) Object.assign(marcas, (await api.marcarImpugnaciones({ claves: ks.slice(i, i + 50), estado: 'rechazada' })).estados); estado('Anotado: no se vuelve a avisar de ese cambio.'); } catch (e) { estado('Anotado solo en este navegador.'); }
     }
     function pintar() {
-        const l = grupos.map(g => [g, g.ps.filter(p => !vista(clave(p, g)))]).filter(x => x[1].length).sort((a, b) => b[0].b.fecha.localeCompare(a[0].b.fecha)), todos = fallos.length === usadas.length;
-        vaciar(cambiados, l.map(([g, ps]) => h('section', h('div.cab-parte', h('h3', 'Art. ' + g.cita.n + ' ' + g.cita.sigla), h('span.menudo', (g.b.fecha > hoy() ? 'cambia el ' : 'cambió el ') + enFecha(g.b.fecha)), boton('Ver qué cambió', () => leer(g.cita, { cambios: true }), { clase: 'enlace' }), boton('Mirado: siguen bien', () => mirado(g, ps), { clase: 'enlace' })), filas(ps))),
+        const l = grupos.map(g => [g, g.ps.filter(p => !vista(clave(p, g)))]).filter(x => x[1].length).sort((a, b) => b[0].b.fecha.localeCompare(a[0].b.fecha)), todos = fallos.length === usadas.length, seguidas = l.flatMap(x => x[1]); let van = 0;
+        vaciar(cambiados, l.map(([g, ps]) => h('section', h('div.cab-parte', h('h3', 'Art. ' + g.cita.n + ' ' + g.cita.sigla), h('span.menudo', (g.b.fecha > hoy() ? 'cambia el ' : 'cambió el ') + enFecha(g.b.fecha)), boton('Ver qué cambió', () => leer(g.cita, { cambios: true }), { clase: 'enlace' }), boton('Mirado: siguen bien', () => mirado(g, ps), { clase: 'enlace' })), filas(ps, seguidas, (van += ps.length) - ps.length))),
             !todos && !l.length && h('p.bien', '✔ Ningún artículo de los que se citan ha cambiado después de la fecha de su supuesto.'), !todos && h('p.menudo', 'Se compara con la fecha que dice cada supuesto en «Ámbito» («Legislación a 5 de septiembre»). Si no la dice, se avisa de lo cambiado en los últimos seis meses.'),
             fallos.length > 0 && h('p.error', todos ? fallos[0][1] : 'No se han podido mirar: ' + fallos.map(x => x[0]).join(', ') + '.'));
     }

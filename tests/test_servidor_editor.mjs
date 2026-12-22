@@ -131,6 +131,16 @@ test('no deja salir de los archivos y ramas del editor', async () => {
     assert.equal(s.gh.refs.size, 1);
 });
 
+test('qué ha tocado cada uno: quién firma cada cambio y qué archivos toca', async () => {
+    const s = await conAna(), otra = 'datos/impugnaciones-datos.js', nuevo = 'supuestos/supuesto_9.html'; assert.deepEqual((await s.pedir('GET', '/estado')).j.sabe, ['respuestas', 'actividad']);
+    assert.equal((await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', directo: true })).estado, 200); await s.comoAna();
+    const r = await s.pedir('POST', '/subir', { rama: PRINCIPAL, padre: cabeza(s), mensaje: 'Contesto', cambios: [{ ruta: otra, texto: 'self.SUPC1_RESPUESTAS = {\n};\n' }, { ruta: nuevo, texto: HTML }, { ruta: 'supuestos/supuesto_1.html', borrar: true }] }); assert.equal(r.estado, 200, JSON.stringify(r.j)); s.poner(s.maestra);
+    for (const ruta of ['supuestos', 'datos']) { const h = (await s.pedir('GET', '/historial?ruta=' + ruta + '&ref=' + PRINCIPAL)).j[0]; assert.deepEqual([h.commit, h.mensaje, h.editor, h.padre === s.gh.commits.get(h.commit).padres[0]], [r.j.commit, 'Contesto', 'Ana Pérez', true]); }
+    s.gh.cambiar(PRINCIPAL, { 'secreto.txt': 'y', [nuevo]: HTML + '2' }); assert.equal((await s.pedir('GET', '/historial?ruta=supuestos&ref=' + PRINCIPAL)).j[0].editor, null);
+    assert.deepEqual((await s.pedir('GET', '/cambio?commit=' + r.j.commit)).j.archivos.sort((a, b) => a.ruta < b.ruta ? -1 : 1), [{ ruta: otra, tipo: 'nuevo' }, { ruta: 'supuestos/supuesto_1.html', tipo: 'borrado' }, { ruta: nuevo, tipo: 'nuevo' }]);
+    assert.deepEqual((await s.pedir('GET', '/cambio?commit=' + cabeza(s))).j.archivos, [{ ruta: nuevo, tipo: 'modificado' }]); assert.equal((await s.pedir('GET', '/cambio?commit=HEAD')).estado, 400); s.poner(''); assert.equal((await s.pedir('GET', '/cambio?commit=' + cabeza(s))).estado, 401);
+});
+
 test('explica los fallos de GitHub', async () => {
     const s = montar(); await s.entrar();
     const probar = async (estado, cab) => { s.gh.fallo = () => new Response('{}', { status: estado, headers: cab }); return (await s.pedir('GET', '/arbol?ref=' + DIA)).j; };
@@ -226,7 +236,7 @@ test('impugnaciones: baja la hoja que dice la configuración y guarda el estado 
     assert.equal((await s.pedir('GET', '/impugnaciones')).estado, 404); s.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf });
     const r = await s.pedir('GET', '/impugnaciones?hoja=otra'); assert.deepEqual(r.j, { csv: s.gh.hoja, estados: {} }); assert.ok(s.gh.peticiones.some(p => p === 'GET https://docs.google.com/spreadsheets/d/HOJA-1_a/gviz/tq?tqx=out%3Acsv&sheet=Impug+naciones'));
     assert.equal((await s.pedir('POST', '/impugnaciones', { claves: ['I-7', 'I-8'], estado: 'aceptada' })).j.estados['I-8'].estado, 'aceptada'); await s.pedir('POST', '/impugnaciones', { claves: ['I-7'], nota: ' Cambiar la B ' });
-    const e = (await s.pedir('GET', '/impugnaciones')).j.estados; assert.deepEqual([e['I-7'].estado, e['I-7'].nota, e['I-8'].nota], ['aceptada', 'Cambiar la B', '']);
+    const e = (await s.pedir('GET', '/impugnaciones')).j.estados; assert.deepEqual([e['I-7'].estado, e['I-7'].nota, e['I-8'].nota, e['I-7'].quien], ['aceptada', 'Cambiar la B', '', 'Ana Pérez']);
     for (const mala of [{ claves: [], estado: 'aceptada' }, { claves: ['I-7'], estado: 'quizá' }, { claves: ['I-7'], nota: 'ñ'.repeat(400) }, { claves: ['a\nb'], nota: 'x' }]) assert.equal((await s.pedir('POST', '/impugnaciones', mala)).estado, 400);
     s.gh.hoja = '<html>Iniciar sesión'; assert.equal((await s.pedir('GET', '/impugnaciones')).j.error, 'google');
     s.poner(''); assert.equal((await s.pedir('GET', '/impugnaciones')).estado, 401); assert.equal((await s.pedir('POST', '/impugnaciones', { claves: ['I-7'], estado: 'rechazada' })).estado, 401);

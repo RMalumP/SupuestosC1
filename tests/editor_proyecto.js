@@ -83,6 +83,12 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         if (await pg.$('.aviso-envios')) return 'sigue saliendo el aviso'; await a.menu(pa, 'Traer lo último publicado'); await pa.waitForFunction(() => /Traído|juntado/.test(document.getElementById('estado').textContent)); await abrir(pa, 'supuesto_tema6'); if (/ESTO LO RETIRO/.test(gh.leer(principal, M_).toString())) return 'llega al menú lo que se había descartado';
         return quita.length > 10 && /LA PREGUNTA QUE MANDA ANA/.test(q.q) && foto && foto.equals(PIXEL) && !env.ALMACEN.m.has('e:ana@correo.test') && /Publicado/.test(await pa.textContent('.cab-info')) || [q.q, q.imgs, await pa.textContent('.cab-info')];
     });
+    await probar('lo que la maestra abre, retoca y publica se quita solo de la lista', async () => {
+        await abrir(pa, 'supuesto_tema7'); await a.titulo(pa, 'PARA RETOCAR'); await enviar(pa); await pg.click('.inicio >> text=Editores'); await pg.click(deCuenta + ' >> text=Abrir en el editor'); await pg.waitForSelector('dialog[open] >> text=en tu editor'); await ventana(pg, 'Entendido');
+        await a.titulo(pg, 'RETOCADO'); await pg.click('.publicar'); await pg.waitForSelector('#noticia >> text=Lo de Ana Pérez ya no sale en «Editores»', { timeout: 20000 }); const sigue = env.ALMACEN.m.has('e:ana@correo.test'), web = datosDe(gh.leer(principal, S7).toString()).config.titulo; await pg.click('.cab-volver');
+        await pa.reload(); await pa.waitForSelector('.tarjeta', { timeout: 60000 }); await ventana(pa, 'Con lo publicado'); await ventana(pa, 'Entendido'); await pa.waitForFunction(() => !document.querySelector('dialog[open]')); await pa.click('.publicar'); for (let n = await pa.locator('.archivo >> text=Descartar').count(); n > 0; n = await pa.locator('.archivo >> text=Descartar').count()) { await pa.locator('.archivo >> text=Descartar').first().click(); await ventana(pa, 'Descartar'); await pa.waitForFunction(k => document.querySelectorAll('.archivo').length < k, n); }
+        await pa.click('dialog[open] .v-pie >> text=Cerrar'); await abrir(pa, 'supuesto_tema6'); return !sigue && web === 'RETOCADO' || [sigue, web];
+    });
     await probar('la maestra puede abrirlo en su editor, o descartarlo; el código colado no pasa', async () => {
         await a.titulo(pa, 'TÍTULO DE ANA'); await enviar(pa); await pg.click('.inicio >> text=Editores'); await pg.click(deCuenta + ' >> text=Abrir en el editor'); await pg.waitForSelector('dialog[open] >> text=en tu editor'); await ventana(pg, 'Entendido'); const m = await doc(pg); if (m.ruta !== S6 || m.datos.config.titulo !== 'TÍTULO DE ANA' || !/Sin publicar/.test(await pg.textContent('.cab-info'))) return [m.ruta, m.datos.config.titulo];
         await a.menu(pg, 'Descartar cambios y volver a lo publicado…'); await pg.click('dialog[open] .v-pie button:last-child'); await pg.waitForFunction(() => /Publicado/.test(document.querySelector('.cab-info').textContent));
@@ -91,6 +97,12 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pg.click('.cab-volver'); await pg.click('.util >> text=Editores'); await pg.click(deCuenta + ' >> text=Pasar a la web…'); await pg.waitForSelector('dialog[open]:last-of-type .archivo'); await pg.click('dialog[open]:last-of-type .v-pie .principal'); await pg.waitForSelector('dialog[open]:last-of-type .error >> text=lleva código'); await pg.click('dialog[open]:last-of-type .v-pie >> text=Cancelar'); if (gh.refs.get(principal) !== cabeza) return 'ha pasado el código';
         await pg.click(deCuenta + ' >> text=Descartar…'); await ventana(pg, 'Descartar'); await pg.waitForFunction(() => ![...document.querySelectorAll('.cuenta')].some(x => /te lo ha mandado/.test(x.textContent))); await pg.click('dialog[open] .v-pie >> text=Cerrar'); await a.menu(pa, 'Traer lo último publicado'); await pa.waitForFunction(() => /últim|juntado/.test(document.getElementById('estado').textContent));
         const t = await pa.textContent('.cab-info'), limpio = !pa.errores.filter(x => !/status of 4/.test(x)).length; await oa.ctx.close(); return /Sin enviar/.test(t) && limpio && !env.ALMACEN.m.has('e:ana@correo.test') || [t, pa.errores];
+    });
+
+    await probar('qué ha tocado cada uno: por persona, con lo que cambió en cada pregunta', async () => {
+        await pg.click('.inicio >> text=Editores'); await pg.click('[aria-label="Qué ha tocado Ana Pérez"]'); await pg.waitForSelector('.act-una >> text=en la web'); const v = '.actividad ', textos = await pg.$$eval('.act-una b', l => l.map(x => x.textContent)); if (textos.some(t => t !== 'Ana Pérez')) return textos;
+        await pg.locator('.act-una', { hasText: 'Lo pasaste tú a la web' }).first().locator('text=Qué cambió').click(); await pg.waitForSelector(v + 'ins >> text=LA PREGUNTA QUE MANDA ANA'); await pg.click('.filtros >> text=Todos'); await pg.waitForFunction(() => [...document.querySelectorAll('.act-una')].some(x => /Tú/.test(x.textContent)));
+        await pg.click('dialog[open]:last-of-type .v-pie >> text=Cerrar'); await pg.click('dialog[open] .v-pie >> text=Cerrar');
     });
 
     /* ── la maestra, además, con su cuenta de Google ── */

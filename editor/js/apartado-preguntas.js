@@ -12,6 +12,7 @@ import { guardarPlantilla } from './plantillas.js';
 import { historia } from './historia.js';
 import { fichaArticulo } from './boe.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
+import { sePuede, cajaRespuesta } from './respuestas.js';
 
 let ley = null;      // el artículo que se está leyendo: {k: su pregunta, cita}
 let varias = false, verEntero = false, verDatos = prefs.leer('verDatos', false), verHechos = false, esperaBoe, esperaBuscar, alCargar = null, ganchos = {};      // ganchos: lo que se pinta fuera de aquí (principal.js)
@@ -125,7 +126,7 @@ function deVarias() {
 }
 
 /* ───────── la ficha ───────── */
-let pintarProblemas = () => {};
+let pintarProblemas = () => {}, contestando = null;                 // la impugnación que se está contestando
 export function pintar() {
     const izq = lista(), p = preguntaActual(); pintarProblemas = pintarSenales = () => {};
     if (!p) return { lista: izq, ficha: h('div.vacio.grande', h('p', 'Todavía no hay preguntas.'), h('div.fila.centro', boton('＋ Escribir la primera', () => anadir(), { clase: 'principal' }), boton('Importar de Word, CSV o texto', () => ganchos.importar()))) };
@@ -139,7 +140,7 @@ export function pintar() {
         const x = senales.notaDe(p), l = senales.impugnacionesDe(p), ac = senales.aciertosDe(p), mias = senales.etiquetasDe(p);
         vaciar(aciertos, ac && ['La acierta el ', h('b.acierto.' + ac.nivel, ac.pc + ' %'), ' de ' + ac.n + ' exámenes.']); aciertos.hidden = !ac;
         vaciar(avisosDe, ac && ac.dudosa && h('div.problemas.dudosa', h('p', h('b', '? ¿Está bien puesta la correcta? '), 'De ' + (ac.x.fallos + ac.x.aciertos) + ' que contestaron fallan ' + ac.x.fallos + ', y ' + ac.x.veces + ' marcan ' + (ac.letra >= 0 ? 'la ' + def.letras[ac.letra] : 'la misma') + ': «' + resumen(ac.x.marcada, 160) + '».'), boton('La he mirado: está bien', () => senales.darPorBuena(p), { clase: 'enlace' })),
-            l.length > 0 && h('div.problemas.impugnada', l.map(y => h('p', '⚑ Impugnada: ', resumen(y.texto, 220) || '(sin texto)', y.marcada && h('span.menudo', '  ·  marcó «' + resumen(y.marcada, 60) + '»'))), boton(l.length === 1 ? 'Verla y contestar' : 'Verlas y contestar', () => ganchos.impugnaciones(l[0].clave), { clase: 'enlace' })),
+            l.length > 0 && h('div.problemas.impugnada', l.map(y => h('p', '⚑ Impugnada: ', resumen(y.texto, 220) || '(sin texto)', y.marcada && h('span.menudo', '  ·  marcó «' + resumen(y.marcada, 60) + '»'))), sePuede() && contestando === l[0].clave && cajaRespuesta(l[0]), h('div.fila', sePuede() && contestando !== l[0].clave && boton('Contestar', () => { contestando = l[0].clave; pintarSenales(); }, { clase: 'accion' }), boton(sePuede() ? 'Ver más' : l.length === 1 ? 'Verla y contestar' : 'Verlas y contestar', () => ganchos.impugnaciones(l[0].clave), { clase: 'enlace' }))),
             mias.length > 0 && h('p.chips.mias', mias.map(t => boton('#' + t, () => ponerEtiquetas(p), { clase: 'chip', title: 'Etiqueta propia: no sale en la web' }))),
             x && h('div.problemas.nota', h('p', '✎ ' + x.nota), h('p.menudo', [x.quien, x.fecha && new Date(x.fecha).toLocaleDateString('es-ES')].filter(Boolean).join(', ')), h('span', boton('Cambiar', () => ponerNota(p), { clase: 'enlace' }), boton('Quitar', () => senales.anotarPregunta(p, ''), { clase: 'enlace' }))));
     };

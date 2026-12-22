@@ -6,12 +6,13 @@
                subido  {rama: huella} lo último que se ha publicado desde aquí en cada rama
      envio     (quien no sube a GitHub) lo que ha mandado a revisar: {archivos: {ruta: {sha, base}}, …}
      envios    (la maestra) quién le ha mandado cambios
+     sabe      lo que hace este servidor y uno sin poner al día no
    Las huellas son las de git, así «es igual que en GitHub» se sabe sin bajar nada. */
 import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
 
-export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ramas: [], locales: new Map(), quien: api.quien(), envio: null, envios: [], programadas: null };
+export const p = { repo: '', principal: '', rama: '', commit: '', arbol: {}, ramas: [], locales: new Map(), quien: api.quien(), envio: null, envios: [], sabe: [], programadas: null };
 const ENVIO = 'envío', enviado = ruta => p.quien.propone && p.envio ? p.envio.archivos[ruta] : undefined;      // no puede ser el nombre de una rama
 const enPython = new Map();                                           // ruta → huella de lo que tiene Python en su copia
 const DE_TEXTO = r => /^supuestos\/[^/]+\.html$/.test(r) || /^datos\/[^/]+\.js$/.test(r) || r === 'config/version.js' || r === 'config/impugnaciones-config.js';
@@ -49,9 +50,9 @@ export async function iniciar(ramaPreferida, avance) {
     return actualizar(ramaPreferida, avance);
 }
 
-/* ───────── el menú y las normas cambiados en dos sitios se juntan solos (Py/fusionar.py) ───────── */
-export const MENU = 'datos/supuestos-datos.js', NORMAS = 'datos/normas-datos.js';
-const JUNTABLES = [MENU, NORMAS];
+/* ───────── el menú, las normas y las respuestas cambiados en dos sitios se juntan solos (Py/fusionar.py) ───────── */
+export const MENU = 'datos/supuestos-datos.js', NORMAS = 'datos/normas-datos.js', RESPUESTAS = 'datos/impugnaciones-datos.js';
+const JUNTABLES = [MENU, NORMAS, RESPUESTAS];
 async function juntar(ruta, base, alli, mio) {
     const r = await py.llamar('juntar', { ruta, base: deBytes(base), suyo: deBytes(alli), mio: deBytes(mio) });
     return { bytes: new TextEncoder().encode(r.texto), sha: r.huella, choques: r.choques };
@@ -65,7 +66,7 @@ async function juntarLocal(x, alli, rama) {
 /* Vuelve a mirar GitHub. Lo guardado aquí se respeta; lo que ya es igual que allí deja de contar como cambio.
    Devuelve lo que se ha tenido que juntar: [{ruta, choques}] */
 export async function actualizar(rama, avance) {
-    const e = await api.estado(), juntados = []; p.repo = e.repo; p.principal = e.principal; p.ramas = e.ramas; p.quien = e.quien; p.envio = e.envio || null; p.envios = e.envios || [];
+    const e = await api.estado(), juntados = []; p.repo = e.repo; p.principal = e.principal; p.ramas = e.ramas; p.quien = e.quien; p.envio = e.envio || null; p.envios = e.envios || []; p.sabe = e.sabe || [];
     const quiero = rama || p.rama || e.principal, existe = quiero === e.principal || e.ramas.some(r => r.nombre === quiero);
     p.rama = existe ? quiero : e.principal;
     const a = await api.arbol(p.rama); p.commit = a.commit; p.arbol = a.archivos; await recuperarEnvio();
@@ -246,7 +247,11 @@ export async function volverAtras({ antes, commit, rama, version }) {
    Se comparan tres versiones: la de partida, la de la rama y la de la web. Lo que solo ha cambiado la rama
    entra tal cual; el menú y las normas se juntan; si un supuesto ha cambiado en los dos sitios, se pregunta. */
 async function completar(f, w, b, leer, ajena) {
-    if (f.choca && JUNTABLES.includes(f.ruta) && w && leer && b) { try { const j = await juntar(f.ruta, await bajar(b), await bajar(w), await leer()); Object.assign(f, { texto: deBytes(j.bytes), junta: true, choques: j.choques, choca: j.choques.length > 0 }); } catch (e) { /* se pregunta */ } }
+    /* lo de otra persona se vuelve a escribir siempre con sus datos dentro de nuestro archivo: no entra tal cual */
+    if ((f.choca || ajena) && JUNTABLES.includes(f.ruta) && w && leer) {
+        try { const j = await juntar(f.ruta, await bajar(b || w), await bajar(w), await leer()); f.texto = deBytes(j.bytes); if (f.choca) Object.assign(f, { junta: true, choques: j.choques, choca: j.choques.length > 0 }); }
+        catch (e) { if (ajena) f.graves = ['no se puede leer (' + e.message + ')']; /* si no, se pregunta */ }
+    }
     /* de la página de otra persona se publican solo los datos, dentro de nuestra plantilla */
     if (leer && /\.html$/.test(f.ruta)) { try { const r = await py.llamar('revisar_pagina', { html: deBytes(await leer()), web: w ? await textoDe(w) : null, ajena }); f.cambios = r.cambios; f.graves = r.graves; if (ajena) f.texto = r.html; } catch (e) { f.graves = ['no se puede leer (' + e.message + ')']; } }
 }

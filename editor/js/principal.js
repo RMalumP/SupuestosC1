@@ -32,6 +32,7 @@ import { plantillas } from './plantillas.js';
 import { calendario } from './calendario.js';
 import { pruebas } from './pruebas.js';
 import { leyes } from './leyes.js';
+import * as cadena from './cadena.js';
 import { simulacro } from './simulacro.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
@@ -138,7 +139,7 @@ function montar() {
     marco = h('div.marco', { dataset: { vista: 'ficha' } }, lado, cuerpo, vista.alLado(() => cab()), abajo); texto.burbuja();
     /* «Así se ve» acompaña a lo que se edita: en un enunciado, a la primera pregunta que lo usa */
     vista.seguir(() => { const e = apartado === 'enunciados' && doc.datos.enunciados[doc.sel.enunciado], n = e ? doc.datos.preguntas.findIndex(q => q.statementId === e.id) : -1; return n >= 0 ? n : doc.sel.pregunta; });
-    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, h('span.par-publicar', bPublicar, bOtra), bMenu)), aviso, h('div.noticia', { id: 'noticia', role: 'status', hidden: true }), marco);
+    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, h('span.par-publicar', bPublicar, bOtra), bMenu)), aviso, h('div.noticia', { id: 'noticia', role: 'status', hidden: true }), h('div.cadena', { id: 'cadena', role: 'group', 'aria-label': 'Lista que estás mirando', hidden: true }), marco); cadena.pintar();
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
         const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar', solo = hay && archivo.seGuardaSolo(), d = doc.datos;
@@ -173,7 +174,7 @@ function irASitio(r) {
     aFicha(); if (r[0] === 'preguntas') return irAPregunta(r[1]); if (r[0] === 'enunciados') { enunciados.irA(r[1], r[2], r[3]); return irA('enunciados'); }
     examen.irA(r[0] === 'bloques' ? r[1] : undefined); irA('examen');
 }
-async function irAOtro(ruta, sitio) { if (doc.ruta === ruta || await archivo.abrir(ruta)) irASitio(sitio); }
+async function irAOtro(ruta, sitio) { if (doc.ruta !== ruta && !await archivo.abrir(ruta)) return false; irASitio(sitio); return true; }
 /* Dónde se arregla cada aviso. «otra»: lo que se puede hacer sin ir allí */
 function sitioDe(x) {
     const s = dondeEsta(x); return /\(pestaña 7\)/.test(x.original) ? Object.assign(s || {}, { otra: { texto: 'Añadir a Normas', al: () => aNormas(x.original) } }) : s;

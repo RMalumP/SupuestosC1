@@ -113,6 +113,10 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; 
 .chip { display: inline-block; font-size: .74rem; font-weight: 700; line-height: 1.2; padding: 4px 8px; border-radius: 99px; background: #efe4d6; color: #3d2a20; white-space: nowrap; }
 .chip.sucio { background: #f7d9d4; color: #7a1414; } .chip.pendiente { background: #fdebc2; color: #6b4600; } .chip.subido { background: #d8ecf5; color: #174b60; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+/* la lista que se está mirando: por dónde se va y el siguiente */
+.cadena { display: flex; gap: 8px; align-items: center; padding: 6px 14px; background: var(--ambar-fondo); border-bottom: 1px solid var(--ambar-linea); font-size: .9rem; flex: none; } .cadena[hidden] { display: none; } .cadena .crece { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contestar { display: grid; gap: 6px; margin: 8px 0; } .contestar textarea { width: 100%; resize: vertical; } .aviso-corto { color: var(--ambar); margin: 0; font-weight: 600; }
+.actividad { display: grid; gap: 16px; } .actividad h3 { margin: 0 0 4px; } .act-una { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--linea); overflow-wrap: anywhere; } .act-una > div { flex: 1; min-width: 0; } .act-una p { margin: 0 0 2px; } .act-archivo { margin-top: 8px; padding-left: 10px; border-left: 3px solid var(--linea2); }
 .marco { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .en-supuesto .marco { grid-template-columns: 296px minmax(0, 1fr); } .en-supuesto .marco.con-vista { grid-template-columns: 296px minmax(0, 1fr) clamp(360px, 29vw, 560px); }
 #app:not(.en-supuesto) .lado, #app:not(.en-supuesto) .asi { display: none; }
@@ -355,7 +359,7 @@ summary { cursor: pointer; font-weight: 700; }
     .d-q, .d-respuestas, .documento figure { break-inside: avoid; } .d-q { break-after: avoid; } .d-caso h2, .d-bloque { break-after: avoid; } .d-respuestas li.buena { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .d-soluciones { break-before: page; } .d-ir { padding: 0; }
 }
 /* lo pendiente de todos los supuestos */
-.pendiente { display: grid; gap: 16px; } .pendiente section { display: grid; gap: 4px; } .p-fila { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; padding: 8px 12px; line-height: 1.4; } .p-fila > span { display: grid; min-width: 0; } .p-fila small { color: var(--suave); } .p-icono { flex: none; width: 1.2em; text-align: center; } .p-errores, .p-impugnaciones { color: var(--rojo); } .p-dudosas { color: var(--ambar); } .p-notas { color: var(--enlace); }
+div.pendiente { display: grid; gap: 16px; } .pendiente section { display: grid; gap: 4px; } .p-fila { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; padding: 8px 12px; line-height: 1.4; } .p-fila > span { display: grid; min-width: 0; } .p-fila small { color: var(--suave); } .p-icono { flex: none; width: 1.2em; text-align: center; } .p-errores, .p-impugnaciones { color: var(--rojo); } .p-dudosas { color: var(--ambar); } .p-notas { color: var(--enlace); }
 /* aciertos de los exámenes hechos */
 .acierto { font-weight: 700; } .acierto.bien { color: var(--verde); } .acierto.regular { color: var(--ambar); } .acierto.mal { color: var(--rojo); } .fila-lista .acierto { font-size: .76rem; min-width: 2.9em; text-align: right; } .s-dudosa { color: var(--ambar); } .dudosa .enlace { justify-self: start; }
 .tarjeta b { flex: 1 1 260px; } .tarjeta .menudo { flex: 0 1 auto; }
@@ -399,6 +403,7 @@ summary { cursor: pointer; font-weight: 700; }
     body { font-size: 16px; }
     .solo-ancho { display: none !important; } .solo-movil { display: inline; }
     .cabecera { position: sticky; top: 0; z-index: 8; gap: 6px; padding: 6px 8px; } .cab-volver span { display: none; } .cabecera .cab-volver { margin: 0; font-size: 1.5rem; line-height: 1; padding: 4px 10px; min-width: 44px; } .cab-botones { gap: 5px; } .cab-botones button { padding: 8px 9px; min-width: 44px; min-height: 44px; } .cab-titulo { font-size: 1rem; } .cab-estado { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; } .cab-linea { width: 100%; }
+    .cadena { position: sticky; top: 56px; z-index: 7; padding: 4px 8px; } .cadena button { min-height: 44px; min-width: 44px; } .cadena .crece { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .marco, .en-supuesto .marco { display: block; flex: none; } .marco[data-vista=ficha] .lado, .en-supuesto .marco[data-vista=lista] #cuerpo { display: none; }
     .lado { border: 0; padding-bottom: 76px; min-height: calc(100dvh - 56px); } .izquierda { min-height: 0; } .lista.sin-marco { overflow: visible; flex: none; } .apartados { grid-template-columns: 1fr 1fr; gap: 6px; } .apartados button { min-height: 46px; align-items: center; border: 1px solid var(--linea); } .apartados small { white-space: nowrap; }
     .sin-marco .fila-lista { min-height: 44px; } .asa { padding: 10px 6px; margin: -10px 0; }
