@@ -42,6 +42,12 @@ export const movil = () => ({ texto: total() ? (doc.sel.pregunta + 1) + ' de ' +
 
 async function ponerNota(p) { const x = senales.notaDe(p), t = await pedir('Nota de revisión', 'La ven quienes entran en el editor; en la web no sale. Vacía, se quita.', x ? x.nota : '', 'Guardar nota'); if (t !== null) senales.anotarPregunta(p, t); }
 
+async function ponerEtiquetas(p) {
+    const usadas = senales.etiquetasUsadas(), e = entrada(senales.etiquetasDe(p).join(', '), () => {}, { autofocus: true, placeholder: 'difícil, revisar con Ana', 'aria-label': 'Etiquetas propias' }), partes = () => e.value.split(',').map(t => t.trim()).filter(Boolean);
+    const pon = t => { const l = partes(); e.value = (l.includes(t) ? l.filter(x => x !== t) : l.concat(t)).join(', '); e.focus(); };
+    const ok = await ventana({ titulo: 'Etiquetas propias', cuerpo: [h('p.menudo', 'Para ti y los demás editores: en la web no salen. Separadas por comas. Después puedes ver solo las de una etiqueta, en la lista o en «Pendiente».'), e, usadas.length > 0 && h('div.filtros', usadas.map(t => boton('#' + t, () => pon(t), { clase: 'filtro-chip' })))], botones: [{ texto: 'Cancelar', valor: false }, { texto: 'Guardar', valor: true, clase: 'principal' }] }).cerrada; if (ok) senales.etiquetar(p, partes());
+}
+
 /* ───────── la lista ───────── */
 let pintarFilas = () => {}, pintarSenales = () => {};
 function lista() {
@@ -124,10 +130,11 @@ export function pintar() {
     const problemas = h('div.problemas', { role: 'status' }), avisosDe = h('div'), aciertos = h('p.menudo.aciertos', { hidden: true });
     pintarProblemas = () => { const l = repaso.problemas[String(i)] || []; vaciar(problemas, l.map(x => h('p.' + x.nivel, (x.nivel === 'error' ? '✗ ' : '! ') + x.texto.replace(/^Pregunta \d+: /, t => '').replace(/^./, c => c.toUpperCase()), /\(pestaña 7\)/.test(x.original) && boton('Añadir a Normas', () => ganchos.aNormas(x.original), { clase: 'enlace' })))); problemas.hidden = !l.length; };
     pintarSenales = () => {
-        const x = senales.notaDe(p), l = senales.impugnacionesDe(p), ac = senales.aciertosDe(p);
+        const x = senales.notaDe(p), l = senales.impugnacionesDe(p), ac = senales.aciertosDe(p), mias = senales.etiquetasDe(p);
         vaciar(aciertos, ac && ['La acierta el ', h('b.acierto.' + ac.nivel, ac.pc + ' %'), ' de ' + ac.n + ' exámenes.']); aciertos.hidden = !ac;
         vaciar(avisosDe, ac && ac.dudosa && h('div.problemas.dudosa', h('p', h('b', '? ¿Está bien puesta la correcta? '), 'De ' + (ac.x.fallos + ac.x.aciertos) + ' que contestaron fallan ' + ac.x.fallos + ', y ' + ac.x.veces + ' marcan ' + (ac.letra >= 0 ? 'la ' + def.letras[ac.letra] : 'la misma') + ': «' + resumen(ac.x.marcada, 160) + '».'), boton('La he mirado: está bien', () => senales.darPorBuena(p), { clase: 'enlace' })),
             l.length > 0 && h('div.problemas.impugnada', l.map(y => h('p', '⚑ Impugnada: ', resumen(y.texto, 220) || '(sin texto)', y.marcada && h('span.menudo', '  ·  marcó «' + resumen(y.marcada, 60) + '»'))), boton(l.length === 1 ? 'Verla y contestar' : 'Verlas y contestar', () => ganchos.impugnaciones(l[0].clave), { clase: 'enlace' })),
+            mias.length > 0 && h('p.chips.mias', mias.map(t => boton('#' + t, () => ponerEtiquetas(p), { clase: 'chip', title: 'Etiqueta propia: no sale en la web' }))),
             x && h('div.problemas.nota', h('p', '✎ ' + x.nota), h('p.menudo', [x.quien, x.fecha && new Date(x.fecha).toLocaleDateString('es-ES')].filter(Boolean).join(', ')), h('span', boton('Cambiar', () => ponerNota(p), { clase: 'enlace' }), boton('Quitar', () => senales.anotarPregunta(p, ''), { clase: 'enlace' }))));
     };
     pintarProblemas(); pintarSenales();
@@ -201,7 +208,7 @@ export function pintar() {
     const cajaT = new Caja({ valor: p.tip, etiqueta: 'Consejo o matiz práctico', vacio: 'Sale en un recuadro verde con 💡, debajo de la motivación', campo: 'tip', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.tip = v; tocar(); } });
     const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), bConsejo = boton('＋ Consejo', () => { consejo.hidden = false; bConsejo.hidden = true; cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
 
-    const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
+    const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
     const ficha = [
         h('div.cab-ficha', h('h2.titulo-ficha', 'Pregunta ' + (i + 1), h('small', ' de ' + total())), barra(), h('div.botones', boton('‹', () => paso(-1), { clase: 'b-icono solo-ancho', disabled: i === 0, 'aria-label': 'Anterior', title: 'Anterior  ·  Alt+RePág', 'data-foco': 'anterior' }), boton('›', () => paso(1), { clase: 'b-icono solo-ancho', disabled: i === total() - 1, 'aria-label': 'Siguiente', title: 'Siguiente  ·  Ctrl+Intro', 'data-foco': 'siguiente' }), masDe)),
         problemas, avisosDe, caso, fichitas, panel,

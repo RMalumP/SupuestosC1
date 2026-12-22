@@ -14,7 +14,11 @@ import { doc, avisar } from './documento.js';
 import { nombreDe } from './archivo.js';
 
 let notas = new Map(), perdidas = [], impugnadas = new Map(), examenes = new Map(), estados = {}, ruta = null, enServidor = true;      // notas: _k → {id, nota, quien, fecha}
-export const notaDe = q => q && notas.get(q._k);
+/* Las etiquetas propias («#difícil») van al final de la nota: así las ven los demás editores y en la web no salen */
+const ETIQUETA = /(^|\s)#([\p{L}\p{N}_-]{2,30})/gu, sinEtiquetas = t => String(t || '').replace(ETIQUETA, '').trim();
+export const etiquetasDe = q => { const x = q && notas.get(q._k); return x ? [...new Set([...x.nota.matchAll(ETIQUETA)].map(m => m[2].toLowerCase()))] : []; };
+export const etiquetasUsadas = () => [...new Set((doc.datos ? doc.datos.preguntas.flatMap(etiquetasDe) : []).concat(prefs.leer('etiquetas', [])))].sort((a, b) => a.localeCompare(b, 'es'));
+export const notaDe = q => { const x = q && notas.get(q._k), t = x && sinEtiquetas(x.nota); return t ? Object.assign({}, x, { nota: t }) : null; };
 export const impugnacionesDe = q => (q && impugnadas.get(q._k)) || [];
 const MINIMO = 5;                                                     // con menos exámenes, el tanto por ciento no dice nada
 /* → {pc, n, nivel, dudosa} o null. Nivel: bien (65 % o más), regular o mal (menos del 40 %) */
@@ -25,8 +29,8 @@ export function aciertosDe(q) {
 }
 /* Lo que se puede elegir en la lista de preguntas además de lo que filtra Python */
 const FILTROS = { 'Dudosas': q => (aciertosDe(q) || {}).dudosa, 'Casi nadie acierta': q => (aciertosDe(q) || {}).nivel === 'mal', 'Impugnadas': q => impugnacionesDe(q).length > 0, 'Con nota': q => !!notaDe(q) };
-export const filtro = nombre => FILTROS[nombre];
-export const filtros = () => Object.keys(FILTROS).filter(k => doc.datos && (doc.sel.filtro === k || doc.datos.preguntas.some(FILTROS[k])));
+export const filtro = nombre => FILTROS[nombre] || (/^#/.test(nombre) ? q => etiquetasDe(q).includes(nombre.slice(1)) : undefined);
+export const filtros = () => Object.keys(FILTROS).filter(k => doc.datos && (doc.sel.filtro === k || doc.datos.preguntas.some(FILTROS[k]))).concat(doc.datos ? [...new Set(doc.datos.preguntas.flatMap(etiquetasDe))].sort().map(t => '#' + t) : []);
 export const notasPerdidas = () => perdidas;                         // de preguntas que ya no están
 export const cuantasNotas = () => notas.size;
 export const soloAqui = () => !enServidor;
@@ -71,13 +75,18 @@ async function mandar(poner, quitar) {
     if (enServidor) { await api.ponerNotas({ supuesto: n, poner, quitar }); return; }
     const l = prefs.leer('notas:' + n, {}); poner.forEach(x => { l[x.id] = { q: x.q, n: x.n, nota: x.nota, quien: '', fecha: new Date().toISOString() }; }); quitar.forEach(id => { delete l[id]; }); prefs.poner('notas:' + n, l);
 }
-export async function anotarPregunta(q, texto) {
+export async function etiquetar(q, lista) {
+    const l = [...new Set(lista.map(t => t.trim().toLowerCase().replace(/^#/, '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')).filter(t => t.length > 1).map(t => t.slice(0, 30)))]; prefs.poner('etiquetas', [...new Set(l.concat(prefs.leer('etiquetas', [])))].slice(0, 30));
+    await guardarNota(q, ((notaDe(q) || {}).nota || '') + (l.length ? '\n' + l.map(t => '#' + t).join(' ') : ''), l.length ? 'Etiquetada.' : 'Sin etiquetas propias.');
+}
+export const anotarPregunta = (q, texto) => { const e = etiquetasDe(q); return guardarNota(q, texto.trim() + (e.length ? '\n' + e.map(t => '#' + t).join(' ') : ''), texto.trim() ? 'Nota guardada.' : 'Nota quitada.'); };
+async function guardarNota(q, texto, dicho) {
     if (!doc.ruta) return estado('Guarda antes el supuesto: las notas se guardan con su nombre.', 'mal'); ruta = doc.ruta;
     const antes = notas.get(q._k), nota = texto.trim();
     try {
         if (!nota) { if (!antes) return; await mandar([], [antes.id]); notas.delete(q._k); }
         else { const x = { id: antes ? antes.id : idNuevo(), q: resumen(q.q, 150).replace(/…$/, ''), n: doc.datos.preguntas.indexOf(q), nota }; await mandar([x], []); notas.set(q._k, Object.assign({}, x, { quien: api.quien().nombre || '', fecha: new Date().toISOString() })); }
-        avisar('señales'); estado(nota ? 'Nota guardada. ' + (enServidor ? 'La ven los demás editores; en la web no sale.' : 'Solo en este navegador: al servidor del editor le falta ponerlo al día.') : 'Nota quitada.');
+        avisar('señales'); estado(dicho + (!nota ? '' : enServidor ? ' Lo ven los demás editores; en la web no sale.' : ' Solo en este navegador: al servidor del editor le falta ponerlo al día.'));
     } catch (e) { estado('No se ha podido guardar la nota: ' + e.message, 'mal'); }
 }
 export async function quitarPerdida(x) { await mandar([], [x.id]); perdidas = perdidas.filter(y => y !== x); avisar('señales'); }

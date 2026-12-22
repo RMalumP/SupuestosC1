@@ -1249,7 +1249,22 @@
        fallos): puede que la correcta esté mal puesta. «La he mirado: está bien» la quita.
      · Los aciertos se cuentan por la respuesta que marcaron: si después se cambia el orden o la
        correcta, los exámenes de antes cuentan con lo de ahora.
-     · Tema oscuro, en el menú.
+     · Tema oscuro, en el menú. Y, en «Letra y espacio…», el tamaño de la letra y menos espacio
+       entre líneas para que quepa más.
+     · «Repaso de estilo…» (Menú → Herramientas): comillas, espacios de más, tildes, palabras
+       repetidas, respuestas con punto y sin punto, signos sin cerrar y correctas que se adivinan
+       por largas. Enseña el antes y el después, y corrige de una vez lo que dejes marcado.
+     · «Repartirlas mejor», en Estadísticas: cambia de sitio las respuestas de las menos preguntas
+       posibles para que la correcta no caiga siempre en la misma letra. No toca las que tienen
+       una respuesta o una motivación que nombra a las otras («la opción B», «ninguna de las
+       anteriores»).
+     · «Leer entero o imprimir…»: el supuesto seguido, con las soluciones a la vista, al final o
+       sin ellas. Al pulsar un número se va a esa pregunta. Se imprime o se guarda en PDF.
+     · Etiquetas propias (en una pregunta, «Opciones»): no salen en la web. Se puede ver solo una
+       en la lista de preguntas o, de todos los supuestos, en «Pendiente».
+     · En un enunciado, «Las fechas del caso, dibujadas»: las de la línea de tiempo y las que se
+       nombran en los hechos, en orden y con lo que va de una a otra. Se pueden pasar a la línea.
+     · «Solo la ficha» (Alt+C): sin la lista ni «Así se ve».
 
   EL BOTÓN «EDITAR» DE LA WEB
      Quien tiene cuenta en el editor y, en la web, está conectado a Google Drive con ese mismo

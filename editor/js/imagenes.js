@@ -11,6 +11,7 @@ const extension = n => (/\.[a-z0-9]+$/i.exec(n) || [''])[0].toLowerCase();
 const nombre = im => (im.origen || im.src || '').split('/').pop();
 const tipo = n => 'image/' + ({ '.jpg': 'jpeg', '.jpeg': 'jpeg', '.svg': 'svg+xml' }[extension(n)] || extension(n).slice(1));
 
+export { miniatura as direccion };
 async function miniatura(im) {
     const k = im.origen || 'supuestos/' + im.src; if (urls.has(k)) return urls.get(k);
     let bytes = nuevas.get(k);

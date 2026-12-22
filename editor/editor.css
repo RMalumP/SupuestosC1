@@ -17,7 +17,7 @@ html[data-tema=oscuro] {
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body { font: 400 15px/1.5 'Public Sans', system-ui, sans-serif; font-variant-numeric: lining-nums; background: var(--fondo); color: var(--tinta); }
+body { font: 400 .9375rem/1.5 'Public Sans', system-ui, sans-serif; font-variant-numeric: lining-nums; background: var(--fondo); color: var(--tinta); }
 h1, h2, h3 { margin: 0; line-height: 1.25; }
 h1 { font: 700 1.6rem/1.2 'Playfair Display', Georgia, serif; }
 h2 { font: 700 1.2rem/1.25 'Playfair Display', Georgia, serif; }
@@ -308,6 +308,28 @@ summary { cursor: pointer; font-weight: 700; }
 .tarjeta { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; width: 100%; text-align: left; margin-bottom: 6px; padding: 10px 14px; font-weight: 400; }
 .con-fijar { display: flex; align-items: stretch; gap: 4px; margin-bottom: 6px; } .con-fijar .tarjeta { margin: 0; flex: 1; min-width: 0; } .fijar { flex: none; width: 40px; border-color: transparent; background: none; color: var(--linea2); font-size: 1.15rem; padding: 0; } .fijar[aria-pressed=true] { color: var(--ambar); }
 .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; } .filtro-chip { border-radius: 99px; padding: 5px 12px; font-size: .84rem; } .filtro-chip[aria-pressed=true], .filtro-chip[aria-pressed=true]:hover { background: var(--fuerte); border-color: var(--fuerte); color: #fff; }
+.chips.mias { margin-top: 8px; } .chips.mias .chip { border: 0; min-height: 0; background: var(--azul-claro); color: var(--enlace); }
+.salir-solo { display: none; } .concentrado .salir-solo { display: inline-flex; } .concentrado .en-supuesto .marco { grid-template-columns: minmax(0, 1fr); } .concentrado .en-supuesto .lado { display: none; } .concentrado .en-supuesto .derecha { padding-inline: max(22px, calc(50% - 400px)); }
+.compacto .fila-lista { min-height: 26px; padding-block: 2px; } .compacto .grupo-lista { padding-top: 5px; } .compacto .grupo { padding-block: 8px; } .compacto .respuestas { gap: 4px; } .compacto .escribir, .compacto .crudo { padding-block: 5px; min-height: 34px; line-height: 1.38; } .compacto .tarjeta { padding-block: 5px; } .compacto .con-fijar { margin-bottom: 3px; } .compacto .derecha { gap: 8px; }
+/* las fechas del caso, en un eje */
+.fechas summary { cursor: pointer; font-weight: 600; font-size: .9rem; padding: 6px 0; } .eje { list-style: none; margin: 6px 0 10px; padding: 0 0 0 9px; } .eje li { border-left: 2px solid var(--linea2); position: relative; padding: 2px 0 2px 18px; } .eje li:first-child { border-image: linear-gradient(transparent 50%, var(--linea2) 50%) 1; } .eje li:last-child { border-image: linear-gradient(var(--linea2) 50%, transparent 50%) 1; } .eje li:only-child { border-color: transparent; border-image: none; }
+.eje li:not(.hueco-eje)::before { content: ''; position: absolute; left: -7px; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--fuerte2); border: 2px solid var(--fondo); } .eje li.de-hecho::before { background: var(--panel) !important; border-color: var(--fuerte2) !important; } .eje li.rojo::before { background: var(--rojo) !important; } .hueco-eje { font-size: .8rem; color: var(--suave); }
+.d-ir { border: 0; background: none; padding: 4px 6px; min-height: 0; text-align: left; font: inherit; color: inherit; } .d-ir:hover { background: var(--toque); } .eje .d-ir { display: grid; gap: 1px; width: 100%; font-weight: 400; line-height: 1.4; font-size: .9rem; } .eje small { color: var(--suave); }
+/* repaso de estilo: solo se resalta lo que cambia */
+.estilo { display: grid; gap: 18px; } .estilo .resultados { max-height: none; min-height: 0; } .estilo .fila-lista { height: auto; padding-block: 6px; } .entero > span { white-space: normal; } .estilo del, .estilo ins { text-decoration: none; border-radius: 3px; padding: 0 2px; } .estilo del { background: var(--antes); } .estilo ins { background: var(--ahora); } .bien { color: var(--verde); font-weight: 600; }
+/* leer entero: una hoja, y lo mismo al imprimir */
+.hoja-leer .v-cuerpo { grid-template-columns: minmax(0, 1fr); } .hoja-leer .seg { max-width: 100%; }
+@media (max-width: 480px) { .hoja-leer .seg { display: flex; justify-self: stretch; } .hoja-leer .seg button { flex: 1 1 auto; padding-inline: 4px; font-size: .78rem; white-space: normal; } }
+@page { margin: 15mm; }
+.documento { max-width: 760px; margin: 0 auto; width: 100%; display: grid; gap: 14px; font-size: 1rem; line-height: 1.55; } .documento header { border-bottom: 2px solid var(--linea2); padding-bottom: 8px; } .documento section { gap: 6px; } .documento h2 { font-size: 1.15rem; } .documento h2 .d-ir { font-family: inherit; margin-left: -6px; } .documento h3 { font-size: .95rem; } .documento figure { margin: 6px 0; } .documento img { max-width: 100%; max-height: 420px; } .documento figcaption { font-size: .84rem; color: var(--suave); }
+.d-caso { border-left: 3px solid var(--linea2); padding-left: 14px; margin-top: 10px; } .d-bloque { margin-top: 12px; border-bottom: 1px solid var(--linea); } .v-cuerpo .d-pregunta { grid-template-columns: 2.6em minmax(0, 1fr); gap: 4px; } .d-numero { font-weight: 700; } .d-q { font-weight: 600; } .d-respuestas, .d-soluciones ol { margin: 4px 0 0; } .d-respuestas { list-style: none; padding: 0; display: grid; gap: 2px; } .d-respuestas li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 6px; padding: 2px 6px; border-radius: 5px; } .d-respuestas li.buena { background: var(--verde-fondo); font-weight: 600; } .d-marca { color: var(--verde); }
+.d-motivo { margin-top: 6px; font-size: .92rem; border-left: 2px solid var(--verde-linea); padding-left: 10px; } .d-consejo { margin-top: 4px; font-style: italic; } .d-soluciones li { margin-bottom: 8px; }
+.impresion { display: none; }
+@media print {
+    html:has(.impresion) { --tinta: #000; --suave: #444; --panel: #fff; --linea: #bbb; --linea2: #888; --verde: #1a4731; --verde-fondo: #eef6f0; --verde-linea: #7fa98c; --enlace: #000; color-scheme: light; font-size: 100% !important; } html:has(.impresion), body:has(.impresion) { height: auto; background: #fff; overflow: visible; }
+    body:has(.impresion) > :not(.impresion) { display: none !important; } .impresion { display: block; color: #000; } .impresion .documento { max-width: none; display: block; font-size: 10.5pt; } .impresion .documento > * { margin-bottom: 10pt; } .impresion section { display: block; } .impresion .d-pregunta { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); }
+    .d-q, .d-respuestas, .documento figure { break-inside: avoid; } .d-q { break-after: avoid; } .d-caso h2, .d-bloque { break-after: avoid; } .d-respuestas li.buena { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .d-soluciones { break-before: page; } .d-ir { padding: 0; }
+}
 /* lo pendiente de todos los supuestos */
 .pendiente { display: grid; gap: 16px; } .pendiente section { display: grid; gap: 4px; } .p-fila { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; padding: 8px 12px; line-height: 1.4; } .p-fila > span { display: grid; min-width: 0; } .p-fila small { color: var(--suave); } .p-icono { flex: none; width: 1.2em; text-align: center; } .p-errores, .p-impugnaciones { color: var(--rojo); } .p-dudosas { color: var(--ambar); } .p-notas { color: var(--enlace); }
 /* aciertos de los exámenes hechos */

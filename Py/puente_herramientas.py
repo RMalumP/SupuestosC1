@@ -17,10 +17,12 @@ import json
 import re
 import tempfile
 import unicodedata
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
 import datos_html as dh
+import estilo
 import estructura
 import exportar_autonomo
 import herramientas_datos as herr
@@ -106,6 +108,143 @@ def reemplazar(datos, texto, nuevo, sensible=False, solo=None):
         raise estructura.NoSePuede("No hay nada que reemplazar.")
     return {"cuantas": n, "mensaje": "%d %s. Se puede deshacer." % (
         n, "sustitución hecha" if n == 1 else "sustituciones hechas")}
+
+
+# ── repaso de estilo y reparto de las correctas ─────────────────────
+@publica
+def repaso_estilo(datos):
+    """{reglas: [[clave, rótulo, se arregla solo]], hallazgos: [{ruta, donde, regla, antes, despues}]}"""
+    return {"reglas": [[k, t, k not in estilo.A_MANO] for k, t in estilo.REGLAS.items()], "hallazgos": estilo.revisar(datos)}
+
+
+@operacion
+def corregir_estilo(datos, solo=None):
+    n = estilo.corregir(datos, solo)
+    if not n:
+        raise estructura.NoSePuede("No hay nada que corregir.")
+    return {"cuantas": n, "mensaje": "%d %s. Se puede deshacer." % (n, "texto corregido" if n == 1 else "textos corregidos")}
+
+
+# Una respuesta que habla de las demás, o una motivación que las nombra por su letra: esas no se pueden mover
+_NOMBRA = re.compile(r"\b(?:todas|ninguna|ambas|cualquiera|las (?:dos|tres))\b.{0,24}\b(?:anterior|opci|respuesta|correcta|incorrecta)"
+                     r"|\b(?:opci[oó]n|respuesta|letra|apartado)(?:es|s)?\s+(?:n\.?º\s*)?[«“\"]?[a-g1-7]\b(?![.,]?\w)|\b(?:primera|segunda|tercera|cuarta|[uú]ltima) (?:opci[oó]n|respuesta)|\b[a-g]\)? y (?:la )?[a-g]\)?\b", re.I)
+
+
+@operacion
+def repartir_correctas(datos):
+    """Cambia de sitio las respuestas de las menos preguntas posibles para que la correcta no caiga siempre en la misma letra."""
+    ps = datos["preguntas"]
+    quietas, valen = 0, []
+    cuenta = {}
+    for n, q in enumerate(ps):
+        if q.get("multiple") or len(q["correctas"]) != 1 or len(q["a"]) < 2:
+            continue
+        cuenta[q["correctas"][0]] = cuenta.get(q["correctas"][0], 0) + 1
+        textos = [herr.RE_TAG.sub("", t) for t in q["a"]]
+        if any(_NOMBRA.search(t) for t in textos) or _NOMBRA.search(herr.RE_TAG.sub("", (q.get("law") or "") + " " + (q.get("tip") or ""))):
+            quietas += 1
+        else:
+            valen.append(n)
+    movidas = 0
+    while True:
+        mejor = None
+        for n in valen:
+            c = ps[n]["correctas"][0]
+            for a in range(len(ps[n]["a"])):
+                gana = cuenta.get(c, 0) - cuenta.get(a, 0)
+                if gana > 1 and (mejor is None or gana > mejor[0]):
+                    mejor = (gana, n, c, a)
+        if not mejor:
+            break
+        _, n, c, a = mejor
+        estructura.respuesta_llevar(datos, n, c, a)
+        cuenta[c] -= 1
+        cuenta[a] = cuenta.get(a, 0) + 1
+        valen.remove(n)
+        movidas += 1
+    if not movidas:
+        raise estructura.NoSePuede("Ya están repartidas." if not quietas else
+                                   "No se pueden repartir más: %d no se tocan porque una respuesta o la motivación nombra a las otras." % quietas)
+    return {"cuantas": movidas, "mensaje": "%s: %s.%s Se puede deshacer." % (
+        "Cambiada una pregunta" if movidas == 1 else "Cambiadas %d preguntas" % movidas,
+        ", ".join("%s %d" % (dh.LETRAS[k], cuenta[k]) for k in sorted(cuenta) if cuenta[k]),
+        " %d no se tocan porque nombran a otra respuesta." % quietas if quietas else "")}
+
+
+# ── las fechas del caso ─────────────────────────────────────────────
+_MESES = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+_FECHA = re.compile(r"\b(?:(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})|(?:(\d{1,2})\.?[ºª]? de )?(%s)(?: (?:de|del)(?: año)? (\d{4}))?)\b"
+                    % "|".join(_MESES + ["setiembre"]), re.I)
+
+
+def _fechas_en(texto, anio=None):
+    """[(fecha, si trae el día, cómo está escrita, posición)]. Sin año vale el último que se ha dicho; si no hay ninguno, no cuenta."""
+    res = []
+    for m in _FECHA.finditer(texto):
+        d, mes, a, d2, nombre, a2 = m.groups()
+        if nombre:
+            nombre = nombre.lower().replace("setiembre", "septiembre")
+            mes, d, a = _MESES.index(nombre) + 1, d2, a2
+            if not d and not a:
+                continue                                        # «en marzo», «mayo»: demasiado vago
+        a = int(a) if a else anio
+        if not a:
+            continue
+        anio = a
+        try:
+            res.append((date(a, int(mes), int(d or 1)), bool(d), m.group(0), m.start()))
+        except ValueError:
+            continue
+    return res, anio
+
+
+def _frase(texto, i):
+    """La frase en la que está esa posición."""
+    a = max((texto.rfind(x, 0, i) for x in (". ", "; ", "\n")), default=-1)
+    b = min((k for k in (texto.find(x, i) for x in (". ", "; ", "\n")) if k >= 0), default=len(texto))
+    t = texto[a + 1:b].strip(" .;")
+    return t if len(t) <= 160 else t[:159].rstrip() + "…"
+
+
+@publica
+def fechas_del_caso(datos, i):
+    """La línea de tiempo del enunciado y las fechas que se nombran en sus hechos, en orden:
+    {fechas: [{fecha: AAAA-MM-DD, dia, dicho, texto, hecho, hito, rojo}], sueltas: hitos cuya fecha no se entiende}"""
+    e = datos["enunciados"][i]
+    res, sueltas, anio = [], 0, None
+    for k, t in enumerate(e.get("timeline") or []):
+        l, _ = _fechas_en(t.get("date") or "", anio)
+        if not l:
+            sueltas += 1
+            continue
+        f, dia, _dicho, _p = l[0]
+        anio = f.year
+        res.append({"fecha": f.isoformat(), "dia": dia, "dicho": t["date"], "texto": herr.RE_TAG.sub("", t.get("text") or ""),
+                    "hecho": None, "hito": k, "rojo": bool(t.get("red"))})
+    puestas = {x["fecha"] for x in res}
+    anio = None
+    for k, h in enumerate(e.get("factBlocks") or []):
+        for par in h.get("paragraphs") or []:
+            t = herr.RE_TAG.sub("", par).replace("&nbsp;", " ")
+            l, anio = _fechas_en(t, anio)
+            for f, dia, dicho, p in l:
+                if f.isoformat() not in puestas:
+                    puestas.add(f.isoformat())
+                    res.append({"fecha": f.isoformat(), "dia": dia, "dicho": dicho, "texto": _frase(t, p), "hecho": k, "hito": None, "rojo": False})
+    return {"fechas": sorted(res, key=lambda x: x["fecha"]), "sueltas": sueltas}
+
+
+@operacion
+def hitos_de_fechas(datos, i):
+    """Pasa a la línea de tiempo las fechas de los hechos que aún no están en ella."""
+    l = [x for x in fechas_del_caso(datos, i)["fechas"] if x["hito"] is None]
+    if not l:
+        raise estructura.NoSePuede("No hay fechas nuevas en los hechos.")
+    linea = datos["enunciados"][i]["timeline"]
+    for x in l:
+        a, m, d = x["fecha"].split("-")
+        linea.append({"date": "%s/%s/%s" % (d, m, a) if x["dia"] else "%s de %s" % (_MESES[int(m) - 1], a), "text": x["texto"], "red": False, "hidden": False})
+    return {"mensaje": "%s a la línea de tiempo. Repasa los textos: salen en la web." % ("Pasada una fecha" if len(l) == 1 else "Pasadas %d fechas" % len(l))}
 
 
 # ── importar, exportar, plantillas y copiar ─────────────────────────
@@ -473,6 +612,9 @@ def falladas(csv, datos):
 
 
 # ── lo que queda por mirar, en todos los supuestos ──────────────────
+_ETIQUETA = re.compile(r"(?<!\S)#([\w-]{2,30})")          # las etiquetas propias van en la nota: «Mirar el plazo #difícil»
+
+
 @publica
 def pendientes(impugnadas="", estados=None, examenes="", notas=None):
     """Lo que hay que mirar en cada supuesto guardado: errores, impugnaciones, preguntas dudosas y notas.
@@ -480,7 +622,7 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
     impugnadas, examenes   las hojas de Google, o "" si no se han podido bajar
     estados                lo que ya se ha decidido: {clave: {estado}}
     notas                  {supuesto: {id: {q, n, nota…}}}
-    → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas: [{n, texto…}]}}"""
+    → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas | etiquetas: [{n, texto…}]}}"""
     abierta = lambda clave: ((estados or {}).get(clave) or {}).get("estado", "pendiente") == "pendiente"   # noqa: E731
     normas, res = _normas(), {}
     for f, d in _todos():
@@ -493,7 +635,9 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
             "errores": [{"n": h.pregunta, "texto": h.texto} for h in revision.errores(hallazgos)],
             "dudosas": [{"n": x["n"], "clave": x["clave"], "texto": x["marcada"], "veces": x["veces"], "fallos": x["fallos"], "aciertos": x["aciertos"]}
                         for x in dudosas if x["dudosa"] and abierta(x["clave"])],
-            "notas": [{"n": donde[k], "texto": x.get("nota", ""), "quien": x.get("quien", "")} for k, x in l.items()],
+            "notas": [{"n": donde[k], "texto": _ETIQUETA.sub("", x.get("nota", "")).strip(), "quien": x.get("quien", "")}
+                      for k, x in l.items() if _ETIQUETA.sub("", x.get("nota", "")).strip()],
+            "etiquetas": [{"n": donde[k], "texto": t.lower()} for k, x in l.items() for t in _ETIQUETA.findall(x.get("nota", ""))],
             "impugnaciones": []}
     for x in impugnaciones(impugnadas) if impugnadas else []:
         if x["ruta"] in res and abierta(x["clave"]):
