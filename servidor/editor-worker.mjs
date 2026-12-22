@@ -25,7 +25,7 @@
      REPO           (texto)   usuario/repositorio
      ORIGENES       (texto)   webs desde las que se puede usar, separadas por comas
      GOOGLE_CLIENT_ID (texto, opcional) solo si cambia el «clientId» de config/sync-config.js
-     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar y los intentos fallidos. Sin él solo entra la maestra
+     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar, lo programado, las plantillas propias y los intentos fallidos. Sin él solo entra la maestra
    Pasos completos en servidor/LEEME-EDITOR.md.
 
    Rutas (todas menos «/», «/editor» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
@@ -38,7 +38,7 @@
      GET  /arbol?ref=rama  (o ?commit=…)  → {commit, archivos: {ruta: [huella, tamaño]}}
      GET  /blob?sha=…                  → el archivo con esa huella
      POST /blob      {content, encoding:"base64"}  → {sha}     (imágenes)
-     GET  /historial?ruta=…&ref=…&pagina=1  → [{commit, fecha, mensaje}]
+     GET  /historial?ruta=…&ref=…&pagina=1  → [{commit, fecha, mensaje}]     («ruta=supuestos», lo de todos)
      GET  /contenido?ruta=…&commit=…   → el archivo tal como estaba en ese momento
      POST /subir     {rama, padre, mensaje, cambios: [{ruta, texto | sha | borrar}]}  → {commit, enlace}
    Solo quien manda sus cambios a la maestra («propone»); /estado le da además su «envio»:
@@ -66,6 +66,14 @@
    La legislación consolidada del BOE (el navegador no puede pedírsela), tal cual la da su servicio de datos abiertos:
      GET  /boe?norma=BOE-A-…           → XML con sus bloques (artículos, disposiciones) y cuándo cambió cada uno
      GET  /boe?norma=BOE-A-…&bloque=…  → XML con ese bloque en todas sus versiones
+   Publicar a una hora (maestra y quien publica directo). Lo saca el reloj: un «Cron Trigger» que llama a este servidor cada 10 minutos:
+     GET  /programadas                 → {reloj, programadas: [{id, cuando, mensaje, archivos, estado, motivo, nombre, mia, …}]}   («reloj»: última vez que sonó, o null)
+     POST /programar/archivo?id=…&sha=…  {content, encoding}  → {sha}
+     POST /programar         {id, cuando, mensaje, version, cambios: [{ruta, sha, base}]}  → la ficha
+     POST /programar/hora    {id, cuando}            POST /programar/quitar  {id}
+   Plantillas propias (un enunciado, un bloque o una pregunta guardados para otra vez). Las ven todos los que tienen cuenta:
+     GET  /plantillas                  → {plantillas: [{id, que, titulo, detalle, nombre, mia, fecha}]}      GET /plantillas?id=…  → su contenido
+     POST /plantillas        {id, que, titulo, detalle, datos}      POST /plantillas/quitar  {id}
 ════════════════════════════════════════════════════════════════ */
 const API = 'https://api.github.com';
 const SESION_CORTA = 12 * 3600, SESION_LARGA = 30 * 24 * 3600;      // segundos
@@ -386,7 +394,7 @@ async function comparar(env, persona, rama) {
 
 async function historial(env, persona, q) {
     const ruta = q.get('ruta'), ref = await ramaValida(env, persona, q.get('ref')), pagina = Math.max(1, Math.min(50, parseInt(q.get('pagina'), 10) || 1));
-    if (!permitida(ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede consultar desde el editor.');
+    if (ruta !== 'supuestos' && !permitida(ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede consultar desde el editor.');
     const j = await githubJson(env, '/commits?' + new URLSearchParams({ path: ruta, sha: ref, per_page: '20', page: String(pagina) }));
     return j.map(c => ({ commit: c.sha, fecha: c.commit.committer.date, mensaje: c.commit.message.split('\n')[0].slice(0, 200) }));
 }
@@ -418,12 +426,16 @@ async function subir(req, env, persona) {
     }
     const desde = actual || await cabeza(env, publicada);      // una rama del día nueva sale de la publicada
     if (desde !== b.padre) throw new Fallo(409, 'ha_cambiado', 'La rama «' + rama + '» ha cambiado en GitHub mientras tanto.', { commit: desde });
-    const base = await githubJson(env, '/git/commits/' + b.padre);
-    const nuevo = entradas.length ? await githubJson(env, '/git/trees', { metodo: 'POST', cuerpo: { base_tree: base.tree.sha, tree: entradas } }) : base.tree;
+    return confirmar(env, persona, { rama, publicada, nueva: !actual, padres, mensaje, entradas });
+}
+/* El commit encima de padres[0] y la rama puesta en él, si nadie la ha movido entretanto */
+async function confirmar(env, persona, { rama, publicada, nueva, padres, mensaje, entradas }) {
+    const base = await githubJson(env, '/git/commits/' + padres[0]);
+    const arbol = entradas.length ? await githubJson(env, '/git/trees', { metodo: 'POST', cuerpo: { base_tree: base.tree.sha, tree: entradas } }) : base.tree;
     const enlace = 'https://github.com/' + env.REPO.trim() + (rama === publicada ? '/commits/' + rama : '/compare/' + publicada + '...' + rama + '?expand=1');
-    if (nuevo.sha === base.tree.sha && padres.length === 1) return { commit: b.padre, rama, enlace, sinCambios: true };
-    const c = await githubJson(env, '/git/commits', { metodo: 'POST', cuerpo: { message: mensaje + (persona.maestra ? '' : '\n\nEditor: ' + persona.nombre), tree: nuevo.sha, parents: padres } });
-    const r = actual
+    if (arbol.sha === base.tree.sha && padres.length === 1) return { commit: padres[0], rama, enlace, sinCambios: true };
+    const c = await githubJson(env, '/git/commits', { metodo: 'POST', cuerpo: { message: mensaje + (persona.maestra ? '' : '\n\nEditor: ' + persona.nombre), tree: arbol.sha, parents: padres } });
+    const r = !nueva
         ? await github(env, '/git/refs/heads/' + rama.split('/').map(encodeURIComponent).join('/'), { metodo: 'PATCH', cuerpo: { sha: c.sha, force: false }, tolera: [409, 422] })
         : await github(env, '/git/refs', { metodo: 'POST', cuerpo: { ref: 'refs/heads/' + rama, sha: c.sha }, tolera: [409, 422] });
     if (!r.ok) throw new Fallo(409, 'ha_cambiado', 'La rama «' + rama + '» ha cambiado en GitHub mientras tanto, o está protegida.');
@@ -585,6 +597,132 @@ async function boe(q, cors) {
     return new Response(t, { status: 200, headers: Object.assign({ 'Content-Type': 'application/xml; charset=utf-8' }, CABECERAS, cors) });
 }
 
+/* ───────── publicar a una hora ─────────
+     p:ID         la ficha: cuándo, qué archivos (con su huella y la que tenían en la web al programarlo) y de quién es
+     b:ID:HUELLA  cada archivo, ya en la forma en que lo pide GitHub: al sacarlo solo hay que pasárselo
+     reloj        la última vez que sonó el Cron Trigger; así el editor sabe si está puesto
+   Si al llegar la hora la web ha cambiado en lo mismo, no se pisa: la ficha queda como fallida, con el motivo.
+   El menú es la excepción: cambia con cada supuesto, así que se juntan sus líneas. */
+const ID = /^[a-z0-9]{10,24}$/, MENU = 'datos/supuestos-datos.js', DIA = 86400, MAX_PROGRAMADO = 180 * DIA, MAX_ARCHIVOS = 30, MAX_ESPERA = 30;
+const nombreDe = ruta => ruta === MENU ? 'el menú de inicio' : ruta === 'datos/normas-datos.js' ? 'las normas' : '«' + ruta.split('/').pop().replace(/\.html$/, '') + '»';
+function puedeProgramar(env, persona) { conAlmacen(env); if (!persona.directo) throw new Fallo(403, 'permiso', 'Tu cuenta no publica directo en la web, así que no puede programar.'); }
+function horaValida(cuando) {
+    if (!Number.isFinite(cuando) || cuando < Date.now() - 60000) throw new Fallo(400, 'hora', 'Esa hora ya ha pasado.');
+    if (cuando > Date.now() + MAX_PROGRAMADO * 1000) throw new Fallo(400, 'hora', 'Es demasiado lejos: como mucho, dentro de seis meses.');
+    return Math.round(cuando);
+}
+const guardarFicha = (env, f, dias) => env.ALMACEN.put('p:' + f.id, JSON.stringify(f), Object.assign({ metadata: { cuando: f.cuando, estado: f.estado } }, dias ? { expirationTtl: dias * DIA } : {}));
+async function fichas(env, filtro) {
+    const claves = []; for (let cursor; ;) { const l = await env.ALMACEN.list({ prefix: 'p:', cursor }); claves.push(...l.keys); if (l.list_complete || !l.cursor) break; cursor = l.cursor; }
+    return (await Promise.all(claves.filter(k => k.metadata && (!filtro || filtro(k.metadata))).map(k => env.ALMACEN.get(k.name, 'json')))).filter(Boolean).sort((a, b) => a.cuando - b.cuando);
+}
+const suFicha = (persona, f) => persona.maestra || f.correo === persona.correo;
+const comoFicha = (persona, f) => ({ id: f.id, cuando: f.cuando, mensaje: f.mensaje, archivos: f.cambios.map(c => c.ruta), estado: f.estado, motivo: f.motivo, nombre: f.nombre, mia: suFicha(persona, f), commit: f.commit, version: f.numero });
+const quitarBultos = (env, f) => Promise.all([...new Set(f.cambios.map(c => c.sha).filter(Boolean))].map(s => env.ALMACEN.delete('b:' + f.id + ':' + s)));
+
+async function programadas(env, persona) {
+    conAlmacen(env); const [l, reloj] = await Promise.all([fichas(env), env.ALMACEN.get('reloj')]);
+    return { reloj: +reloj || null, programadas: l.map(f => comoFicha(persona, f)) };
+}
+async function programarArchivo(req, env, persona, q) {
+    puedeProgramar(env, persona); const id = q.get('id') || '', sha = q.get('sha') || '', cuerpo = await req.arrayBuffer();
+    if (!ID.test(id) || !HUELLA.test(sha)) throw new Fallo(400, 'huella', 'Falta la huella del archivo.');
+    if (cuerpo.byteLength > MAX_IMAGEN * 1.4) throw new Fallo(413, 'grande', 'El archivo pesa demasiado (máximo 8 MB).');
+    await env.ALMACEN.put('b:' + id + ':' + sha, cuerpo, { metadata: { tam: cuerpo.byteLength }, expirationTtl: MAX_PROGRAMADO * 2 }); return { sha };
+}
+async function programar(env, persona, b) {
+    puedeProgramar(env, persona); const mensaje = String(b.mensaje || '').trim().slice(0, 300), l = b.cambios, vistas = new Set();
+    if (!ID.test(b.id || '')) throw new Fallo(400, 'id', 'No se entiende la petición.');
+    if (!mensaje) throw new Fallo(400, 'mensaje', 'Falta el mensaje que describe el cambio.');
+    if (!Array.isArray(l) || !l.length) throw new Fallo(400, 'cambios', 'No hay cambios que programar.');
+    if (l.length > MAX_ARCHIVOS) throw new Fallo(400, 'cambios', 'Son demasiados archivos para programarlos juntos (máximo ' + MAX_ARCHIVOS + ').');
+    for (const c of l) {
+        if (!c || !permitida(c.ruta) || c.ruta === 'config/version.js' || vistas.has(c.ruta)) throw new Fallo(400, 'ruta', 'Ese archivo no se puede programar desde el editor: ' + String(c && c.ruta).slice(0, 100));
+        if (![c.sha, c.base].every(h => h === null || HUELLA.test(h || '')) || c.sha === c.base) throw new Fallo(400, 'huella', 'Falta la huella del archivo.'); vistas.add(c.ruta);
+    }
+    const cuando = horaValida(b.cuando), antes = await fichas(env, m => m.estado === 'espera'); if (antes.some(f => f.id === b.id)) throw new Fallo(400, 'id', 'Eso ya está programado.');
+    if (antes.length >= MAX_ESPERA) throw new Fallo(400, 'muchas', 'No caben más de ' + MAX_ESPERA + ' publicaciones programadas a la vez.');
+    const f = { id: b.id, cuando, mensaje, version: b.version !== false, cambios: l.map(c => ({ ruta: c.ruta, sha: c.sha, base: c.base })), correo: persona.correo, maestra: persona.maestra, nombre: persona.nombre, creada: Date.now(), estado: 'espera' };
+    await guardarFicha(env, f); return comoFicha(persona, f);
+}
+async function laFicha(env, persona, id) {
+    puedeProgramar(env, persona); const f = ID.test(id || '') && await env.ALMACEN.get('p:' + id, 'json');
+    if (!f) throw new Fallo(404, 'no_existe', 'Eso ya no está programado.'); if (!suFicha(persona, f)) throw new Fallo(403, 'permiso', 'Lo programó otra persona.'); return f;
+}
+async function cambiarHora(env, persona, b) {
+    const f = await laFicha(env, persona, b.id); if (f.estado !== 'espera') throw new Fallo(409, 'ha_cambiado', 'Eso ya no está esperando.');
+    f.cuando = horaValida(b.cuando); await guardarFicha(env, f); return comoFicha(persona, f);
+}
+async function quitarProgramada(env, persona, b) { const f = await laFicha(env, persona, b.id); await env.ALMACEN.delete('p:' + f.id); await quitarBultos(env, f); return { quitada: f.id }; }
+
+/* El menú cambiado en dos sitios: una línea por supuesto. → el texto junto, o null si los dos han tocado lo mismo */
+export function juntarMenu(base, suyo, mio) {
+    const partir = t => {
+        const a = t.indexOf('// >>> SUPUESTOS'), z = t.indexOf('// <<< SUPUESTOS'); if (a < 0 || z < a) return null;
+        const l = t.slice(a, z).split('\n'), es = l.map(x => (/^\s*\{.*"archivo":\s*"([\w-]+)".*\},?\s*$/.exec(x) || [])[1]), p = es.findIndex(Boolean), u = es.length - 1 - [...es].reverse().findIndex(Boolean);
+        if (p < 0 || es.slice(p, u + 1).some(x => !x) || new Set(es.slice(p, u + 1)).size !== u - p + 1) return null;
+        return { antes: t.slice(0, a) + l.slice(0, p).join('\n'), despues: l.slice(u + 1).join('\n') + t.slice(z), orden: es.slice(p, u + 1), filas: new Map(l.slice(p, u + 1).map((x, k) => [es[p + k], x.replace(/,?\s*$/, '')])) };
+    };
+    const [b, s, m] = [base, suyo, mio].map(partir); if (!b || !s || !m) return null; let choca = false;
+    const elegir = (x, y, z) => { if (z === x || z === y) return y; if (y === x) return z; choca = true; return y; };      // lo de partida, lo de la web y lo mío
+    const antes = elegir(b.antes, s.antes, m.antes), despues = elegir(b.despues, s.despues, m.despues), filas = new Map();
+    for (const k of new Set([...s.orden, ...m.orden, ...b.orden])) { const v = elegir(b.filas.get(k), s.filas.get(k), m.filas.get(k)); if (v !== undefined) filas.set(k, v); }
+    if (choca) return null;
+    const comunes = b.orden.filter(k => m.filas.has(k)), movi = m.orden.filter(k => b.filas.has(k)).join() !== comunes.join(), [guia, otra] = movi ? [m.orden, s.orden] : [s.orden, m.orden], orden = guia.filter(k => filas.has(k));
+    otra.forEach((k, i) => { if (!filas.has(k) || orden.includes(k)) return; const previo = otra.slice(0, i).reverse().find(x => orden.includes(x)); orden.splice(previo ? orden.indexOf(previo) + 1 : 0, 0, k); });
+    return antes + '\n' + orden.map(k => filas.get(k)).join(',\n') + '\n' + despues;
+}
+const textoDeBlob = async (env, sha) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(await (await github(env, '/git/blobs/' + sha, { crudo: true })).arrayBuffer());      // el menú empieza con una marca que hay que respetar
+async function sacar(env, f) {
+    const persona = f.maestra ? maestra(env) : await leerCuenta(env, f.correo).then(c => c && c.activa ? comoPersona(c) : null);
+    if (!persona || !persona.directo) throw new Fallo(403, 'permiso', 'La cuenta que lo programó ya no puede publicar en la web.');
+    const publicada = await principal(env), padre = await cabeza(env, publicada), hay = (await arbol(env, persona, publicada, padre)).archivos, entradas = [], alli = r => (hay[r] || [null])[0], nueva = { path: '', mode: '100644', type: 'blob' };
+    const chocan = f.cambios.filter(c => alli(c.ruta) !== c.sha && alli(c.ruta) !== c.base && !(c.ruta === MENU && c.sha && c.base && alli(c.ruta)));
+    if (chocan.length) throw new Fallo(409, 'choca', 'Después de programarlo ha cambiado en la web ' + chocan.map(c => nombreDe(c.ruta)).join(', ') + '. No se ha publicado nada para no pisarlo.');
+    for (const c of f.cambios) {
+        const w = alli(c.ruta); if (w === c.sha) continue; if (!c.sha) { entradas.push(Object.assign({}, nueva, { path: c.ruta, sha: null })); continue; }
+        const cuerpo = await env.ALMACEN.get('b:' + f.id + ':' + c.sha, 'arrayBuffer'); if (!cuerpo) throw new Fallo(404, 'falta_archivo', 'No se encuentra ' + nombreDe(c.ruta) + ' en el servidor.');
+        if (w !== c.base) {
+            const texto = juntarMenu(await textoDeBlob(env, c.base), await textoDeBlob(env, w), JSON.parse(dec.decode(cuerpo)).content); if (!texto) throw new Fallo(409, 'choca', 'El menú de inicio ha cambiado en la web en lo mismo. No se ha publicado nada para no pisarlo.');
+            entradas.push(Object.assign({}, nueva, { path: c.ruta, content: texto })); continue;
+        }
+        const { sha } = await githubJson(env, '/git/blobs', { metodo: 'POST', cuerpo }); if (sha !== c.sha) throw new Fallo(409, 'falta_archivo', 'El archivo ' + nombreDe(c.ruta) + ' no llegó bien al servidor.');
+        entradas.push(Object.assign({}, nueva, { path: c.ruta, sha }));
+    }
+    let numero; if (!entradas.length) return { commit: padre };
+    if (f.version && alli('config/version.js')) {
+        const t = await textoDeBlob(env, alli('config/version.js')), x = t.replace(/(SUPC1_VERSION\s*=\s*")v(\d+)\.(\d+)(")/, (_, a, m, n, z) => a + (numero = 'v' + m + '.' + (+n + 1)) + z); if (numero) entradas.push(Object.assign({}, nueva, { path: 'config/version.js', content: x }));
+    }
+    return Object.assign(await confirmar(env, persona, { rama: publicada, publicada, nueva: false, padres: [padre], mensaje: f.mensaje, entradas }), { numero });
+}
+/* Cada vez que suena el reloj. Lo que falla porque GitHub no contesta se intenta otra vez durante seis horas */
+async function sonar(env) {
+    const ahora = Date.now(); if (ahora - (+await env.ALMACEN.get('reloj') || 0) > 50 * 60000) await env.ALMACEN.put('reloj', String(ahora)); let gastadas = 0;
+    for (const f of await fichas(env, m => m.estado === 'espera' && m.cuando <= ahora)) {
+        const cuestan = f.cambios.filter(c => c.sha).length + 12; if (gastadas && gastadas + cuestan > 48) break; gastadas += cuestan;      // Cloudflare deja 50 peticiones cada vez: lo demás, en la siguiente
+        try { const r = await sacar(env, f); await guardarFicha(env, Object.assign(f, { estado: 'hecha', hecha: Date.now(), commit: r.commit, numero: r.numero }), 60); await quitarBultos(env, f); }
+        catch (e) { if (['choca', 'permiso', 'falta_archivo'].includes(e.codigo) || ahora - f.cuando > 6 * 3600000) await guardarFicha(env, Object.assign(f, { estado: 'fallo', motivo: e instanceof Fallo ? e.message : 'Ha fallado el servidor.' }), 60); }
+    }
+}
+
+/* ───────── plantillas propias ─────────  t:ID, con el título y de quién es en la ficha */
+const MAX_PLANTILLA = 600000, MAX_PLANTILLAS = 200, QUE = ['enunciado', 'bloque', 'pregunta'];
+async function listarPlantillas(env, persona) {
+    conAlmacen(env); const l = await env.ALMACEN.list({ prefix: 't:' });
+    return { plantillas: l.keys.filter(k => k.metadata).map(k => { const { c, ...m } = k.metadata; return Object.assign({ id: k.name.slice(2), mia: persona.maestra || c === persona.alias }, m); }).sort((a, b) => b.fecha - a.fecha) };
+}
+async function unaPlantilla(env, id) { conAlmacen(env); const x = ID.test(id) && await env.ALMACEN.get('t:' + id, 'json'); if (!x) throw new Fallo(404, 'no_existe', 'Esa plantilla ya no está.'); return x; }
+async function ponerPlantilla(env, persona, b) {
+    const { plantillas: l } = await listarPlantillas(env, persona), titulo = recortar(b.titulo, 200);
+    if (!ID.test(b.id || '') || !QUE.includes(b.que) || !b.datos || typeof b.datos !== 'object') throw new Fallo(400, 'plantilla', 'No se entiende la plantilla.'); if (!titulo) throw new Fallo(400, 'titulo', 'Ponle un nombre a la plantilla.');
+    if (l.some(x => x.id === b.id)) throw new Fallo(400, 'plantilla', 'Esa plantilla ya está guardada.'); if (l.length >= MAX_PLANTILLAS) throw new Fallo(400, 'muchas', 'No caben más de ' + MAX_PLANTILLAS + ' plantillas. Quita alguna.');
+    await env.ALMACEN.put('t:' + b.id, JSON.stringify(b.datos), { metadata: { que: b.que, titulo, detalle: recortar(b.detalle, 200), nombre: persona.nombre || 'Maestra', c: persona.alias, fecha: Date.now() } }); return { id: b.id };
+}
+async function quitarPlantilla(env, persona, b) {
+    const x = (await listarPlantillas(env, persona)).plantillas.find(y => y.id === b.id); if (!x) throw new Fallo(404, 'no_existe', 'Esa plantilla ya no está.');
+    if (!x.mia) throw new Fallo(403, 'permiso', 'Esa plantilla es de otra persona.'); await env.ALMACEN.delete('t:' + b.id); return { quitada: b.id };
+}
+
 async function atender(req, env, url, cors) {
     const ruta = url.pathname, q = url.searchParams, metodo = req.method;
     const falta = faltaConfiguracion(env);
@@ -630,12 +768,19 @@ async function atender(req, env, url, cors) {
     if (ruta === '/notas' && metodo === 'POST') return json(await ponerNotas(env, persona, await leerJson(req, 65536)), 200, cors);
     if (ruta === '/boe' && metodo === 'GET') return boe(q, cors);
     if (ruta === '/detalle' && metodo === 'GET') return json(await detalle(env), 200, cors);
+    if (metodo === 'GET' && ruta === '/programadas') return json(await programadas(env, persona), 200, cors);
+    if (metodo === 'POST' && ruta === '/programar/archivo') return json(await programarArchivo(req, env, persona, q), 200, cors);
+    const que = metodo === 'POST' && { '/programar': programar, '/programar/hora': cambiarHora, '/programar/quitar': quitarProgramada, '/plantillas': ponerPlantilla, '/plantillas/quitar': quitarPlantilla }[ruta];
+    if (que) return json(await que(env, persona, await leerJson(req, MAX_PLANTILLA)), 200, cors);
+    if (metodo === 'GET' && ruta === '/plantillas') return json(q.has('id') ? await unaPlantilla(env, q.get('id')) : await listarPlantillas(env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/blob') return json(await subirImagen(req, env), 200, cors);
     throw new Fallo(404, 'ruta', 'Esa dirección no existe.');
 }
 
 export default {
+    /* El reloj (Settings → Triggers → Cron Triggers): saca lo programado cuya hora ha llegado */
+    async scheduled(suceso, env) { if (env.ALMACEN && !faltaConfiguracion(env).length) await sonar(env); },
     async fetch(req, env) {
         const url = new URL(req.url);
         if (req.method === 'GET' && url.pathname === '/') {

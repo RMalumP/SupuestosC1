@@ -43,11 +43,12 @@ export async function guardarSolo() {
 }
 alCambiar(() => { clearTimeout(esperaSolo); if (doc.sucio && seGuardaSolo()) esperaSolo = setTimeout(guardarSolo, ESPERA); });
 
+export const cuandoSale = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\.(?=,)/, '');
 /* ───────── lista de supuestos (al entrar y en «Abrir») ───────── */
 export async function lista(alElegir, alBuscar) {
     const [todos, borradores] = await Promise.all([py.llamar('supuestos'), almacen.todos('borradores')]);
     const sitio = h('div.supuestos'), conBorrador = new Set(borradores.map(b => b.clave)), nuevo = borradores.find(b => !b.ruta);
-    const manda = !!proyecto.p.quien.propone, SITUACION = { pendiente: manda ? 'Sin enviar' : 'Sin publicar', subido: manda ? 'Enviados a revisión' : 'Para revisar', mirar: 'Con algo que mirar' }, filtros = h('div.filtros', { role: 'group', 'aria-label': 'Ver solo' }); let ultima = '', solo = null;
+    const manda = !!proyecto.p.quien.propone, SITUACION = { pendiente: manda ? 'Sin enviar' : 'Sin publicar', subido: manda ? 'Enviados a revisión' : 'Para revisar', programado: 'Programados', mirar: 'Con algo que mirar' }, filtros = h('div.filtros', { role: 'group', 'aria-label': 'Ver solo' }); let ultima = '', solo = null;
     const esta = (x, k) => k === 'mirar' ? pendiente.cuantosDe(x.ruta) > 0 : proyecto.estadoDe(x.ruta) === k;
     const fijar = x => { const l = prefs.leer('fijados', []), y = l.includes(x.ruta); prefs.poner('fijados', y ? l.filter(r => r !== x.ruta) : l.concat(x.ruta)); pintar(ultima); const b = sitio.querySelector('[data-fijar="' + x.ruta + '"]'); if (b) b.focus(); estado(y ? 'Ya no está fijado.' : 'Fijado arriba, en este navegador.'); };
     const pintar = q => {
@@ -59,7 +60,7 @@ export async function lista(alElegir, alBuscar) {
             [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
                 const e = proyecto.estadoDe(x.ruta);
                 return h('div.con-fijar', h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), x.ref && h('span.menudo', x.ref),
-                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), pendiente.etiquetas(x.ruta))),
+                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), e === 'programado' && h('span.chip.subido', 'sale el ' + cuandoSale(proyecto.programadoDe(x.ruta).cuando)), pendiente.etiquetas(x.ruta))),
                     boton(fijos.includes(x.ruta) ? '★' : '☆', () => fijar(x), { clase: 'fijar', 'data-fijar': x.ruta, 'aria-pressed': String(fijos.includes(x.ruta)), 'aria-label': (fijos.includes(x.ruta) ? 'Quitar de arriba «' : 'Fijar arriba «') + x.titulo + '»', title: fijos.includes(x.ruta) ? 'Quitar de arriba' : 'Fijar arriba' }));
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };

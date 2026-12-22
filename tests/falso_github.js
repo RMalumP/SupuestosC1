@@ -61,7 +61,8 @@ function crearGitHub(opciones) {
             }
             if (r === '/commits') {
                 const lista = []; let s = refs.get(u.searchParams.get('sha')); const p = u.searchParams.get('path');
-                while (s) { const c = commits.get(s), padre = c.padres[0], antes = padre && arboles.get(commits.get(padre).arbol)[p]; if (arboles.get(c.arbol)[p] !== antes) lista.push({ sha: s, commit: { message: c.mensaje, committer: { date: c.fecha } } }); s = padre; }
+                const de = x => { const y = arboles.get(commits.get(x).arbol); return y[p] || JSON.stringify(Object.entries(y).filter(([r]) => r.startsWith(p + '/')).sort()); };      // un archivo o una carpeta
+                while (s) { const c = commits.get(s), padre = c.padres[0]; if (padre ? de(s) !== de(padre) : arboles.get(c.arbol)[p] || de(s) !== '[]') lista.push({ sha: s, commit: { message: c.mensaje, committer: { date: c.fecha } } }); s = padre; }
                 const n = +u.searchParams.get('per_page'), k = +u.searchParams.get('page'); return json(lista.slice((k - 1) * n, k * n));
             }
         }
@@ -92,7 +93,7 @@ function crearAlmacen() {
     return {
         m, fichas, get: async (k, tipo) => leer(k, tipo), delete: async k => { m.delete(k); fichas.delete(k); },
         getWithMetadata: async k => ({ value: leer(k), metadata: fichas.get(k) || null }),
-        put: async (k, v, o) => { const f = o && o.metadata; if (f && Buffer.byteLength(JSON.stringify(f)) > 1024) throw new Error('metadata de más de 1024 bytes'); m.set(k, ArrayBuffer.isView(v) ? Buffer.from(v) : String(v)); if (f) fichas.set(k, JSON.parse(JSON.stringify(f))); else fichas.delete(k); },
+        put: async (k, v, o) => { const f = o && o.metadata; if (f && Buffer.byteLength(JSON.stringify(f)) > 1024) throw new Error('metadata de más de 1024 bytes'); m.set(k, ArrayBuffer.isView(v) || v instanceof ArrayBuffer ? Buffer.from(v) : String(v)); if (f) fichas.set(k, JSON.parse(JSON.stringify(f))); else fichas.delete(k); },
         list: async o => { const todas = [...m.keys()].filter(k => k.startsWith(o.prefix)).sort(), i = +(o.cursor || 0), n = 1000, fin = i + n >= todas.length; return { keys: todas.slice(i, i + n).map(name => Object.assign({ name }, fichas.has(name) && { metadata: fichas.get(name) })), list_complete: fin, cursor: fin ? undefined : String(i + n) }; }
     };
 }

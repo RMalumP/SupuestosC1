@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import servidor from '../servidor/editor-worker.mjs';
+import servidor, { juntarMenu } from '../servidor/editor-worker.mjs';
 const requerir = createRequire(import.meta.url), { crearGitHub, crearAlmacen } = requerir('./falso_github.js'), { crearGoogle } = requerir('./falso_google.js'), { crearBoe } = requerir('./falso_boe.js');
 
 const ORIGEN = 'https://web.test', JEFA = 'jefa@correo.test', CLAVE = 'una clave bien larga', VERSION = 'self.SUPC1_VERSION = "v1.1";\n';
@@ -359,4 +359,71 @@ test('detalle de los exámenes: solo la pestaña que dice la configuración', as
     const conf = h => 'window.X = { sheetId: "HOJA_1", hojaImpugnaciones: "Impugnaciones"' + h + ' };', s = montar(); await s.entrar(); s.gh.hoja = 'Tiempo,Nombre supuesto,Pregunta 1\nx,y,Correcta: a\n';
     s.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf('') }); assert.equal((await s.pedir('GET', '/detalle')).j.error, 'sin_hoja');
     s.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf(', hojaDetalle: "Detalle"') }); assert.match((await s.pedir('GET', '/detalle')).j.csv, /Pregunta 1/); assert.match(s.gh.peticiones.filter(x => /docs\.google/.test(x)).pop(), /HOJA_1.*sheet=Detalle/);
+});
+
+/* ── publicar a una hora ── */
+const MENU = 'datos/supuestos-datos.js', fila = (a, titulo) => '  {"seccion": "temas", "archivo": "' + a + '", "titulo": "' + (titulo || a) + '"}';
+const menu = (...filas) => '\ufeff// el menú\n  // >>> SUPUESTOS: una línea por supuesto\n  var SUPUESTOS = [\n' + filas.join(',\n') + '\n  ];\n  // <<< SUPUESTOS\n// fin\n';
+const suena = s => servidor.scheduled({}, s.env), HORA = 3600000;
+async function enUnaHora(fn, cuanto) { const ahora = Date.now, d = cuanto || HORA + 60000; Date.now = () => ahora() + d; try { return await fn(); } finally { Date.now = ahora; } }
+async function programar(s, id, archivos, mas) {
+    const cambios = [];
+    for (const [ruta, texto, base] of archivos) { const sha = texto === null ? null : s.gh.huella(texto); if (sha) assert.equal((await s.pedir('POST', '/programar/archivo?id=' + id + '&sha=' + sha, { content: texto, encoding: 'utf-8' })).estado, 200); cambios.push({ ruta, sha, base: base === undefined ? (s.gh.archivos(PRINCIPAL)[ruta] || null) : base }); }
+    return s.pedir('POST', '/programar', Object.assign({ id, cuando: Date.now() + HORA, mensaje: 'Lo del viernes', cambios }, mas));
+}
+const lasProgramadas = async s => (await s.pedir('GET', '/programadas')).j;
+const conMenu = s => { s.gh.cambiar(PRINCIPAL, { [MENU]: menu(fila('supuesto_1'), fila('supuesto_2')) }); return s; };
+
+test('publicar a una hora: no sale antes, sale a su hora con la versión subida y queda apuntado', async () => {
+    const s = conMenu(montar({ ALMACEN: crearAlmacen() })); await s.entrar(); const antes = cabeza(s);
+    assert.equal((await lasProgramadas(s)).reloj, null);
+    assert.equal((await programar(s, 'abcdefghij1', [['supuestos/supuesto_9.html', HTML + 'ñ9'], ['supuestos/supuesto_1.html', null], [MENU, menu(fila('supuesto_9'), fila('supuesto_2'))]])).estado, 200);
+    await suena(s); assert.equal(cabeza(s), antes); let l = await lasProgramadas(s); assert.ok(l.reloj); assert.equal(l.programadas[0].estado, 'espera'); assert.equal(l.programadas[0].mia, true); assert.ok(!JSON.stringify(l).includes('correo.test'));
+    await enUnaHora(() => suena(s)); assert.equal(s.gh.leer(PRINCIPAL, 'supuestos/supuesto_9.html').toString(), HTML + 'ñ9'); assert.equal(s.gh.leer(PRINCIPAL, 'supuestos/supuesto_1.html'), undefined);
+    assert.match(s.gh.leer(PRINCIPAL, 'config/version.js').toString(), /v1\.2"/); assert.equal(s.gh.commits.get(cabeza(s)).mensaje, 'Lo del viernes');
+    l = await lasProgramadas(s); assert.equal(l.programadas[0].estado, 'hecha'); assert.equal(l.programadas[0].version, 'v1.2'); assert.equal([...s.env.ALMACEN.m.keys()].filter(k => k.startsWith('b:')).length, 0);
+    const c = cabeza(s); await enUnaHora(() => suena(s), 2 * HORA); assert.equal(cabeza(s), c);
+    assert.deepEqual((await s.pedir('GET', '/historial?ruta=supuestos&ref=' + PRINCIPAL)).j.map(x => x.mensaje), ['Lo del viernes', 'Inicio']);
+});
+
+test('publicar a una hora: si la web ha cambiado en lo mismo no se pisa; el menú se junta', async () => {
+    const s = conMenu(montar({ ALMACEN: crearAlmacen() })); await s.entrar();
+    await programar(s, 'choca12345', [['supuestos/supuesto_1.html', HTML + 'mío']]); await programar(s, 'junta12345', [['supuestos/supuesto_9.html', HTML + '9'], [MENU, menu(fila('supuesto_1'), fila('supuesto_9'), fila('supuesto_2'))]]);
+    s.gh.cambiar(PRINCIPAL, { 'supuestos/supuesto_1.html': HTML + 'de otra', [MENU]: menu(fila('supuesto_1', 'Otro título'), fila('supuesto_2'), fila('supuesto_3')) }); await enUnaHora(() => suena(s));
+    const l = (await lasProgramadas(s)).programadas, de = id => l.find(x => x.id === id); assert.equal(de('choca12345').estado, 'fallo'); assert.match(de('choca12345').motivo, /«supuesto_1»/); assert.equal(s.gh.leer(PRINCIPAL, 'supuestos/supuesto_1.html').toString(), HTML + 'de otra');
+    assert.equal(de('junta12345').estado, 'hecha'); assert.equal(s.gh.leer(PRINCIPAL, MENU).toString(), menu(fila('supuesto_1', 'Otro título'), fila('supuesto_9'), fila('supuesto_2'), fila('supuesto_3')));
+});
+
+test('publicar a una hora: si GitHub no contesta lo intenta otra vez, y a las seis horas lo deja', async () => {
+    const s = montar({ ALMACEN: crearAlmacen() }); await s.entrar(); await programar(s, 'reintenta1', [['supuestos/supuesto_1.html', HTML + '2']]); await programar(s, 'reintenta2', [['supuestos/supuesto_2.html', HTML + '3']]);
+    s.gh.fallo = () => new Response('{}', { status: 503 }); await enUnaHora(() => suena(s)); assert.deepEqual((await lasProgramadas(s)).programadas.map(x => x.estado), ['espera', 'espera']);
+    s.gh.fallo = null; s.env.ALMACEN.m.delete('b:reintenta2:' + s.gh.huella(HTML + '3')); await enUnaHora(() => suena(s)); assert.deepEqual((await lasProgramadas(s)).programadas.map(x => x.estado), ['hecha', 'fallo']);
+    await programar(s, 'reintenta3', [['supuestos/supuesto_1.html', HTML + '4']]); s.gh.fallo = () => new Response('{}', { status: 503 }); await enUnaHora(() => suena(s), 8 * HORA); assert.equal((await lasProgramadas(s)).programadas.find(x => x.id === 'reintenta3').estado, 'fallo');
+});
+
+test('publicar a una hora: quién puede, cambiar la hora, quitarlo y peticiones que no valen', async () => {
+    const s = montar({ ALMACEN: crearAlmacen() }); await s.entrar(); const jefa = s.sesion(), CL = 'contraseña de ana', X = [['supuestos/supuesto_1.html', HTML + 'x']];
+    const alta = (correo, mas) => s.pedir('POST', '/cuentas', Object.assign({ correo, nombre: correo.split('@')[0], clave: CL }, mas)), como = async correo => { s.poner(''); const r = await s.pedir('POST', '/entrar', { correo, clave: CL }); s.poner(r.j.sesion); };
+    await alta('ana@x.test', { directo: true }); await alta('bea@x.test', {}); await alta('cris@x.test', { propone: true });
+    for (const [mas, error] of [[{ cuando: Date.now() - HORA }, 'hora'], [{ cuando: Date.now() + 400 * 24 * HORA }, 'hora'], [{ cuando: 'mañana' }, 'hora'], [{ mensaje: ' ' }, 'mensaje'], [{ cambios: [] }, 'cambios'], [{ cambios: [{ ruta: 'index.html', sha: 'a'.repeat(40), base: null }] }, 'ruta'], [{ cambios: [{ ruta: 'config/version.js', sha: 'a'.repeat(40), base: null }] }, 'ruta'], [{ cambios: [{ ruta: 'supuestos/a.html', sha: 'x', base: null }] }, 'huella']]) assert.equal((await programar(s, 'novale12345', X, mas)).j.error, error);
+    for (const c of ['bea@x.test', 'cris@x.test']) { await como(c); assert.equal((await s.pedir('POST', '/programar', { id: 'nopuede1234' })).estado, 403); assert.equal((await s.pedir('GET', '/programadas')).estado, 200); }
+    await como('ana@x.test'); assert.equal((await programar(s, 'deana123456', X)).estado, 200); assert.equal((await programar(s, 'deana123456', X)).estado, 400);
+    s.poner(jefa); await programar(s, 'delajefa123', [['supuestos/supuesto_5.html', HTML + '5']]); await como('ana@x.test'); assert.equal((await s.pedir('POST', '/programar/quitar', { id: 'delajefa123' })).estado, 403); assert.deepEqual((await lasProgramadas(s)).programadas.map(x => x.mia).sort(), [false, true]);
+    assert.equal((await s.pedir('POST', '/programar/hora', { id: 'deana123456', cuando: Date.now() + 5 * HORA })).estado, 200); const c = cabeza(s); s.poner(jefa); assert.equal((await s.pedir('POST', '/programar/quitar', { id: 'delajefa123' })).estado, 200); await enUnaHora(() => suena(s)); assert.equal(cabeza(s), c);
+    await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana@x.test', directo: false }); await enUnaHora(() => suena(s), 5 * HORA + 60000); assert.equal(cabeza(s), c); assert.match((await lasProgramadas(s)).programadas[0].motivo, /ya no puede publicar/);
+});
+
+test('el menú se junta línea a línea, y no se inventa nada si los dos tocan lo mismo', () => {
+    const [a, b, c, d] = ['a1', 'b2', 'c3', 'd4'].map(x => fila(x)), base = menu(a, b, c);
+    assert.equal(juntarMenu(base, base, menu(a, c)), menu(a, c)); assert.equal(juntarMenu(base, menu(a, b), menu(c, b, a)), menu(b, a)); assert.equal(juntarMenu(base, menu(b, a, c), menu(a, b, c, d)), menu(b, a, c, d));
+    assert.equal(juntarMenu(base, menu(a, fila('b2', 'suyo'), c), menu(a, fila('b2', 'mío'), c)), null); assert.equal(juntarMenu(base, menu(a, c), menu(a, fila('b2', 'mío'), c)), null); assert.equal(juntarMenu(base, 'otra cosa', base), null);
+});
+
+test('plantillas propias: las ven todos y cada uno quita las suyas', async () => {
+    const s = montar({ ALMACEN: crearAlmacen() }); await s.entrar(); const jefa = s.sesion(), CL = 'contraseña de ana', P = { id: 'plantilla001', que: 'bloque', titulo: 'Teoría de cotización', detalle: '5 preguntas', datos: { bloques: [{ id: 'B1' }] } };
+    assert.equal((await s.pedir('POST', '/plantillas', P)).estado, 200); assert.equal((await s.pedir('POST', '/plantillas', P)).estado, 400); for (const mal of [{ titulo: '' }, { que: 'otra' }, { datos: null }, { id: '../x' }]) assert.equal((await s.pedir('POST', '/plantillas', Object.assign({}, P, { id: 'plantilla002' }, mal))).estado, 400);
+    await s.pedir('POST', '/cuentas', { correo: 'ana@x.test', nombre: 'Ana', clave: CL, propone: true }); s.poner(''); s.poner((await s.pedir('POST', '/entrar', { correo: 'ana@x.test', clave: CL })).j.sesion);
+    const [x] = (await s.pedir('GET', '/plantillas')).j.plantillas; assert.equal(x.titulo, P.titulo); assert.equal(x.mia, false); assert.equal(x.nombre, 'Maestra'); assert.deepEqual((await s.pedir('GET', '/plantillas?id=' + x.id)).j, P.datos);
+    assert.equal((await s.pedir('POST', '/plantillas/quitar', { id: x.id })).estado, 403); assert.equal((await s.pedir('POST', '/plantillas', Object.assign({}, P, { id: 'plantilla003' }))).estado, 200);
+    s.poner(jefa); assert.equal((await s.pedir('GET', '/plantillas')).j.plantillas.every(y => y.mia), true); assert.equal((await s.pedir('POST', '/plantillas/quitar', { id: 'plantilla003' })).estado, 200); assert.equal((await s.pedir('GET', '/plantillas?id=plantilla003')).estado, 404);
 });

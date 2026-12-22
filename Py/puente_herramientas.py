@@ -29,6 +29,7 @@ import herramientas_datos as herr
 import imagenes
 import importar_word
 import impugnaciones_datos as imp
+import piezas
 import publicar as pub
 import revision
 import simulacro
@@ -320,6 +321,42 @@ def copiar_de(datos, ruta, indices, bloque):
     for p in nuevas:
         p.update(bloqueId=bid, statementId=sid, factIds=[])
     return dict(estructura.meter_preguntas(datos, nuevas), mensaje="Copiadas %d preguntas en el bloque %s." % (len(nuevas), bid))
+
+
+# ── banco de preguntas y plantillas propias (piezas.py) ─────────────
+@publica
+def banco():
+    return piezas.banco([(_rel(f), _titulo(f, d), d) for f, d in _todos()])
+
+
+def _sacadas(elegidas):
+    if not elegidas:
+        raise estructura.NoSePuede("Marca al menos una pregunta.")
+    return [(_leer(_en_proyecto(ruta)), n) for ruta, n in elegidas]
+
+
+@operacion
+def del_banco(datos, elegidas, con_caso=True):
+    antes = len(datos["enunciados"])
+    res, n, e = piezas.meter(datos, _sacadas(elegidas), con_caso), len(elegidas), len(datos["enunciados"]) - antes
+    return dict(res, mensaje="%s%s." % ("Añadida 1 pregunta" if n == 1 else "Añadidas %d preguntas" % n,
+                                        "" if not e else " con su enunciado" if e == 1 else " con %d enunciados" % e))
+
+
+@publica
+def banco_nuevo(elegidas, con_caso=True):
+    datos = piezas.nuevo(_sacadas(elegidas), con_caso)
+    return {k: datos[k] for k in ("config", "bloques", "enunciados", "preguntas")}
+
+
+@publica
+def pieza(datos, que, i):
+    return piezas.sacar(datos, que, i)
+
+
+@operacion
+def poner_pieza(datos, que, pieza, i=None, con_preguntas=True):
+    return piezas.poner(datos, que, pieza, i, con_preguntas)
 
 
 # ── mirar el supuesto ───────────────────────────────────────────────

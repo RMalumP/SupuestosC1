@@ -1,4 +1,5 @@
 /* APARTADO «ENUNCIADOS» · los hechos del caso, seguidos y en su orden, la línea de tiempo y los datos del expediente */
+import { guardarPlantilla, plantillas } from './plantillas.js';
 import { h, campo, grupo, entrada, casilla, boton, confirmar, pedir, resumen, menu, vaciar, prefs } from './ui.js';
 import { lista, botones } from './lista.js';
 import { arrastrable, puesto } from './arrastrar.js';
@@ -24,7 +25,7 @@ export const mover = paso => { if (doc.datos.enunciados.length) operar('enunciad
 const ir = j => { doc.sel.enunciado = j; doc.sel.hecho = doc.sel.hito = 0; avisar('todo'); };
 export function movil() {
     const n = doc.datos.enunciados.length, i = doc.sel.enunciado;
-    return { texto: n ? 'Enunciado ' + (i + 1) + ' de ' + n : 'Enunciados', antes: i > 0 && (() => ir(i - 1)), despues: i < n - 1 && (() => ir(i + 1)), mas: b => menu(b, [n && { texto: '＋ Hecho en este enunciado', al: () => nuevoHecho(i) }, n && { texto: '＋ Fecha en la línea de tiempo', al: () => nuevoHito(i) }, { texto: '＋ Enunciado', al: anadir }]) };
+    return { texto: n ? 'Enunciado ' + (i + 1) + ' de ' + n : 'Enunciados', antes: i > 0 && (() => ir(i - 1)), despues: i < n - 1 && (() => ir(i + 1)), mas: b => menu(b, [n && { texto: '＋ Hecho en este enunciado', al: () => nuevoHecho(i) }, n && { texto: '＋ Fecha en la línea de tiempo', al: () => nuevoHito(i) }, { texto: '＋ Enunciado', al: anadir }, { texto: 'Desde una plantilla propia…', al: () => plantillas('enunciado') }]) };
 }
 const nuevoHecho = i => { ensenar('hecho', doc.datos.enunciados[i].factBlocks.length, true); return operar('hecho_anadir', { i }); };
 const nuevoHito = i => { ensenar('hito', doc.datos.enunciados[i].timeline.length, true); return operar('hito_anadir', { i }); };
@@ -33,14 +34,14 @@ export function pintar() {
     const d = doc.datos, i = doc.sel.enunciado, e = enunciadoActual();
     const filas = lista({ etiqueta: 'Enunciados', elegida: i, alElegir: ir, vacio: 'Sin enunciados. Si el supuesto no tiene caso práctico, déjalo así.', filas: d.enunciados.map(x => { const n = suyas(x).length; return { hijos: [h('b', { title: 'Arrastra para cambiar el orden' }, x.id), h('span.crece', resumen(nombreEnunciado(x.title), 80)), h('span.menudo', n ? n + ' preg.' : 'sin preg.')] }; }) }); filas.classList.add('sin-marco');
     if (d.enunciados.length > 1) arrastrable(filas, { fila: '.fila-lista', asa: 'b', soltar: (de, junto, despues) => { const a = puesto(de, junto, despues); if (a !== de) operar('enunciado_llevar', { i: de, a }); } });
-    const izquierda = [filas, h('div.pie-lista', botones(['＋ Enunciado', anadir, 'accion']))];
+    const izquierda = [filas, h('div.pie-lista', botones(['＋ Enunciado', anadir, 'accion'], ['De plantilla…', () => plantillas('enunciado'), '', false, 'Un enunciado que guardaste como plantilla']))];
     if (!e) return { lista: izquierda, ficha: h('div.vacio.grande', h('p', 'Un enunciado son los hechos comunes a un grupo de preguntas.'), boton('＋ Añadir un enunciado', anadir, { clase: 'principal' })) };
 
     async function borrar() {
         const n = suyas(e);
         if (await confirmar('Borrar enunciado', '¿Borrar «' + resumen(e.title, 60) + '»?' + (n.length ? '\n\nLas preguntas ' + n.join(', ') + ' se quedarán sueltas, sin hechos.' : ''), 'Borrar', true)) operar('enunciado_borrar', { i });
     }
-    const mas = boton('Opciones', () => menu(mas, [{ texto: 'Duplicar', al: () => operar('enunciado_duplicar', { i }) }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === d.enunciados.length - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones del enunciado', 'aria-haspopup': 'menu' });
+    const mas = boton('Opciones', () => menu(mas, [{ texto: 'Duplicar', al: () => operar('enunciado_duplicar', { i }) }, { texto: 'Guardar como plantilla…', al: () => guardarPlantilla('enunciado', i) }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === d.enunciados.length - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones del enunciado', 'aria-haspopup': 'menu' });
     const nombre = h('span', resumen(nombreEnunciado(e.title), 70)), n = suyas(e);
     const campoDe = clave => {
         const [, titulo, tecnico, html, ayuda] = def.camposEnunciado.find(c => c[0] === clave);

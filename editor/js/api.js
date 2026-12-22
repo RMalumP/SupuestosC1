@@ -74,6 +74,17 @@ export const ponerNotas = datos => pedir('/notas', { metodo: 'POST', cuerpo: dat
 export const detalle = () => pedir('/detalle');
 /* La ley en el BOE: el índice de una norma o, con «bloque», un artículo. En XML */
 export const boe = (norma, bloque) => pedir('/boe' + q(bloque ? { norma, bloque } : { norma }), { bytes: true }).then(x => new TextDecoder().decode(x));
+/* Publicar a una hora (lo saca el reloj del servidor) y las plantillas propias */
+export const programadas = () => pedir('/programadas');
+export const programarArchivo = (id, sha, content, encoding) => pedir('/programar/archivo' + q({ id, sha }), { metodo: 'POST', cuerpo: { content, encoding } });
+export const programar = datos => pedir('/programar', { metodo: 'POST', cuerpo: datos });
+export const cambiarHora = (id, cuando) => pedir('/programar/hora', { metodo: 'POST', cuerpo: { id, cuando } });
+export const quitarProgramada = id => pedir('/programar/quitar', { metodo: 'POST', cuerpo: { id } });
+export const plantillas = () => pedir('/plantillas');
+export const plantilla = id => pedir('/plantillas' + q({ id }));
+export const ponerPlantilla = datos => pedir('/plantillas', { metodo: 'POST', cuerpo: datos });
+export const quitarPlantilla = id => pedir('/plantillas/quitar', { metodo: 'POST', cuerpo: { id } });
+export const idNuevo = () => Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(8))].map(b => (b % 36).toString(36)).join('');
 /* Las dos hojas las piden varios sitios: valen diez minutos, y «true» las vuelve a bajar */
 const unRato = pide => { let p = null, t = 0; return deNuevo => { if (!p || deNuevo || Date.now() - t > 600000) { t = Date.now(); const esta = p = pide(); esta.catch(() => { if (p === esta) p = null; }); } return p; }; };
 export const hojaImpugnaciones = unRato(impugnaciones), hojaExamenes = unRato(detalle);

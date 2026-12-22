@@ -4,6 +4,7 @@
    borrar letras dentro de una línea; todo lo demás pasa por texto-modelo.js, así nunca entran
    marcas inventadas por el navegador. El tabulador no se toca: pasa al campo siguiente, como en
    cualquier página; la sangría se pone con los botones ⇥ y ⇤. */
+import * as dictado from './dictado.js';
 import * as M from './texto-modelo.js';
 import { h, boton, menu, ventana, prefs, estado } from './ui.js';
 
@@ -256,6 +257,14 @@ export class Caja {
         const hasta = M.borrar(lineas, { a: sel.b, b: { l: lineas.length - 1, o: M.largo(lineas[lineas.length - 1]) } }).lineas, trozo = M.borrar(hasta, { a: { l: 0, o: 0 }, b: sel.a }).lineas;
         e.clipboardData.setData('text/plain', M.textoPlano(trozo).replace(/\u00a0/g, ' ')); e.clipboardData.setData('text/x-supuesto', M.escribir(trozo));
     }
+    /* Escribe algo que no viene del teclado (dictar): poner(lo que hay delante del cursor en su línea) → texto */
+    escribir(poner) {
+        if (this.enCrudo) { const t = this.crudo, a = t.selectionStart, b = t.selectionEnd; this.paso('orden'); t.setRangeText(poner(t.value.slice(t.value.lastIndexOf('\n', a - 1) + 1, a)), a, b, 'end'); this.crecer(); return this.avisar(t.value); }
+        this.orden((l, s) => {
+            const w = M.vacia(s) ? this.proximo || M.envoltura(l, s.a) : M.envoltura(l, { l: s.a.l, o: s.a.o + 1 }), x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s);
+            return M.insertar(x.lineas, x.en, M.desdePlano(poner(M.textoPlano([x.lineas[x.en.l]]).slice(0, x.en.o)), w));
+        }); this.proximo = null;
+    }
     pegar(datos) {
         const propio = datos.getData('text/x-supuesto'), plano = datos.getData('text/plain'), fotos = [...(datos.files || [])].filter(f => /^image\//.test(f.type));
         if (fotos.length && !propio && !plano.trim()) { if (this.imagen) this.imagen(fotos); else estado('Aquí no se pueden poner imágenes.'); return; }
@@ -295,7 +304,7 @@ export function ampliar(caja) {
 }
 
 /* La barra actúa sobre la última caja donde se ha puesto el cursor */
-export function barra() {
+export function barra(suelta) {
     const sobre = fn => () => { const c = cajaActiva(); if (!c) return estado('Pon antes el cursor en un texto.'); fn(c); };
     const b = (texto, titulo, fn, g, clase) => boton(texto, sobre(fn), { title: titulo, 'aria-label': titulo.split('  ·  ')[0], 'data-g': g || null, clase: clase || '', 'aria-pressed': g ? 'false' : null });
     const lista = (texto, titulo, g, filas) => { const x = boton([texto, h('span.flecha', '▾')], () => { if (!cajaActiva()) return estado('Pon antes el cursor en un texto.'); menu(x, filas(), { sinFoco: true, clase: 'menu-formato' }); }, { title: titulo, 'aria-label': titulo, 'aria-haspopup': 'menu', 'data-g': g || null }); return x; };
@@ -311,13 +320,17 @@ export function barra() {
             { texto: 'Párrafo a la izquierda', tecla: 'Ctrl+L', al: al(c => c.parrafo('izq')) }, { texto: 'Párrafo justificado', tecla: 'Ctrl+J', al: al(c => c.parrafo('just')) }, '-',
             { texto: 'Quitar el formato', al: al(c => c.quitarFormato()) }, { texto: 'Ver las marcas de formato', tecla: 'Ctrl+Mayús+M', marcada: verMarcas, al: () => ponerMarcas(!verMarcas) },
             el.closest('.ampliada') ? [] : { texto: 'Escribir a lo grande', tecla: 'Ctrl+Mayús+E', al: al(c => ampliar(c)) })));
+    if (dictado.sePuede && !suelta) {
+        const mic = boton('🎤', () => dictado.dictar(cajaActiva), { title: 'Dictar en vez de escribir', 'aria-label': 'Dictar', clase: 'b-dictar' }); el.append(mic);
+        dictado.alCambiar(si => { mic.classList.toggle('oyendo', si); mic.setAttribute('aria-pressed', String(si)); return !si || mic.isConnected; });
+    }
     el.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });      // no se pierde el cursor al pulsar
     barras.add(el); return el;
 }
 /* Al seleccionar con el ratón, la barra sale además junto a lo seleccionado. En las pantallas táctiles no: ahí ya sale el menú del móvil */
 let burbujita = null, pulsado = false; const CON_RATON = matchMedia('(hover: hover) and (min-width: 860px)');
 export function burbuja() {
-    if (burbujita) burbujita.remove(); burbujita = barra(); burbujita.classList.add('burbuja'); burbujita.hidden = true; document.body.append(burbujita);
+    if (burbujita) burbujita.remove(); burbujita = barra(true); burbujita.classList.add('burbuja'); burbujita.hidden = true; document.body.append(burbujita);
 }
 function moverBurbuja() {
     if (!burbujita) return; const c = cajaActiva(), s = getSelection();

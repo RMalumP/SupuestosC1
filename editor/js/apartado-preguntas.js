@@ -8,6 +8,7 @@ import * as py from './py.js';
 import { repaso, ya, deprisa } from './repaso.js';
 import * as senales from './senales.js';
 import * as papelera from './papelera.js';
+import { guardarPlantilla } from './plantillas.js';
 import { historia } from './historia.js';
 import { fichaArticulo } from './boe.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
@@ -42,7 +43,7 @@ async function crearVarias() {
         if (!(a >= 1 && a <= def.maxCrear)) return falla('Se pueden crear de 1 a ' + def.maxCrear + ' preguntas de una vez.'); if (!(b >= def.minOpciones && b <= def.maxOpciones)) return falla('Una pregunta lleva de ' + def.minOpciones + ' a ' + def.maxOpciones + ' respuestas.'); v.cerrar(true); anadir(a, b);
     } }] });
 }
-const menuAnadir = b => menu(b, [{ texto: 'Pregunta vacía', tecla: 'Alt+P', al: () => anadir() }, { texto: 'Varias de una vez…', al: crearVarias }, { texto: 'Desde una plantilla…', al: ganchos.plantilla }, '-', { texto: 'Importar (pegar, Word, CSV)…', al: ganchos.importar }, { texto: 'Copiar de otro supuesto…', al: ganchos.copiar }]);
+const menuAnadir = b => menu(b, [{ texto: 'Pregunta vacía', tecla: 'Alt+P', al: () => anadir() }, { texto: 'Varias de una vez…', al: crearVarias }, { texto: 'Desde una plantilla…', al: ganchos.plantilla }, '-', { texto: 'Importar (pegar, Word, CSV)…', al: ganchos.importar }, { texto: 'Copiar de otro supuesto…', al: ganchos.copiar }, { texto: 'Del banco de preguntas…', al: ganchos.banco }]);
 export const movil = () => ({ texto: total() ? (doc.sel.pregunta + 1) + ' de ' + total() : 'Preguntas', antes: doc.sel.pregunta > 0 && (() => paso(-1)), despues: doc.sel.pregunta < total() - 1 && (() => paso(1)), mas: menuAnadir });
 
 async function ponerNota(p) { const x = senales.notaDe(p), t = await pedir('Nota de revisión', 'La ven quienes entran en el editor; en la web no sale. Vacía, se quita.', x ? x.nota : '', 'Guardar nota'); if (t !== null) senales.anotarPregunta(p, t); }
@@ -221,7 +222,7 @@ export function pintar() {
     const cajaT = new Caja({ valor: p.tip, etiqueta: 'Consejo o matiz práctico', vacio: 'Sale en un recuadro verde con 💡, debajo de la motivación', campo: 'tip', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.tip = v; tocar(); } });
     const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), bConsejo = boton('＋ Consejo', () => { consejo.hidden = false; bConsejo.hidden = true; cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
 
-    const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Versiones de esta pregunta…', apagado: !doc.ruta, al: () => historia(i) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
+    const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Versiones de esta pregunta…', apagado: !doc.ruta, al: () => historia(i) }, { texto: 'Guardar como plantilla…', al: () => guardarPlantilla('pregunta', i) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
     const ficha = [
         h('div.cab-ficha', h('h2.titulo-ficha', 'Pregunta ' + (i + 1), h('small', ' de ' + total())), barra(), h('div.botones', boton('‹', () => paso(-1), { clase: 'b-icono solo-ancho', disabled: i === 0, 'aria-label': 'Anterior', title: 'Anterior  ·  Alt+RePág', 'data-foco': 'anterior' }), boton('›', () => paso(1), { clase: 'b-icono solo-ancho', disabled: i === total() - 1, 'aria-label': 'Siguiente', title: 'Siguiente  ·  Ctrl+Intro', 'data-foco': 'siguiente' }), masDe)),
         problemas, avisosDe, caso, fichitas, panel,

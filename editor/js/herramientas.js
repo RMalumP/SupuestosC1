@@ -6,6 +6,7 @@ import * as proyecto from './proyecto.js';
 import { terminar } from './texto.js';
 import { doc, operar, avisar as avisarDoc } from './documento.js';
 import { abrir, guardar, nombreDe } from './archivo.js';
+import { plantillas } from './plantillas.js';
 
 const bloques = () => doc.datos.bloques.map((b, i) => [i, b.id + ' · ' + resumen(b.titulo, 40) + (b.tipo === 'test' ? '  (teoría)' : '')]);
 const linea = () => { const p = h('p.error', { role: 'alert', hidden: true }); return { p, decir: t => { p.textContent = t || ''; p.hidden = !t; } }; };
@@ -89,7 +90,8 @@ export async function exportar() {
 }
 export async function dePlantilla(irAPreguntas) {
     const l = await py.llamar('plantillas'); let elegida = l[0].nombre;
-    const ok = await ventana({ titulo: 'Nueva pregunta desde plantilla', cuerpo: h('div.opciones', { role: 'radiogroup', 'aria-label': 'Plantilla' }, l.map(p => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'plantilla', checked: p.nombre === elegida, onchange: () => { elegida = p.nombre; } }), h('span', h('b', p.nombre), h('small', p.texto + '  ·  ' + p.opciones.join(' / ')))))), botones: [{ texto: 'Cancelar', valor: null }, { texto: 'Crear', valor: true, clase: 'principal' }] }).cerrada;
+    const ok = await ventana({ titulo: 'Nueva pregunta desde plantilla', cuerpo: h('div.opciones', { role: 'radiogroup', 'aria-label': 'Plantilla' }, l.map(p => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'plantilla', checked: p.nombre === elegida, onchange: () => { elegida = p.nombre; } }), h('span', h('b', p.nombre), h('small', p.texto + '  ·  ' + p.opciones.join(' / ')))))), botones: [{ texto: 'Cancelar', valor: null }, { texto: 'Mis plantillas…', valor: 'mias' }, { texto: 'Crear', valor: true, clase: 'principal' }] }).cerrada;
+    if (ok === 'mias') return plantillas('pregunta', irAPreguntas);
     if (ok && await operar('de_plantilla', () => ({ plantilla: elegida, i: doc.datos.preguntas.length ? doc.sel.pregunta : null }))) irAPreguntas();
 }
 export async function copiarDe(irAPreguntas) {

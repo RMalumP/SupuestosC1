@@ -44,7 +44,7 @@ async function montar(navegador, BASE, opciones) {
         if (u.hostname === 'accounts.google.com') { google.sugerida = u.searchParams.get('login_hint'); return r.fulfill(irA(u.searchParams.get('redirect_uri') + '?' + new URLSearchParams(Object.assign({ state: u.searchParams.get('state') }, google.cuenta ? { code: google.codigo(google.cuenta) } : { error: 'access_denied' })))); }
         return r.abort();
     });
-    return { gh, env, ctx, google, boe };
+    return { gh, env, ctx, google, boe, servidor };
 }
 async function pagina(ctx, BASE, ruta) {
     const pg = await ctx.newPage(); pg.setDefaultTimeout(6000); pg.errores = []; pg.on('pageerror', e => pg.errores.push(e.message));
