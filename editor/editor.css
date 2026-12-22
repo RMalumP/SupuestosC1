@@ -281,7 +281,7 @@ label.fila-lista .crece { white-space: normal; } select.medio { width: auto; } t
 .version { min-width: 0; display: grid; gap: 10px; align-content: start; overflow-wrap: anywhere; } .version .cambios { display: grid; gap: 4px; }
 .versiones .lista, .impugnaciones .normas-lista .lista { max-height: 62vh; } .versiones .normas-partes, .impugnaciones .normas-partes { margin-top: 0; }
 .impug-arriba select { width: auto; } .impug-ficha { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere; } .impug-ficha p { white-space: pre-line; } .impug-ficha .botones .puesto { background: var(--fuerte); }
-.fila-lista.impug { align-items: flex-start; } .impug.pendiente b { color: var(--ambar); } .impug.aceptada b { color: var(--verde); }
+.fila-lista.impug { align-items: flex-start; } .impug.pendiente b { color: var(--ambar); } .impug.aceptada b, .impug.resuelta b { color: var(--verde); }
 
 /* ── buscar en todos, estadísticas y atajos ── */
 .en-todos { max-height: 50vh; } .en-todos .grupo-lista { padding: 10px 10px 4px; position: sticky; top: 0; background: var(--campo); } .en-todos .resto { padding: 4px 10px 8px; }
