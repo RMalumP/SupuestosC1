@@ -182,18 +182,19 @@ publicada lo sube él. Antes, el servidor tiene que estar funcionando (paso 2). 
 
    | Casilla | Valor |
    |---------|-------|
-   | Repositorio | `RMalumP/SupuestosC1` |
-   | Rama (*Production branch*) | `claude/plantillas_editor` |
+   | *Git repository* | `RMalumP/SupuestosC1` |
+   | *Production branch* | `claude/plantillas_editor` |
+   | *Disable builds* | apagado |
    | *Build command* | vacía |
    | *Deploy command* | `npx wrangler deploy` (la que viene) |
-   | *Root directory* | `servidor` |
+   | *Root directory* | `/servidor` |
    | *Preview builds* (otras ramas) | desmarcada |
 
-4. Guarda. La primera subida empieza con el siguiente cambio que llegue a esa rama: publica cualquier cosa
-   desde el editor. En la pestaña de *Builds* se ve cómo va; tarda un minuto o dos.
+4. Guarda. Conectar no sube nada: la primera subida empieza con el siguiente cambio que llegue a esa rama. Publica
+   cualquier cosa desde el editor y espera al aviso «Publicado». En la pestaña de *Builds* se ve cómo va; tarda un minuto o dos.
 5. Cuando salga en verde, abre `https://editor-api.supuestosc1.com`: tiene que decir «Servidor del editor:
    funciona».
-6. En **Settings → Builds → Build watch paths**, deja en *Include* solo `servidor/*`: así no trabaja cada vez que
+6. En **Settings → Builds → Build watch paths**, quita el `*` de *Include paths* y pon `servidor/*`: así no trabaja cada vez que
    publicas un supuesto.
 
 A saber:
