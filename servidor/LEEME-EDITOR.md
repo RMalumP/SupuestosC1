@@ -113,14 +113,16 @@ pueden leer.
 Cuando cambia `servidor/editor-worker.mjs` hay que volver a pegarlo: en Cloudflare, el servidor
 `supuestosc1-editor` → **Edit code** → borra lo que haya, pega el archivo entero y pulsa **Deploy**. Las
 variables y las cuentas se quedan como están. Mientras no se haga, el editor funciona igual que antes y
-faltan solo estas tres cosas:
+faltan solo estas cosas:
 
 - El **botón «Editar» de la web**: lo ve quien tiene cuenta en el editor (la maestra o una activada) y está
   conectado a Google Drive, en la web, con ese mismo correo. La web se lo pregunta al servidor, que
   responde solo sí o no. Al editor se sigue entrando con contraseña.
 - Las **notas de revisión** de las preguntas, para que las vean todos los editores (sin esto se quedan en el
   navegador de quien las escribe). Van al almacén del paso 2.5, que es privado; en la web no salen.
-- **Qué preguntas se fallan más**, que lee de la hoja de Google el detalle de los exámenes hechos. La pestaña
+- **Pendiente**: las notas que han puesto los demás en todos los supuestos (sin esto salen solo las de ese
+  navegador; lo demás sí sale).
+- **Qué preguntas se fallan más**, los aciertos de cada pregunta y las dudosas, que se leen de la hoja de Google con el detalle de los exámenes hechos. La pestaña
   es la que dice `hojaDetalle` en `config/impugnaciones-config.js`: si le cambias el nombre, cámbialo ahí.
 
 ## Impugnaciones y versiones

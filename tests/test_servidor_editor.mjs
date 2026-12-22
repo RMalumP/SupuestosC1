@@ -342,6 +342,7 @@ test('notas de revisión: las ven todos, cada una por separado y con sus topes',
     const poner = b => s.pedir('POST', '/notas', Object.assign({ supuesto: 'supuesto_1' }, b)), a = await poner({ poner: [{ id: 'aaaaaa1', q: '¿Una?', n: 0, nota: 'Mirar el artículo' }, { id: 'bbbbbb2', q: '¿Dos?', n: 1, nota: 'ñ'.repeat(900) }] });
     assert.equal(a.estado, 200); assert.equal(a.j.notas.aaaaaa1.nota, 'Mirar el artículo'); assert.equal(a.j.notas.aaaaaa1.quien, 'Maestra'); assert.ok(Buffer.byteLength(a.j.notas.bbbbbb2.nota) <= 520);
     assert.deepEqual(Object.keys((await poner({ quitar: ['bbbbbb2'] })).j.notas), ['aaaaaa1']); assert.deepEqual(Object.keys((await s.pedir('GET', '/notas?supuesto=supuesto_1')).j.notas), ['aaaaaa1']); assert.deepEqual((await s.pedir('GET', '/notas?supuesto=supuesto_10')).j.notas, {});
+    await s.pedir('POST', '/notas', { supuesto: 'supuesto_10', poner: [{ id: 'cccccc3', q: '¿Tres?', n: 0, nota: 'Otra' }] }); const t = (await s.pedir('GET', '/notas')).j.supuestos; assert.deepEqual(Object.keys(t).sort(), ['supuesto_1', 'supuesto_10']); assert.equal(t.supuesto_10.cccccc3.nota, 'Otra');
     for (const mala of [{ supuesto: '../x' }, { poner: [{ id: 'a:b', nota: 'x' }] }, { quitar: ['x'] }, { poner: Array.from({ length: 51 }, (_, i) => ({ id: 'aaaaaaa' + i, nota: 'x' })) }]) assert.equal((await poner(mala)).estado, 400);
 });
 

@@ -69,8 +69,12 @@ export const impugnaciones = () => pedir('/impugnaciones');
 export const marcarImpugnaciones = datos => pedir('/impugnaciones', { metodo: 'POST', cuerpo: datos });
 /* Notas de revisión de las preguntas y lo que se ha contestado en los exámenes */
 export const notas = supuesto => pedir('/notas' + q({ supuesto }));
+export const todasLasNotas = () => pedir('/notas');
 export const ponerNotas = datos => pedir('/notas', { metodo: 'POST', cuerpo: datos });
 export const detalle = () => pedir('/detalle');
+/* Las dos hojas las piden varios sitios: valen diez minutos, y «true» las vuelve a bajar */
+const unRato = pide => { let p = null, t = 0; return deNuevo => { if (!p || deNuevo || Date.now() - t > 600000) { t = Date.now(); const esta = p = pide(); esta.catch(() => { if (p === esta) p = null; }); } return p; }; };
+export const hojaImpugnaciones = unRato(impugnaciones), hojaExamenes = unRato(detalle);
 /* Cuentas de otros editores (solo la maestra) */
 export const cuentas = () => pedir('/cuentas');
 export const cuenta = (que, datos) => pedir('/cuentas' + (que === 'crear' ? '' : '/' + que), { metodo: 'POST', cuerpo: datos });

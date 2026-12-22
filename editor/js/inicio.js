@@ -9,6 +9,7 @@ import { menuInicio } from './menu-inicio.js';
 import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
+import * as pendiente from './pendiente.js';
 
 /* Los editores que no suben a GitHub han mandado cambios: se ve nada más entrar */
 function avisoEnvios() {
@@ -21,9 +22,11 @@ export async function inicio(cuerpo, ir, sigue) {
     const l = await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }, t => { q = t.trim(); enTodos.textContent = q ? 'Buscar «' + q + '» dentro de los supuestos' : 'Buscar dentro de los supuestos'; }).catch(e => h('p.error', e.message));
     if (!sigue()) return;                                            // mientras llegaba la lista ya se ha abierto uno
     const uno = (texto, que, al) => boton([h('b', texto), h('small', que)], al, { clase: 'util' });
+    const bPendiente = uno('Pendiente', '', () => pendiente.ventanaPendiente(ir.sitio)), rotular = () => { const n = pendiente.total(); vaciar(bPendiente, h('b', 'Pendiente' + (n ? ' (' + n + ')' : '')), h('small', n ? 'Errores, impugnaciones, dudosas y notas' : 'Lo que hay que mirar en todos')); }; rotular();
+    pendiente.alMirar(() => { if (!bPendiente.isConnected) return; rotular(); l.repintar(); }); if (l.rutas) pendiente.mirar(l.rutas);
     vaciar(cuerpo, h('div.inicio-partes',
         h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), boton('＋ Nuevo supuesto', () => archivo.nuevo(), { clase: 'principal', title: 'Alt+N' })), avisoEnvios(), l, enTodos),
-        h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'),
+        h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'), bPendiente,
             uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Las que se enlazan solas al BOE', () => normas.enVentana()), uno('Impugnaciones', 'Las recibidas, con su pregunta', () => impugnaciones(ir.pregunta)),
             uno('Generar simulacro', 'Un examen con preguntas al azar', simulacro), uno('Poner todo al día', 'Rehacer páginas de una plantilla anterior', util.alDia), uno('Calculadora de plazos', 'Se abre aparte', util.calculadora),
             uno('Traer lo último publicado', 'Por si alguien ha cambiado algo', () => archivo.traer()), !proyecto.p.quien.propone && uno('Rama de trabajo', 'Ahora: ' + proyecto.p.rama, () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».'))),

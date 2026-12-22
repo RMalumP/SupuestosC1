@@ -3,6 +3,7 @@
 import * as py from './py.js';
 import { apartados, estado } from './ui.js';
 import { doc } from './documento.js';
+import * as senales from './senales.js';
 
 const VACIO = () => ({ filas: [], filtros: ['Todas'], filtro: 'Todas', total: 0, problemas: {}, hallazgos: [], listo: false });
 export let repaso = VACIO();
@@ -17,11 +18,12 @@ export function deprisa() {
     repaso = Object.assign(repaso, { filas: doc.datos.preguntas.map((q, n) => ({ n, num: n + 1, bloque: q.bloqueId, enunciado: q.statementId || '—', texto: q.q, nivel: '', motivo: '' })), total: doc.datos.preguntas.length, problemas: {} });
 }
 export async function ya() {
-    clearTimeout(espera); if (!doc.datos) return; const yo = ++turno, d = doc.datos;
+    clearTimeout(espera); if (!doc.datos) return; const yo = ++turno, d = doc.datos, elegido = doc.sel.filtro, propio = senales.filtro(elegido);
     try {
-        const r = await py.llamar('lista_preguntas', { datos: d, filtro: doc.sel.filtro, texto: doc.sel.buscar }); if (yo !== turno || doc.datos !== d) return;
+        const r = await py.llamar('lista_preguntas', { datos: d, filtro: propio ? 'Todas' : elegido, texto: doc.sel.buscar }); if (yo !== turno || doc.datos !== d) return;
         /* «original» conserva a qué apartado manda el aviso; «texto» es lo que se lee */
         r.hallazgos.forEach(x => { x.original = x.texto; x.texto = apartados(x.texto); }); Object.values(r.problemas).flat().forEach(x => { x.original = x.texto; x.texto = apartados(x.texto); });
+        if (propio) { r.filtro = elegido; r.filas = r.filas.filter(f => propio(d.preguntas[f.n])); }
         repaso = Object.assign(r, { listo: true }); doc.sel.filtro = r.filtro; oyentes.forEach(f => f());
     } catch (e) { estado(e.message, 'mal'); }
 }

@@ -1238,6 +1238,17 @@
        editores y en la web no salen.
      · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta.
      · Estadísticas dibujadas, y «Qué preguntas se fallan más», con los exámenes ya hechos.
+     · En la portada, cada supuesto dice lo que tiene: sin publicar, para revisar, errores,
+       impugnaciones, notas y preguntas dudosas. Los botones de arriba dejan ver solo esos, y la
+       estrella fija un supuesto arriba (en ese navegador).
+     · «Pendiente»: todo eso junto, de todos los supuestos. Pulsar uno lleva a su pregunta.
+     · Cada pregunta dice cuántos la aciertan (verde, 65 % o más; ámbar; rojo, menos del 40 %),
+       desde cinco exámenes. En la lista se pueden ver solo las «Dudosas», las que «Casi nadie
+       acierta», las impugnadas o las que tienen nota.
+     · Dudosa es la que falla casi todo el mundo marcando la misma respuesta (al menos ocho
+       fallos): puede que la correcta esté mal puesta. «La he mirado: está bien» la quita.
+     · Los aciertos se cuentan por la respuesta que marcaron: si después se cambia el orden o la
+       correcta, los exámenes de antes cuentan con lo de ahora.
      · Tema oscuro, en el menú.
 
   EL BOTÓN «EDITAR» DE LA WEB

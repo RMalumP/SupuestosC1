@@ -9,11 +9,15 @@ versiones anteriores, impugnaciones, poner todo al día, HTML autónomo y ayuda.
 Funciona como puente_web.py. Lo que cambia el supuesto abierto son operaciones (se piden con
 «operar», así que se deshacen igual que las demás); lo demás son funciones «publica».
 """
+import csv as csv_
 import difflib
+import hashlib
+import io
 import json
 import re
 import tempfile
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import datos_html as dh
@@ -24,9 +28,10 @@ import imagenes
 import importar_word
 import impugnaciones_datos as imp
 import publicar as pub
+import revision
 import simulacro
 import sincronizar_local as sl
-from puente_web import RAIZ, _abierto, _con_cambios, _en_proyecto, _entrada, _plantilla, foto, huella, publica
+from puente_web import RAIZ, _abierto, _con_cambios, _en_proyecto, _entrada, _normas, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
 _leidos = {}                                  # ruta → (huella, datos): no releer lo que no ha cambiado
@@ -356,35 +361,144 @@ def _mismo_titulo(a, b):
         for x, y in zip(a, b))
 
 
-@publica
-def falladas(csv, datos):
-    """Cómo ha ido cada pregunta en los exámenes hechos (la hoja del envío automático del detalle).
-    {"examenes": cuántos, "filas": [{n, aciertos, fallos, blancos, marcada: la que más se marca al fallar}]}"""
-    titulo, vistos = datos["config"].get("titulo"), {}
-    filas = []
-    for f in pub.leer_impugnaciones(csv):
+@lru_cache(maxsize=3)
+def _hoja(texto):
+    """Las filas de la hoja del detalle: [{cabecera: valor}]. Google deja al final columnas repetidas y vacías de
+    cuando se cambió el formulario («Pregunta 8» trece veces): vale la que tiene algo escrito."""
+    filas = [f for f in csv_.reader(io.StringIO(texto)) if any(c.strip() for c in f)]
+    res = []
+    for f in filas[1:]:
+        fila = {}
+        for c, v in zip(filas[0], f):
+            c, v = c.strip().lower(), v.strip()
+            if v or c not in fila:
+                fila[c] = v
+        res.append(fila)
+    return res
+
+
+def _examenes_de(csv, titulo, vistos=None):
+    """Las filas de la hoja que son de ese supuesto, por su título."""
+    vistos, res = {} if vistos is None else vistos, []
+    for f in _hoja(csv):
         t = pub.columna(f, "nombre supuesto", "supuesto")
         if t not in vistos:
             vistos[t] = _mismo_titulo(t, titulo)
         if vistos[t]:
-            filas.append(f)
-    res = []
-    for n in range(len(datos["preguntas"])):
-        bien = mal = blanco = 0
-        marcadas = {}
-        for f in filas:
-            v = f.get("pregunta %d" % (n + 1), "").strip()
-            if v.lower().startswith("correcta"):
-                bien += 1
-            elif v.lower().startswith("incorrecta"):
-                mal += 1
-                que = v.split(":", 1)[-1].strip()
-                marcadas[que] = marcadas.get(que, 0) + 1
-            elif v:
-                blanco += 1
-        res.append({"n": n, "aciertos": bien, "fallos": mal, "blancos": blanco,
-                    "marcada": max(marcadas, key=marcadas.get) if marcadas else ""})
-    return {"examenes": len(filas), "filas": res}
+            res.append(f)
+    return res
+
+
+def _repartir(filas, preguntas):
+    """Lo que se contestó en cada examen, puesto en la pregunta que es ahora: [(n, bien, opción, texto)].
+
+    La hoja solo dice «Pregunta 5: Incorrecta: lo que marcó». Se reconoce por el texto de la respuesta: así, si
+    después se ha cambiado el orden o la que se da por buena, los exámenes de antes siguen contando donde toca."""
+    opciones = [[imp._plano(a) for a in q["a"]] for q in preguntas]
+    donde = {}
+    for n, l in enumerate(opciones):
+        for k, t in enumerate(l):
+            donde.setdefault(t, set()).add((n, k))
+    vistos = {}
+
+    def buscar(n, t):
+        if (n, t) not in vistos:
+            plano, res = imp._plano(t), None
+            sitios = donde.get(plano, ())
+            aqui = [x for x in sitios if x[0] == n]
+            if aqui or len(sitios) == 1:
+                res = aqui[0] if aqui else next(iter(sitios))
+            elif plano and n < len(opciones):
+                r, k = max(((difflib.SequenceMatcher(None, plano, o, autojunk=False).ratio(), k)
+                            for k, o in enumerate(opciones[n])), default=(0, None))
+                res = (n, k) if r >= 0.85 else None
+            vistos[(n, t)] = res
+        return vistos[(n, t)]
+
+    casillas, votos = [], {}
+    for f in filas:
+        for nombre, v in f.items():
+            m, v = re.fullmatch(r"(?:pregunta )?(\d+)", nombre), (v or "").strip()
+            if not m or not v:
+                continue
+            n, (que, _, texto) = int(m.group(1)) - 1, v.partition(":")
+            bien = {"correcta": True, "incorrecta": False}.get(que.strip().lower())
+            sitio = buscar(n, texto.strip()) if bien is not None and texto.strip() else None
+            if sitio:
+                votos.setdefault(n, []).append(sitio[0])
+            casillas.append((n, bien, texto.strip(), sitio))
+    ahora = {n: max(set(l), key=l.count) for n, l in votos.items()}
+    for n, bien, texto, sitio in casillas:
+        k = sitio[1] if sitio else None
+        n = sitio[0] if sitio else ahora.get(n, n)
+        if n < len(preguntas):
+            if k is not None and not preguntas[n].get("multiple"):
+                bien = k in preguntas[n]["correctas"]
+            yield n, bien, k, texto
+
+
+MIN_DUDOSA = 8          # con menos fallos no se sospecha de nadie
+
+
+def _recuento(filas, datos):
+    """[{n, aciertos, fallos, blancos, marcada, veces, opcion, dudosa}]: «dudosa» si casi todos fallan y marcan lo mismo."""
+    preguntas = datos["preguntas"]
+    res = [{"n": n, "aciertos": 0, "fallos": 0, "blancos": 0, "marcada": "", "veces": 0, "opcion": None, "dudosa": False}
+           for n in range(len(preguntas))]
+    marcadas = [{} for _ in preguntas]
+    for n, bien, k, texto in _repartir(filas, preguntas):
+        res[n]["blancos" if bien is None else "aciertos" if bien else "fallos"] += 1
+        if bien is False:
+            clave = texto if k is None else k
+            marcadas[n][clave] = marcadas[n].get(clave, 0) + 1
+    for x, m in zip(res, marcadas):
+        if not m:
+            continue
+        clave = max(m, key=m.get)
+        x["veces"], x["opcion"] = m[clave], clave if isinstance(clave, int) else None
+        x["marcada"] = preguntas[x["n"]]["a"][clave] if isinstance(clave, int) else clave
+        x["dudosa"] = bool(x["opcion"] is not None and x["fallos"] >= MIN_DUDOSA and x["fallos"] >= 0.7 * (x["fallos"] + x["aciertos"])
+                           and x["veces"] >= 0.6 * x["fallos"] and x["veces"] > 1.5 * x["aciertos"])
+        if x["dudosa"]:
+            x["clave"] = "dudosa:" + hashlib.sha1((imp._plano(preguntas[x["n"]]["q"]) + "|" + imp._plano(x["marcada"])).encode()).hexdigest()[:16]
+    return res
+
+
+@publica
+def falladas(csv, datos):
+    """Cómo ha ido cada pregunta en los exámenes hechos (la hoja del envío automático del detalle).
+    {"examenes": cuántos, "filas": lo de _recuento}"""
+    filas = _examenes_de(csv, datos["config"].get("titulo"))
+    return {"examenes": len(filas), "filas": _recuento(filas, datos)}
+
+
+# ── lo que queda por mirar, en todos los supuestos ──────────────────
+@publica
+def pendientes(impugnadas="", estados=None, examenes="", notas=None):
+    """Lo que hay que mirar en cada supuesto guardado: errores, impugnaciones, preguntas dudosas y notas.
+
+    impugnadas, examenes   las hojas de Google, o "" si no se han podido bajar
+    estados                lo que ya se ha decidido: {clave: {estado}}
+    notas                  {supuesto: {id: {q, n, nota…}}}
+    → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas: [{n, texto…}]}}"""
+    abierta = lambda clave: ((estados or {}).get(clave) or {}).get("estado", "pendiente") == "pendiente"   # noqa: E731
+    normas, res = _normas(), {}
+    for f, d in _todos():
+        hallazgos = revision.revisar(d, normas=normas, carpeta=RAIZ / "supuestos")
+        dudosas = _recuento(_examenes_de(examenes, d["config"].get("titulo")), d) if examenes else []
+        l = (notas or {}).get(f.stem) or {}
+        donde = notas_situar(d, l) if l else {}
+        res[_rel(f)] = {
+            "titulo": _titulo(f, d), "preguntas": len(d["preguntas"]), "avisos": len(revision.avisos(hallazgos)),
+            "errores": [{"n": h.pregunta, "texto": h.texto} for h in revision.errores(hallazgos)],
+            "dudosas": [{"n": x["n"], "clave": x["clave"], "texto": x["marcada"], "veces": x["veces"], "fallos": x["fallos"], "aciertos": x["aciertos"]}
+                        for x in dudosas if x["dudosa"] and abierta(x["clave"])],
+            "notas": [{"n": donde[k], "texto": x.get("nota", ""), "quien": x.get("quien", "")} for k, x in l.items()],
+            "impugnaciones": []}
+    for x in impugnaciones(impugnadas) if impugnadas else []:
+        if x["ruta"] in res and abierta(x["clave"]):
+            res[x["ruta"]]["impugnaciones"].append({"n": x["n"], "clave": x["clave"], "texto": x["texto"], "fecha": x["fecha"]})
+    return res
 
 
 # ── notas de revisión ───────────────────────────────────────────────
