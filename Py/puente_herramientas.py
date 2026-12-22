@@ -13,6 +13,7 @@ import difflib
 import json
 import re
 import tempfile
+import unicodedata
 from pathlib import Path
 
 import datos_html as dh
@@ -345,12 +346,28 @@ def impugnaciones_de(csv, datos, ruta):
 
 
 # ── qué preguntas se fallan más ─────────────────────────────────────
+def _mismo_titulo(a, b):
+    """¿Es el mismo supuesto aunque después se le hayan corregido tildes o una errata en el título?
+    Palabra por palabra: «Tema 2» no es «Tema 2 inicial», ni «Supuesto 1» es «Supuesto 2»."""
+    a, b = (re.findall(r"\w+", "".join(c for c in unicodedata.normalize("NFD", imp._plano(t)) if not unicodedata.combining(c)))
+            for t in (a, b))
+    return bool(a) and len(a) == len(b) and all(
+        x == y or (min(len(x), len(y)) >= 5 and difflib.SequenceMatcher(None, x, y, autojunk=False).ratio() >= 0.9)
+        for x, y in zip(a, b))
+
+
 @publica
 def falladas(csv, datos):
     """Cómo ha ido cada pregunta en los exámenes hechos (la hoja del envío automático del detalle).
     {"examenes": cuántos, "filas": [{n, aciertos, fallos, blancos, marcada: la que más se marca al fallar}]}"""
-    titulo = imp._plano(datos["config"].get("titulo"))
-    filas = [f for f in pub.leer_impugnaciones(csv) if imp._plano(pub.columna(f, "nombre supuesto", "supuesto")) == titulo]
+    titulo, vistos = datos["config"].get("titulo"), {}
+    filas = []
+    for f in pub.leer_impugnaciones(csv):
+        t = pub.columna(f, "nombre supuesto", "supuesto")
+        if t not in vistos:
+            vistos[t] = _mismo_titulo(t, titulo)
+        if vistos[t]:
+            filas.append(f)
     res = []
     for n in range(len(datos["preguntas"])):
         bien = mal = blanco = 0

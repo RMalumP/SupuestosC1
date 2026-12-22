@@ -118,8 +118,8 @@ faltan solo estas tres cosas:
   responde solo sí o no. Al editor se sigue entrando con contraseña.
 - Las **notas de revisión** de las preguntas, para que las vean todos los editores (sin esto se quedan en el
   navegador de quien las escribe). Van al almacén del paso 2.5, que es privado; en la web no salen.
-- **Qué preguntas se fallan más**, que lee de la hoja de Google el detalle de los exámenes hechos. Además
-  hay que decir en qué pestaña está: `hojaDetalle`, en `config/impugnaciones-config.js`.
+- **Qué preguntas se fallan más**, que lee de la hoja de Google el detalle de los exámenes hechos. La pestaña
+  es la que dice `hojaDetalle` en `config/impugnaciones-config.js`: si le cambias el nombre, cámbialo ahí.
 
 ## Impugnaciones y versiones
 

@@ -800,6 +800,14 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual(r["filas"][0], {"n": 0, "aciertos": 1, "fallos": 1, "blancos": 1, "marcada": "la c"})
         self.assertEqual((r["filas"][1]["fallos"], r["filas"][1]["marcada"]), (2, "la b"))
 
+    def test_falladas_con_el_titulo_corregido_despues(self):
+        """Los exámenes de antes de arreglar una tilde o una errata del título siguen contando; los de otro supuesto, no."""
+        self.d["config"]["titulo"] = "Tema 3 inicial · Normas sobre afiliación"
+        titulos = ["TEMA 3 INICAL · Normas sobre afiliacion", "Tema 3 inicial · Normas sobre afiliación",
+                   "Tema 3 · Normas sobre afiliación", "Tema 2 inicial · Normas sobre afiliación", ""]
+        csv = "Nombre supuesto,Pregunta 1\n" + "".join('"%s",Correcta\n' % t for t in titulos)
+        self.assertEqual(llamar("falladas", csv=csv, datos=self.d)["examenes"], 2)
+
     def test_las_notas_siguen_a_su_pregunta(self):
         import re
         plano = lambda i: re.sub(r"<[^>]*>", "", self.d["preguntas"][i]["q"])   # noqa: E731
