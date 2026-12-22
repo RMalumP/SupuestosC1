@@ -10,14 +10,15 @@
      · proyecto    el editor de la web: menú de inicio, normas, cuentas de otros editores y juntar cambios
      · herramientas  el editor de la web: buscar, importar, exportar, versiones, simulacros, impugnaciones…
      · comodidad   el editor de la web: atajos, arrastrar, pegar, notas, vista al lado, tema oscuro…
+     · uso         el editor de la web: que se entienda solo (publicar en seis toques, volver atrás, avisos…)
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|sync|servidor|editor|proyecto|herramientas|comodidad|uso)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
-   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas» y «comodidad»). */
+   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad» y «uso»). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -997,7 +998,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }) };
+    const grupos = { carga, envios, estilos, funciones, menu, sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

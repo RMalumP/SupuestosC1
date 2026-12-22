@@ -98,8 +98,10 @@ pueden leer.
 - **Se guarda solo** en ese navegador al parar de escribir. La web no cambia. «Guardar» solo sale en un
   supuesto nuevo o cuando hay algo que decidir; si cierras sin guardar, queda un borrador.
 - **Publicar** lo lleva a GitHub, a elegir:
-  - una **rama aparte** (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras desde «Editores»;
-  - **directo a la web**, que se actualiza en uno o dos minutos.
+  - **Que salga en la web**: se ve en uno o dos minutos. En la ventana de después está **Volver atrás…**, que
+    deja la web como estaba; tus cambios siguen en el editor, sin publicar;
+  - **Dejarlo para revisar**: va a una rama aparte (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras
+    desde «Editores».
 - Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio y las
   normas se juntan solos.
 - Con el editor del ordenador se puede seguir trabajando igual. Antes de cambiar de uno a otro,

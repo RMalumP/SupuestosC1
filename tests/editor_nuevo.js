@@ -38,7 +38,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('pegar una captura la pone de imagen, y se guarda sola con su nombre', async () => {
         await pg.locator('.derecha .escribir').first().click(); await pegar({ png: PIXEL }); await pg.waitForSelector('.img img:not([hidden])'); await pg.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 12000 });
-        const im = (await preguntas())[6].imgs; return im.length === 1 && /^img\/supuesto_1\/.+\.png$/.test(im[0].src) && !im[0].origen && /sin publicar/.test(await pg.textContent('.cab-info')) && await pg.$eval('.img img', x => x.naturalWidth) === 1 || im;
+        const im = (await preguntas())[6].imgs; return im.length === 1 && /^img\/supuesto_1\/.+\.png$/.test(im[0].src) && !im[0].origen && /Sin publicar/.test(await pg.textContent('.cab-info')) && await pg.$eval('.img img', x => x.naturalWidth) === 1 || im;
     });
     await probar('deshacer después de guardarse solo vuelve atrás, imagen incluida', async () => {
         const n = (await preguntas()).length; for (let i = 0; i < 12 && (await preguntas()).length === n; i++) { await pg.click('[aria-label=Deshacer]'); await pg.waitForTimeout(120); } const l = await preguntas(); return l.length === n - 1 && !l.some(q => q.q === '¿Qué plazo hay?') || l.length;
@@ -55,7 +55,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const l = await preguntas(); await pg.click('text=Volver a una'); await enPregunta(2); return l.filter(q => q.tag === 'Repaso').length === 2 && l[1].tag === 'Repaso' && l[3].tag === 'Repaso' || l.map(q => q.tag);
     });
     await probar('nota de revisión: se guarda en el servidor, la ve otro y se quita', async () => {
-        const accion = async t => { await pg.click('.derecha .cab-ficha >> text=⋯'); await pg.click('.menu >> text=' + t); }; await accion('Poner nota'); await pg.fill('dialog[open] input', 'Mirar el plazo'); await ventana(pg, 'Guardar nota'); await pg.waitForSelector('.problemas.nota >> text=Mirar el plazo'); await pg.waitForSelector('.izquierda [data-n="1"] .s-nota');
+        const accion = async t => { await pg.click('.derecha .cab-ficha >> text=Opciones'); await pg.click('.menu >> text=' + t); }; await accion('Poner nota'); await pg.fill('dialog[open] input', 'Mirar el plazo'); await ventana(pg, 'Guardar nota'); await pg.waitForSelector('.problemas.nota >> text=Mirar el plazo'); await pg.waitForSelector('.izquierda [data-n="1"] .s-nota');
         const m = await montar(navegador, BASE, { gh, env }), p2 = await pagina(m.ctx, BASE, '#supuesto_1'); await entrar(p2); const enOtro = await p2.waitForSelector('.izquierda .s-nota').then(() => true, () => false); await m.ctx.close();
         await pg.click('.problemas.nota >> text=Quitar'); await pg.waitForFunction(() => !document.querySelector('.s-nota')); return enOtro;
     });
@@ -95,7 +95,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     /* ── el servidor de antes: sin notas ni detalle, y sin sitio para el arrastre con el dedo ── */
     await probar('con un servidor sin poner al día, las notas se quedan en este navegador', async () => {
         const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), p = a.pg = await pagina(m.ctx, BASE); await m.ctx.route(/editor-api.*\/(notas|detalle)/, r => r.fulfill({ status: 404, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': new URL(BASE).origin }, body: '{"error":"no_existe"}' }));
-        await entrar(p); await abrir(p, 'supuesto_1'); await p.click('.derecha .cab-ficha >> text=⋯'); await p.click('.menu >> text=Poner nota'); await p.fill('dialog[open] input', 'Solo aquí'); await ventana(p, 'Guardar nota'); await p.waitForSelector('.problemas.nota >> text=Solo aquí'); const t = await a.estado(p); await p.reload(); await p.waitForSelector('.problemas.nota >> text=Solo aquí', { timeout: 60000 });
+        await entrar(p); await abrir(p, 'supuesto_1'); await p.click('.derecha .cab-ficha >> text=Opciones'); await p.click('.menu >> text=Poner nota'); await p.fill('dialog[open] input', 'Solo aquí'); await ventana(p, 'Guardar nota'); await p.waitForSelector('.problemas.nota >> text=Solo aquí'); const t = await a.estado(p); await p.reload(); await p.waitForSelector('.problemas.nota >> text=Solo aquí', { timeout: 60000 });
         await menu(p, 'Qué preguntas se fallan más'); await p.waitForSelector('dialog[open] >> text=ponerlo al día'); await ventana(p, 'Entendido'); await m.ctx.close(); return /Solo en este navegador/.test(t) || t;
     });
 };

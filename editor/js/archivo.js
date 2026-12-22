@@ -51,8 +51,8 @@ export async function lista(alElegir, alBuscar) {
         vaciar(sitio, nuevo && !t.length && h('section', h('h3', 'Sin guardar'), h('button.tarjeta', { type: 'button', onclick: () => alElegir(null, nuevo) }, h('b', nuevo.datos.config.titulo || 'Supuesto nuevo'), h('span.menudo', 'Borrador del ' + cuando(nuevo.t)))),
             [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
                 const e = proyecto.estadoDe(x.ruta);
-                return h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), h('span.menudo', [x.ref, x.archivo].filter(Boolean).join('  ·  ')),
-                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'subido a su rama')));
+                return h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), x.ref && h('span.menudo', x.ref),
+                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar')));
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
     pintar('');
@@ -73,7 +73,7 @@ export async function abrir(ruta, yaSoltado) {
     if (!yaSoltado && !await soltar()) return false;
     try {
         if (proyecto.chocaAlAbrir(ruta)) {
-            const r = await elegir('Ha cambiado en los dos sitios', '«' + nombreDe(ruta) + '» tiene cambios guardados en este navegador y, mientras tanto, también ha cambiado en GitHub.\n\n¿Con cuál te quedas?', [{ texto: 'Con lo de GitHub', valor: 'alli' }, { texto: 'Con lo de este navegador', valor: 'aqui', clase: 'principal' }]);
+            const r = await elegir('Ha cambiado en los dos sitios', '«' + nombreDe(ruta) + '» tiene cambios guardados en este navegador y, mientras tanto, también ha cambiado lo publicado.\n\n¿Con cuál te quedas?', [{ texto: 'Con lo publicado', valor: 'alli' }, { texto: 'Con lo de este navegador', valor: 'aqui', clase: 'principal' }]);
             if (!r) return false; if (r === 'alli') await proyecto.descartar([ruta]);
         }
         const d = await ocupado('Abriendo…', async () => { await proyecto.imagenesDe(nombreDe(ruta)); return py.llamar('abrir', { ruta }); });
@@ -132,7 +132,7 @@ async function guardarYa(o) {
         const ruta = o.como || !doc.ruta ? await pedirNombre() : doc.ruta; if (!ruta) return false;
         const a = await py.llamar('antes_de_guardar', { datos: doc.datos, ruta });
         if (a.existe && !await confirmar('Ya existe', 'Ya hay un supuesto que se llama «' + nombreDe(ruta) + '». Si sigues, lo sustituyes por este.', 'Sustituirlo', true)) return false;
-        if (ruta === doc.ruta && doc.base !== proyecto.huellaAqui(ruta) && !await confirmar('El archivo ha cambiado por otro lado', '«' + nombreDe(ruta) + '» se ha modificado después de abrirlo aquí (por ejemplo, al traer lo último de GitHub).\n\nSi guardas, esos cambios se pierden y se queda lo que ves en el editor.', 'Guardar de todas formas', true)) return false;
+        if (ruta === doc.ruta && doc.base !== proyecto.huellaAqui(ruta) && !await confirmar('El archivo ha cambiado por otro lado', '«' + nombreDe(ruta) + '» se ha modificado después de abrirlo aquí (por ejemplo, al traer lo último publicado).\n\nSi guardas, esos cambios se pierden y se queda lo que ves en el editor.', 'Guardar de todas formas', true)) return false;
         if (a.pierdeBloques && !o.plantillaNueva) {
             const r = await elegir('La plantilla clásica no tiene bloques', 'Este archivo usa la plantilla clásica, que solo guarda una lista de preguntas seguidas.\n\nSi guardas así se pierden los bloques, sus colores, su baremo, la sección de teoría y los ajustes de botones y envío.', [{ texto: 'Cancelar', valor: null }, { texto: 'Guardar así', valor: 'asi', clase: 'peligro' }, { texto: 'Pasar a la plantilla nueva', valor: 'nueva', clase: 'principal' }]);
             if (!r) return false; if (r === 'nueva') o.plantillaNueva = true;
@@ -157,28 +157,28 @@ async function guardarYa(o) {
 /* ───────── volver a lo de GitHub, traer lo último, cambiar de rama ───────── */
 export async function descartar() {
     const ruta = doc.ruta; if (!ruta) return;
-    if (!proyecto.estadoDe(ruta) && !doc.sucio) return estado('Este supuesto está igual que en GitHub.');
-    if (!await confirmar('Descartar los cambios', 'Se pierden los cambios de «' + nombreDe(ruta) + '» que hay en este navegador y se vuelve a lo que hay en GitHub (' + proyecto.p.rama + ').', 'Descartar', true)) return;
+    if (!proyecto.estadoDe(ruta) && !doc.sucio) return estado('Este supuesto está igual que lo publicado.');
+    if (!await confirmar('Descartar los cambios', 'Se pierden los cambios de «' + nombreDe(ruta) + '» que hay en este navegador y se vuelve a lo que hay ' + (proyecto.p.rama === proyecto.p.principal ? 'publicado en la web' : 'en la rama «' + proyecto.p.rama + '»') + '.', 'Descartar', true)) return;
     try {
         await sinBorrador(ruta); await proyecto.descartarSupuesto(ruta); doc.sucio = false;
-        if (proyecto.huellaAqui(ruta)) await abrir(ruta, true); else { cerrar(); enDireccion(); estado('Descartado: ese supuesto aún no estaba en GitHub.'); }
+        if (proyecto.huellaAqui(ruta)) await abrir(ruta, true); else { cerrar(); enDireccion(); estado('Descartado: ese supuesto aún no estaba publicado.'); }
     } catch (e) { fallo('No se ha podido descartar', e); }
 }
-/* El menú o las normas habían cambiado también en GitHub y se han juntado los dos cambios */
+/* El menú o las normas también habían cambiado en la web y se han juntado los dos cambios */
 export async function contarJuntados(l) {
     const malos = l.filter(x => x.choques.length); if (!l.length) return;
-    if (!malos.length) return estado('El menú o las normas habían cambiado también en GitHub: se han juntado los dos cambios.');
+    if (!malos.length) return estado('El menú o las normas también habían cambiado en la web: se han juntado los dos cambios.');
     await avisar('Cambiado en los dos sitios', 'Se han juntado los cambios, pero en esto habéis tocado lo mismo y se queda lo de este navegador. Revísalo antes de publicar:\n\n' + malos.flatMap(x => x.choques).slice(0, 12).map(x => '· ' + x).join('\n'));
 }
 export async function traer(rama) {
     try {
         await borrador(); if (doc.sucio) await guardarSolo(); const antes = proyecto.p.commit, ruta = doc.ruta;
-        const juntados = await ocupado('Mirando qué hay en GitHub…', decir => proyecto.actualizar(rama, (n, t) => decir('Trayendo archivos… ' + n + ' de ' + t)));
+        const juntados = await ocupado('Mirando si hay algo nuevo…', decir => proyecto.actualizar(rama, (n, t) => decir('Trayendo archivos… ' + n + ' de ' + t)));
         estado(antes === proyecto.p.commit ? 'Ya tenías lo último.' : 'Traído lo último de «' + proyecto.p.rama + '».'); await contarJuntados(juntados);
         avisarDoc(doc.datos ? 'estado' : 'todo'); if (!ruta || doc.ruta !== ruta || doc.base === proyecto.huellaAqui(ruta)) return true;
         if (!proyecto.huellaAqui(ruta)) { await avisar('Ya no está', '«' + nombreDe(ruta) + '» no existe en «' + proyecto.p.rama + '». Si lo guardas, se volverá a crear.'); return true; }
         if (!doc.sucio) { await abrir(ruta, true); return true; }
-        await avisar('Ha cambiado el supuesto abierto', '«' + nombreDe(ruta) + '» es distinto en GitHub y aquí tienes cambios sin guardar. Sigues viendo los tuyos: al guardar se te preguntará.');
+        await avisar('Ha cambiado el supuesto abierto', '«' + nombreDe(ruta) + '» es distinto en la web y aquí tienes cambios sin guardar. Sigues viendo los tuyos: al guardar se te preguntará.');
         return true;
     } catch (e) { fallo('No se ha podido traer', e); return false; }
 }
@@ -197,6 +197,6 @@ export async function borrarSupuesto() {
     if (!await confirmar('Borrar el supuesto', '¿Borrar «' + (doc.datos.config.titulo || n) + '» (' + n + '), con sus imágenes y su tarjeta del menú?\n\nDe la web no desaparece hasta que publiques. Hasta entonces se puede recuperar desde «Publicar», descartando el borrado.', 'Borrar', true)) return;
     try {
         await proyecto.imagenesDe(n); const r = await py.llamar('borrar_supuesto', { ruta }); await proyecto.recoger(r.cambios); await sinBorrador(ruta); fotos.olvidar(); cerrar(); enDireccion();
-        estado(proyecto.estadoDe(ruta) ? 'Borrado en este navegador. ' + proyecto.comoSale() : 'Borrado: todavía no estaba en GitHub.');
+        estado(proyecto.estadoDe(ruta) ? 'Borrado en este navegador. ' + proyecto.comoSale() : 'Borrado: todavía no estaba publicado.');
     } catch (e) { fallo('No se ha podido borrar', e); }
 }
