@@ -15,11 +15,12 @@ function sugerir(l) {
     return 'Actualizo ' + l.length + ' archivos (' + n('nuevo') + ' nuevos, ' + n('modificado') + ' modificados, ' + n('borrado') + ' borrados)';
 }
 
-const maestra = api.quien().maestra, LUEGO = maestra ? 'La web no cambia hasta que la pases tú, en «Más → Editores».' : 'La web no cambia hasta que lo revise quien la lleva.';
+/* Se mira cada vez, no al cargar la página: entonces todavía no se sabe quién va a entrar */
+const luego = () => api.quien().maestra ? 'La web no cambia hasta que la pases tú, en «Editores».' : 'La web no cambia hasta que lo revise quien la lleva.';
 
 export async function publicar() {
-    const manda = !!proyecto.p.quien.propone, VERBO = manda ? 'Enviar' : 'Publicar', verbo = VERBO.toLowerCase(), AHI = manda ? 'lo que ya has enviado' : 'esa rama';
-    if (doc.sucio) { if (!await confirmar(VERBO, 'Hay cambios sin guardar en el supuesto abierto. Se guardan antes de ' + verbo + '.', 'Guardar y seguir')) return; if (!await guardar()) return; }
+    const maestra = api.quien().maestra, LUEGO = luego(), manda = !!proyecto.p.quien.propone, VERBO = manda ? 'Enviar' : 'Publicar', verbo = VERBO.toLowerCase(), AHI = manda ? 'lo que ya has enviado' : 'esa rama';
+    if (doc.sucio || doc.solo) { if (!await guardar({ callado: true })) return; }      // el guardado automático no quita las imágenes que sobran ni avisa de los errores
     if (!proyecto.p.locales.size) return estado('No hay nada que ' + verbo + ': todo coincide con GitHub.');
     const destinos = proyecto.destinos(), prefe = prefs.leer('destino', 'dia'); let clave = destinos.some(d => d.clave === prefe) ? prefe : destinos[0].clave, destino = null, filas = [], marcadas = new Set(), tocado = false, turno = 0;
     const TEXTO = { envio: () => ['A quien lleva la web', 'Lo revisa y decide qué se publica. No se sube nada a GitHub.'], dia: r => [maestra ? 'En una rama aparte (' + r + ')' : 'En tu rama (' + r + ')', LUEGO], actual: r => ['En la rama con la que trabajas (' + r + ')', LUEGO], principal: r => ['Directo a la web (' + r + ')', 'Se ve en uno o dos minutos.'] };
@@ -77,5 +78,5 @@ function hecho(r, clave) {
     if (clave === 'envio') return estado('Enviado. Lo verá quien lleva la web; si lo publica, aquí saldrá como igual que en GitHub.');
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const web = clave === 'principal', n = r.version ? ' Versión ' + r.version.despues + '.' : '';
-    ventana({ titulo: 'Publicado', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Guardado en la rama «' + r.rama + '».' + n + ' ' + LUEGO), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub'))], botones: [{ texto: 'Entendido', valor: true, clase: 'principal' }] });
+    ventana({ titulo: 'Publicado', cuerpo: [h('p', web ? 'Los cambios están en camino: la web se actualiza en uno o dos minutos.' + n : 'Guardado en la rama «' + r.rama + '».' + n + ' ' + luego()), h('p', h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub'))], botones: [{ texto: 'Entendido', valor: true, clase: 'principal' }] });
 }

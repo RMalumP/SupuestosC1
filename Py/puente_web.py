@@ -232,11 +232,18 @@ def citas_boe(texto):
 
 
 # ── listas y cambios de estructura ──────────────────────────────────
+def _hallazgos(lista):
+    return [{"nivel": h.nivel, "pregunta": h.pregunta, "texto": h.texto} for h in lista]
+
+
 @publica
 def lista_preguntas(datos, filtro="Todas", texto=""):
-    """Las filas de la lista de la pestaña 4 y, de cada pregunta, lo que hay que mirar."""
+    """Las filas de la lista de preguntas y todo lo que hay que mirar en el supuesto.
+
+    Se pide cada vez que se para de escribir: aquí no se buscan preguntas parecidas entre sí, que
+    es lento (eso lo hace «comprobar»)."""
     _entrada(datos)
-    hallazgos = revision.revisar(datos, carpeta=RAIZ / "supuestos")
+    hallazgos = revision.revisar(datos, normas=_normas(), carpeta=RAIZ / "supuestos")
     filtros = operaciones.opciones_de_filtro(datos)
     if filtro not in filtros:
         filtro = "Todas"
@@ -246,7 +253,8 @@ def lista_preguntas(datos, filtro="Todas", texto=""):
         if h.pregunta is not None:
             problemas.setdefault(str(h.pregunta), []).append({"nivel": h.nivel, "texto": h.texto})
     return {"filas": [f for f in operaciones.filas(datos, hallazgos) if f["n"] in visibles],
-            "filtros": filtros, "filtro": filtro, "total": len(datos["preguntas"]), "problemas": problemas}
+            "filtros": filtros, "filtro": filtro, "total": len(datos["preguntas"]), "problemas": problemas,
+            "hallazgos": _hallazgos(hallazgos)}
 
 
 @publica
@@ -274,7 +282,7 @@ def comprobar(datos):
     hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos")
     errores, avisos = revision.errores(hallazgos), revision.avisos(hallazgos)
     return {"texto": informe.texto(datos, errores, avisos), "errores": len(errores), "avisos": len(avisos),
-            "hallazgos": [{"nivel": h.nivel, "pregunta": h.pregunta, "texto": h.texto} for h in hallazgos]}
+            "hallazgos": _hallazgos(hallazgos)}
 
 
 @publica
@@ -361,6 +369,33 @@ def _alta_en_menu(archivo, datos, menu_nuevo, antes):
     if menu_datos.escribir_texto(texto, menu) != texto:
         dh.escribir_menu(ruta, texto, menu)
     return estado
+
+
+@publica
+def guardar_solo(datos):
+    """El guardado automático: escribe el supuesto abierto en su archivo sin preguntar nada.
+
+    Solo vale para un supuesto que ya existe y con la página al día. Las imágenes que ya no se usan
+    se dejan donde están, por si se deshace; las retira «guardar», que es lo que se hace al publicar.
+    «imagenes» dice qué nombre le ha tocado a cada imagen nueva: {origen: src}."""
+    ruta = _abierto["ruta"]
+    plantilla = _plantilla()
+    if not ruta or _abierto["modo"] != "json" or (
+            plantilla and dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla)):
+        raise estructura.NoSePuede("Este supuesto hay que guardarlo a mano.")
+    destino = _en_proyecto(ruta)
+    antes = foto()
+    _entrada(datos)
+    estructura.ajustar(datos)
+    nuevas = [(im, im["origen"]) for _donde, im in imagenes.todas(datos) if im.get("origen")]
+    ficha_antes = _ficha_anterior(destino)
+    imagenes.repartir(datos, destino, ruta_anterior=destino, raiz=RAIZ, retirar=False)
+    _abierto["html"] = dh.escribir_html(destino, _abierto["html"], datos, _abierto["modo"], copia=False)
+    try:
+        _alta_en_menu(destino.stem, datos, None, ficha_antes)
+    except (OSError, ValueError):
+        pass                                      # lo dirá el guardado de verdad
+    return _con_cambios(antes, {"imagenes": {o: im["src"] for im, o in nuevas if im.get("src")}})
 
 
 @publica

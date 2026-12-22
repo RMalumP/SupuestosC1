@@ -6,6 +6,7 @@ import * as api from './api.js';
 import * as py from './py.js';
 import { doc } from './documento.js';
 import { abrir, nombreDe } from './archivo.js';
+import { impugnacionesCambiadas } from './senales.js';
 
 const ESTADOS = ['pendiente', 'aceptada', 'rechazada'], MARCA = { pendiente: '…', aceptada: '✔', rechazada: '✗' };
 let filas = null, estados = {}, enServidor = true, filtro = 'todas', elegida = null;                  // se conserva al cerrar la ventana
@@ -15,8 +16,9 @@ async function bajar() {
     const r = await api.impugnaciones(); enServidor = !!r.estados; estados = r.estados || prefs.leer('impugnaciones', {});
     filas = (await py.llamar('impugnaciones', { csv: r.csv })).reverse();                             // la más reciente, arriba
 }
-export async function impugnaciones(irAPregunta) {
+export async function impugnaciones(irAPregunta, clave) {      // clave: la que se enseña al abrir
     if (!filas) { try { await ocupado('Bajando la hoja y buscando cada pregunta…', bajar); } catch (e) { return avisar('Impugnaciones', 'No se han podido bajar:\n\n' + e.message); } }
+    if (clave) { filtro = 'todas'; elegida = filas.find(x => x.clave === clave) || elegida; }
     const arriba = h('div.fila.impug-arriba'), izq = h('div'), der = h('div.impug-ficha'), mal = h('p.error', { role: 'alert', hidden: true });
     const visibles = () => filas.filter(x => filtro === 'todas' || de(x) === filtro);
     function pintar() {
@@ -39,12 +41,12 @@ export async function impugnaciones(irAPregunta) {
         try {
             if (enServidor) Object.assign(estados, (await api.marcarImpugnaciones(Object.assign({ claves: [x.clave] }, que))).estados);
             else { estados[x.clave] = Object.assign({ estado: 'pendiente', nota: '' }, estados[x.clave], que); prefs.poner('impugnaciones', estados); }
-            pintar();
+            pintar(); impugnacionesCambiadas(estados);
         } catch (e) { fallar(e); }
     }
     async function ir() {
         const x = elegida; v.cerrar(null); if (doc.ruta !== x.ruta && !await abrir(x.ruta)) return;
-        if (x.n !== null) { irAPregunta(x.n); estado('Impugnación de la pregunta ' + (x.n + 1) + (x.parecido < 100 ? ' (se parece un ' + x.parecido + ' % al texto impugnado)' : '') + '.'); }
+        if (x.n !== null && x.n < doc.datos.preguntas.length) { irAPregunta(x.n); estado('Impugnación de la pregunta ' + (x.n + 1) + (x.parecido < 100 ? ' (se parece un ' + x.parecido + ' % al texto impugnado)' : '') + '.'); }
     }
     const v = ventana({ titulo: 'Impugnaciones recibidas', ancho: 'grande', clase: 'impugnaciones', cuerpo: [arriba, h('div.normas-partes', h('div.normas-lista', izq), der), h('p.menudo', enServidor ? 'El estado y la nota los ven los demás editores. ' : 'El estado y la nota se guardan solo en este navegador, porque al servidor le falta el almacén. ', h('a', { href: '../impugnaciones/impugnaciones.html', target: '_blank', rel: 'noopener' }, 'Abrir la página de impugnaciones'))], botones: [{ texto: 'Cerrar', valor: null }] }); pintar();
 }

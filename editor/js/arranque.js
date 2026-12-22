@@ -1,3 +1,10 @@
+/* EL TEMA · antes de pintar nada: el elegido en el editor; si no, el de la web; si no, el del aparato */
+(function () {
+    'use strict';
+    function leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+    var t = leer('editor:tema') || leer('supc1:tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro');
+    document.documentElement.setAttribute('data-tema', t === 'oscuro' ? 'oscuro' : 'claro');
+})();
 /* SI EL EDITOR NO ARRANCA
    Justo después de publicar una versión nueva, el navegador puede tener guardados unos archivos de la
    anterior y mezclarlos con los nuevos. Entonces no encajan y se quedaría en «Abriendo el editor…»:

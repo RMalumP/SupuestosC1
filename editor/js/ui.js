@@ -40,7 +40,7 @@ export function campo({ titulo, ayuda, tecnico, html, control, clase, sinRotulo 
     const caja = h('div.campo', { clase: clase || '' }, h('div.rotulo', sinRotulo ? h('span.titulo-campo', titulo) : enlazable ? h('label', { for: objetivo.id }, titulo) : h('span.titulo-campo', titulo), b), txt, control);
     return caja;
 }
-export const grupo = (titulo, ...hijos) => h('section.grupo', h('h3', titulo), ...hijos);
+export const grupo = (titulo, ...hijos) => h('section.grupo', titulo && h('h3', titulo), ...hijos);
 export function entrada(valor, alCambiar, attrs) {
     return h('input', Object.assign({ type: 'text', value: valor === undefined || valor === null ? '' : String(valor), oninput: e => alCambiar(e.target.value, e.target), autocomplete: 'off' }, attrs));
 }
@@ -67,7 +67,11 @@ export function color(valor, defecto, alCambiar, etiqueta) {
     return caja;
 }
 
-/* ───────── avisos de una línea ───────── */
+/* Los textos de Python hablan de las pestañas numeradas del editor de escritorio; aquí se dice el apartado */
+const APARTADOS = ['', 'Examen', 'Examen', 'Enunciados', 'Preguntas', 'Ajustes', 'Avisos', 'Normas'];
+export const apartados = t => String(t).replace(/\((?:pestaña|apartado general de la pestaña) (\d)\)/g, (m, n) => '(' + APARTADOS[n] + ')').replace(/la pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»').replace(/pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»');
+
+/* ───────── avisos de una línea (salen sobre el título, en la cabecera) ───────── */
 let espera;
 export function estado(texto, tipo) {
     const el = document.getElementById('estado'); if (!el) return;
@@ -113,7 +117,7 @@ export function cerrarMenu() { if (abierto) { const a = abierto; abierto = null;
 export function menu(b, filas, opciones) {
     if (abierto && abierto.b === b) { cerrarMenu(); return; }
     cerrarMenu();
-    const el = h('div.menu', { role: 'menu', clase: (opciones && opciones.clase) || '' }, filas.map(f => f === '-' ? h('hr') : boton([h('span', f.texto), f.tecla && h('kbd', f.tecla)], () => { cerrarMenu(); f.al(); }, Object.assign({ role: 'menuitem', clase: f.clase || '', disabled: !!f.apagado }, f.marcada === undefined ? {} : { role: 'menuitemcheckbox', 'aria-checked': String(!!f.marcada) }))));
+    const el = h('div.menu', { role: 'menu', clase: (opciones && opciones.clase) || '' }, filas.filter(Boolean).map(f => f === '-' ? h('hr') : f.titulo ? h('p.menu-titulo', f.titulo) : boton([h('span', f.texto), f.tecla && h('kbd', f.tecla)], () => { cerrarMenu(); f.al(); }, Object.assign({ role: 'menuitem', clase: f.clase || '', disabled: !!f.apagado }, f.marcada === undefined ? {} : { role: 'menuitemcheckbox', 'aria-checked': String(!!f.marcada) }))));
     if (opciones && opciones.sinFoco) el.addEventListener('pointerdown', e => e.preventDefault());
     (b.closest('dialog') || document.body).append(el);
     const r = b.getBoundingClientRect(), w = el.offsetWidth, a = el.offsetHeight;

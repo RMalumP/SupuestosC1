@@ -1,4 +1,4 @@
-/* HERRAMIENTAS · buscar y reemplazar, importar y exportar preguntas, plantillas, copiar de otro supuesto,
+/* HERRAMIENTAS · buscar y reemplazar (en este supuesto o en todos), importar y exportar preguntas, plantillas, copiar de otro supuesto,
    repetidas, estadísticas, poner todo al día, archivo suelto y ayuda. Quien decide es Py/puente_herramientas.py */
 import { h, ventana, confirmar, avisar, ocupado, estado, entrada, casilla, campo, boton, opciones, desplegable, vaciar, resumen, descargar } from './ui.js';
 import * as py from './py.js';
@@ -14,7 +14,7 @@ export const elegirArchivo = (acepta, al) => { const e = h('input', { type: 'fil
 
 /* ───────── buscar y reemplazar ───────── */
 const busca = { texto: '', nuevo: '', sensible: false };
-export async function buscar(irASitio) {
+export async function buscar(irASitio, enTodos) {
     await terminar(); let filas = [], marcadas = new Set(), espera, turno = 0;
     const sitio = h('div.lista.resultados', { 'aria-label': 'Coincidencias' }), nota = h('p.menudo', { role: 'status' }), clave = x => JSON.stringify(x.ruta);
     const bMarcados = boton('Reemplazar en los marcados', () => cambiar(filas.filter(x => marcadas.has(clave(x))).map(x => x.ruta))), bTodo = boton('Reemplazar todo', () => cambiar(null), { clase: 'principal' });
@@ -35,8 +35,22 @@ export async function buscar(irASitio) {
     }
     eBusca.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mirar(); } });
     const v = ventana({ titulo: 'Buscar y reemplazar', ancho: 'ancha', cuerpo: [h('div.rejilla', campo({ titulo: 'Buscar', control: eBusca }), campo({ titulo: 'Reemplazar por', control: eNuevo })), casilla('Distinguir mayúsculas', busca.sensible, x => { busca.sensible = x; mirar(); }), sitio, nota,
-        h('p.menudo', 'Busca en preguntas, opciones, motivaciones, enunciados, hechos, hitos y títulos. La negrita y demás formato no estorban.')], botones: [{ texto: 'Cerrar', valor: null }, bMarcados, bTodo] });
+        h('p.menudo', 'Busca en preguntas, opciones, motivaciones, enunciados, hechos, hitos y títulos. La negrita y demás formato no estorban.')], botones: [{ texto: 'Cerrar', valor: null }, { texto: 'En todos los supuestos…', al: w => { w.cerrar(null); enTodos(busca.texto); } }, bMarcados, bTodo] });
     eBusca.select(); mirar();
+}
+
+/* En todos los supuestos guardados. irASitio(ruta del supuesto, sitio) */
+export async function buscarEnTodos(irASitio, texto) {
+    if (texto !== undefined) busca.texto = texto; let espera, turno = 0; const sitio = h('div.lista.resultados.en-todos', { 'aria-label': 'Coincidencias' }), nota = h('p.menudo', { role: 'status' });
+    const e = entrada(busca.texto, v_ => { busca.texto = v_; clearTimeout(espera); espera = setTimeout(mirar, 350); }, { type: 'search', autofocus: true, 'aria-label': 'Buscar en todos los supuestos', placeholder: 'Un artículo, una ley, un nombre…' });
+    async function mirar() {
+        clearTimeout(espera); const yo = ++turno, t = busca.texto.trim(); if (t.length < 2) { vaciar(sitio, h('p.vacio', 'Escribe al menos dos letras.')); nota.textContent = ''; return; } nota.textContent = 'Buscando…'; let l;
+        try { l = await py.llamar('buscar_en_todos', { texto: t, sensible: busca.sensible }); } catch (x) { nota.textContent = x.message; return; } if (yo !== turno) return;
+        const total = l.reduce((n, x) => n + x.total, 0); nota.textContent = total ? plural(total, 'sitio', 'sitios') + ' en ' + plural(l.length, 'supuesto.', 'supuestos.') : 'No está en ningún supuesto.';
+        vaciar(sitio, l.map(x => [h('p.grupo-lista', h('span', x.titulo), h('span.menudo', '  ·  ' + x.total)), x.trozos.map(y => h('div.fila-lista', { onclick: () => { v.cerrar(null); irASitio(x.ruta, y.ruta); } }, h('span.dos-renglones', h('small', y.donde), h('span', y.frag)), boton('Ir', () => {}, { clase: 'enlace' }))), x.total > x.trozos.length && h('p.menudo.resto', 'y ' + (x.total - x.trozos.length) + ' más')]));
+    }
+    e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); mirar(); } });
+    const v = ventana({ titulo: 'Buscar en todos los supuestos', ancho: 'ancha', cuerpo: [e, casilla('Distinguir mayúsculas', busca.sensible, x => { busca.sensible = x; mirar(); }), nota, sitio, h('p.menudo', 'Busca en lo guardado: preguntas, respuestas, motivaciones, enunciados, hechos y títulos.')], botones: [{ texto: 'Cerrar', valor: null }] }); mirar();
 }
 
 /* ───────── importar ───────── */
@@ -92,7 +106,7 @@ export async function copiarDe(irAPreguntas) {
         h('div.fila', boton('Todas', () => { marcadas = new Set(filas.map(q => q.n)); pintar(); }), boton('Ninguna', () => { marcadas = new Set(); pintar(); }), cuenta), campo({ titulo: 'Al bloque', control: desplegable(bloques(), bloque, x => { bloque = x; }) }), mal.p], botones: [{ texto: 'Cancelar', valor: null }, { texto: 'Copiar', clase: 'principal', al: hacer }] });
 }
 
-/* ───────── repetidas y estadísticas ───────── */
+/* ───────── repetidas ───────── */
 export async function repetidas(irAPregunta) {
     await terminar(); const sitio = h('div.lista.resultados'), nota = h('p.menudo', { role: 'status' }); let otros = true;
     const mirar = async () => {
@@ -101,9 +115,6 @@ export async function repetidas(irAPregunta) {
         sitio.hidden = !l.length; vaciar(sitio, l.map(x => h('div.fila-lista', { onclick: () => { v.cerrar(null); irAPregunta(x.n); } }, h('b', x.parecido + ' %'), h('span.dos-renglones', h('small', 'Pregunta ' + (x.n + 1) + ' ≈ pregunta ' + (x.m + 1) + ' de ' + x.donde), h('span', resumen(x.texto, 160))), boton('Ir', () => {}, { clase: 'enlace' }))));
     };
     const v = ventana({ titulo: 'Preguntas repetidas o muy parecidas', ancho: 'ancha', cuerpo: [casilla('Buscar también en los demás supuestos', otros, x => { otros = x; mirar(); }), sitio, nota], botones: [{ texto: 'Cerrar', valor: null }] }); mirar();
-}
-export async function estadisticas() {
-    await terminar(); try { ventana({ titulo: 'Estadísticas del supuesto', ancho: 'ancha', cuerpo: h('pre.informe', { tabindex: '0' }, await py.llamar('estadisticas', { datos: doc.datos })), botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] }); } catch (e) { avisar('Estadísticas', e.message); }
 }
 
 /* ───────── poner todo al día ───────── */
@@ -135,11 +146,18 @@ export async function autonomo() {
 }
 
 /* ───────── ayuda ───────── */
-export async function ayuda(pestana) {
+/* seccion: el apartado abierto (examen, enunciados…); sin él, lo que es propio del editor web */
+const DE_LA_GUIA = { examen: 0, enunciados: 2, preguntas: 3, ajustes: 4 };
+export async function ayuda(seccion) {
     try {
         const f = await fetch('../Py/INSTRUCCIONES.txt', { cache: 'no-cache' }); if (!f.ok) throw new Error('No encuentro las instrucciones en la web.');
-        const r = await py.llamar('ayuda', { texto: await f.text(), pestana }), texto = h('pre.informe', { tabindex: '0' }), poner = i => { texto.textContent = r.secciones[i].cuerpo; texto.parentNode && (texto.parentNode.scrollTop = 0); }; poner(r.i);
-        ventana({ titulo: 'Ayuda', ancho: 'grande', cuerpo: [campo({ titulo: 'Apartado', control: desplegable(r.secciones.map((s, i) => [i, resumen(s.titulo, 90)]), r.i, poner) }), h('p.menudo', 'Son las instrucciones del editor de escritorio: las pestañas y los campos son los mismos. Lo que cambia aquí está en el apartado «El mismo editor, en la web».'), texto], botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] });
+        const n = DE_LA_GUIA[seccion], r = await py.llamar('ayuda', { texto: await f.text(), pestana: n === undefined ? null : n }), texto = h('pre.informe', { tabindex: '0' }), poner = i => { texto.textContent = r.secciones[i].cuerpo; texto.parentNode && (texto.parentNode.scrollTop = 0); }; poner(r.i);
+        ventana({ titulo: 'Ayuda', ancho: 'grande', cuerpo: [campo({ titulo: 'Apartado', control: desplegable(r.secciones.map((s, i) => [i, resumen(s.titulo, 90)]), r.i, poner) }), h('p.menudo', 'La guía es la del editor de escritorio, que tiene los mismos campos repartidos en pestañas: la 1 y la 2 son aquí «Examen»; la 3, «Enunciados»; la 4, «Preguntas»; la 5, «Ajustes»; la 6, el botón de avisos de arriba, y la 7, «Normas», en la página de los supuestos. Lo que es propio de la web está en «El mismo editor, en la web».'), texto], botones: [{ texto: 'Atajos de teclado', al: w => { w.cerrar(null); atajos(); } }, { texto: 'Cerrar', valor: null, clase: 'principal' }] });
     } catch (e) { avisar('Ayuda', e.message); }
 }
+const ATAJOS = [['Moverse', [['Ctrl+Intro', 'Pregunta siguiente'], ['Ctrl+Mayús+Intro', 'Pregunta anterior'], ['Alt+AvPág / Alt+RePág', 'Lo mismo'], ['Tab', 'Campo siguiente'], ['Ctrl+O', 'Abrir otro supuesto'], ['Ctrl+F', 'Buscar y reemplazar']]],
+    ['Escribir', [['Alt+P', 'Pregunta nueva'], ['Alt+1 … Alt+7', 'Marcar la correcta (A … G)'], ['Alt+N', 'Supuesto nuevo'], ['Alt+↑ / Alt+↓', 'Subir o bajar lo elegido, con el cursor en la lista'], ['Supr', 'Borrar lo marcado, con el cursor en la lista'], ['Ctrl+V', 'Pegar también imágenes, o una pregunta entera en una vacía']]],
+    ['Formato', [['Ctrl+B, Ctrl+I, Ctrl+U', 'Negrita, cursiva, subrayado'], ['Ctrl+Mayús+X', 'Tachado'], ['Ctrl+Mayús+H', 'Resaltar'], ['Ctrl+L / Ctrl+J', 'Párrafo a la izquierda o justificado'], ['Ctrl+Mayús+M', 'Ver las marcas de formato'], ['Ctrl+Mayús+E', 'Escribir a lo grande']]],
+    ['Guardar y ver', [['Ctrl+S', 'Guardar ya'], ['Ctrl+Z / Ctrl+Y', 'Deshacer y rehacer'], ['F6', 'Vista previa'], ['F1', 'Ayuda'], ['?', 'Esta lista']]]];
+export const atajos = () => ventana({ titulo: 'Atajos de teclado', ancho: 'ancha', cuerpo: h('div.atajos', ATAJOS.map(([t, l]) => h('section', h('h3', t), h('dl', l.map(([k, que]) => [h('dt', k), h('dd', que)]))))), botones: [{ texto: 'Cerrar', valor: null, clase: 'principal' }] });
 export const calculadora = () => open('../calculadora/plazos/', '_blank', 'noopener');

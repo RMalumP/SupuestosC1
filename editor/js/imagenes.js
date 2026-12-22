@@ -44,12 +44,14 @@ export async function guardarNueva(nombre_, bytes) {
     await py.escribir([[origen, bytes]]); nuevas.set(origen, bytes); return origen;
 }
 
-/* lista() → las imágenes ahora mismo; poner(lista) las cambia en los datos */
+/* lista() → las imágenes ahora mismo; poner(lista) las cambia en los datos.
+   El recuadro no se ve mientras no haya ninguna; con «elegir()» se abre el selector de archivos y con
+   «anadir(archivos)» entran las pegadas o soltadas. */
 export function imagenes({ titulo, ayuda, tecnico, lista, poner }) {
     const max = def.imagenes.maximo, filas = h('div.imgs'), cuenta = h('span.menudo');
-    const cambiar = l => { poner(l); pintar(); };
+    const cambiar = l => { poner(l); pintar(); el.hidden = !l.length; };
     async function anadir(archivos) {
-        const buenas = archivos.filter(a => def.imagenes.extensiones.includes(extension(a.name))), libres = max - (lista() || []).length;
+        const buenas = archivos.filter(Boolean).filter(a => def.imagenes.extensiones.includes(extension(a.name))), libres = max - (lista() || []).length;
         for (const a of buenas.slice(0, libres)) { const im = await preparar(a); if (im) cambiar((lista() || []).concat(im)); }
         const sobran = buenas.length - Math.max(0, libres), raros = archivos.length - buenas.length;
         if (sobran > 0 || raros) estado((sobran > 0 ? 'Caben ' + max + ' imágenes por recuadro. ' : '') + (raros ? raros + ' archivo(s) no son PNG, JPG, GIF ni WebP.' : ''), 'mal');
@@ -67,8 +69,8 @@ export function imagenes({ titulo, ayuda, tecnico, lista, poner }) {
                 h('div.botones', boton('▲', () => mover(-1), { disabled: i === 0, 'aria-label': 'Subir la imagen' }), boton('▼', () => mover(1), { disabled: i === l.length - 1, 'aria-label': 'Bajar la imagen' }), boton('Quitar', () => cambiar(l.filter(x => x !== im)), { clase: 'rojo' }))));
         }));
     }
-    pintar();
     const el = campo({ titulo, ayuda, tecnico: tecnico || 'imgs[]  →  <figure class="sup-img">', control: h('div.zona-imgs', filas, h('div.fila', mas, cuenta, elegirArchivo)) });
+    pintar(); el.hidden = !(lista() || []).length; el.anadir = anadir; el.elegir = () => elegirArchivo.click();
     el.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
     el.addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); anadir([...e.dataTransfer.files]); } });
     return el;
