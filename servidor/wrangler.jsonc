@@ -1,0 +1,14 @@
+/* Con esto Cloudflare publica solo el servidor del editor cada vez que cambia en GitHub.
+   Está explicado en LEEME-EDITOR.md, «Que se ponga al día solo». El nombre tiene que ser el que tiene el
+   servidor en Cloudflare. Las variables, las contraseñas y el dominio no están aquí: se quedan los de allí. */
+{
+  "name": "supuestosc1-editor",
+  "main": "editor-worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "keep_vars": true,
+  /* sin «id»: sigue con el almacén que ya tiene puesto */
+  "kv_namespaces": [{ "binding": "ALMACEN" }],
+  /* el reloj de «Publicar a una hora» */
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true }
+}

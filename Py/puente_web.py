@@ -18,7 +18,9 @@ No usa tkinter y se prueba sin navegador (tests/test_puente.py).
 """
 import hashlib
 import json
+import re
 import tempfile
+import unicodedata
 from pathlib import Path
 
 import datos_html as dh
@@ -192,19 +194,22 @@ def abrir(ruta):
     return _abierto_como(ruta, datos)
 
 
-@publica
-def nuevo(datos=None):
-    """Supuesto en blanco sobre la plantilla; con `datos`, los de una copia o un simulacro."""
+def _en_blanco():
+    """(datos, modo, html) de la plantilla, sin preguntas."""
     base = RAIZ / "Py" / dh.PLANTILLA_BASE
     if not base.is_file():
         raise ValueError("Falta la plantilla «%s»." % dh.PLANTILLA_BASE)
-    de_plantilla, modo, html = dh.leer_html(base)
-    if datos is None:
-        datos = de_plantilla
-        vacio = dh.datos_vacios()
-        datos.update(preguntas=[], enunciados=[], bloques=vacio["bloques"], config=vacio["config"])
-    else:
-        datos = dict(de_plantilla, **datos)
+    datos, modo, html = dh.leer_html(base)
+    vacio = dh.datos_vacios()
+    datos.update(preguntas=[], enunciados=[], bloques=vacio["bloques"], config=vacio["config"])
+    return datos, modo, html
+
+
+@publica
+def nuevo(datos=None):
+    """Supuesto en blanco sobre la plantilla; con `datos`, los de una copia o un simulacro."""
+    en_blanco, modo, html = _en_blanco()
+    datos = dict(en_blanco, **datos) if datos else en_blanco
     _abierto.update(ruta=None, modo=modo, html=html)
     return _abierto_como(None, datos)
 
@@ -316,6 +321,34 @@ def nombre_sugerido(titulo):
 
 
 @publica
+def proponer_alta(titulo):
+    """Lo que toca a un supuesto nuevo según su título, siguiendo a los que ya hay:
+    «Tema 7 inicial…» → supuesto_tema7I, círculo T7I, en los iniciales por temas. Nunca un nombre ocupado."""
+    plano = "".join(c for c in unicodedata.normalize("NFD", str(titulo or "").lower()) if not unicodedata.combining(c))
+    nivel = "I" if re.search(r"\binicial(es)?\b", plano) else ""
+    m = re.match(r"\W*(?:supuesto\s+)?(tema|supuesto)\s+(\d{1,2})\b", plano)
+    if m and m.group(1) == "tema":
+        n = m.group(2)
+        nombre, letra, clave, ref = "supuesto_tema" + n + nivel, "T" + n + nivel, "temas", "Tema %s %s" % (n, "inicial" if nivel else "avanzado")
+    elif m:
+        n = m.group(2)
+        nombre, letra, clave, ref = "supuesto_" + n + nivel, nivel + n, "generales", "S%s%s" % (n.zfill(2 if nivel else 3), nivel)
+    else:
+        examen = re.search(r"\b(examen|simulacro)\b", plano)
+        nombre = nombre_sugerido(titulo)
+        letra = "".join(p[0] for p in re.findall(r"[a-z0-9]+", plano) if len(p) > 3 or p.isdigit())[:3].upper() or "?"
+        clave, ref = "examenes" if examen else "generales", ""
+    if clave != "examenes":
+        clave += "/iniciales" if nivel else "/avanzados"
+    archivos = {f.stem.lower() for f in (RAIZ / "supuestos").glob("*.html")} | {a.lower() for a in menu_datos.archivos_del_menu(_menu()[2])}
+    base, k = nombre, 1
+    while nombre.lower() in archivos:
+        k += 1
+        nombre = "%s_%d" % (base, k)
+    return {"nombre": nombre, "letra": letra if k == 1 else (letra[:3] + str(k))[:4], "clave": clave, "referencia": ref}
+
+
+@publica
 def antes_de_guardar(datos, ruta):
     """Lo que hay que preguntar antes de escribir (en el escritorio son los avisos del guardado)."""
     destino = _en_proyecto(ruta)
@@ -363,6 +396,7 @@ def _alta_en_menu(archivo, datos, menu_nuevo, antes):
     elif menu_nuevo:
         letra = (str(menu_nuevo.get("letra") or "").strip() or "?")[:4]
         dh.lista_de_grupo(menu, menu_nuevo["clave"]).append(dh.ficha_menu(archivo, datos, letra))
+        menu_datos.ocultar(menu, archivo, bool(menu_nuevo.get("oculto")))
         estado = "añadido"
     else:
         return "sin añadir"
@@ -404,7 +438,7 @@ def guardar(datos, ruta, al_dia=True, plantilla_nueva=False, menu=None):
 
     al_dia: si la página es de una versión anterior de la plantilla, rehacerla con la actual.
     plantilla_nueva: pasar un supuesto de la plantilla antigua a la nueva.
-    menu: {"clave": sección/grupo, "letra": círculo} para dar de alta uno que no está."""
+    menu: {"clave": sección/grupo, "letra": círculo, "oculto": que no se vea todavía} para dar de alta uno que no está."""
     destino = _en_proyecto(ruta)
     antes = foto()
     _entrada(datos)

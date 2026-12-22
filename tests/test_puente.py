@@ -189,6 +189,31 @@ class AbrirYGuardar(unittest.TestCase):
         self.assertEqual(llamar("nombre_sugerido", titulo="Examen nº 3: Dirección & más"), "examen_n_3_direccion_mas")
         self.assertEqual(llamar("nombre_sugerido", titulo=""), "supuesto")
 
+    def test_lo_que_se_propone_a_uno_nuevo(self):
+        de = lambda t: tuple(llamar("proponer_alta", titulo=t).values())   # noqa: E731
+        self.assertEqual(de("Tema 9 Inicial. Prestaciones"), ("supuesto_tema9I", "T9I", "temas/iniciales", "Tema 9 inicial"))
+        self.assertEqual(de("SUPUESTO TEMA 11. Otro"), ("supuesto_tema11", "T11", "temas/avanzados", "Tema 11 avanzado"))
+        self.assertEqual(de("Tema 7. La acción protectora"), ("supuesto_tema7_2", "T72", "temas/avanzados", "Tema 7 avanzado"))
+        self.assertEqual(de("Supuesto 4 · Los Alcántara"), ("supuesto_4", "4", "generales/avanzados", "S004"))
+        self.assertEqual(de("Supuesto 5 inicial"), ("supuesto_5I", "I5", "generales/iniciales", "S05I"))
+        self.assertEqual(de("Simulacro de Navidad 2026"), ("simulacro_de_navidad_2026", "SN2", "examenes", ""))
+        self.assertEqual(de(""), ("supuesto", "?", "generales/avanzados", ""))
+        claves = [x["clave"] for x in llamar("destinos_menu")]
+        self.assertTrue({"temas/iniciales", "generales/avanzados", "examenes"} <= set(claves))
+
+    def test_supuesto_nuevo_con_sus_preguntas(self):
+        texto = "1) ¿Una?\na) no\nb) *sí\n\n2) ¿Otra?\na) *a\nb) b"
+        r = llamar("supuesto_de_texto", titulo=" Tema 9 inicial ", referencia="Tema 9 inicial", texto=texto)
+        self.assertEqual((r["cuantas"], len(r["datos"]["preguntas"]), r["datos"]["config"]["titulo"], r["datos"]["config"]["referencia"]),
+                         (2, 2, "Tema 9 inicial", "Tema 9 inicial"))
+        self.assertEqual(llamar("supuesto_de_texto", titulo="Vacío")["datos"]["preguntas"], [])
+        self.assertIn("No se ha podido leer", fallo("supuesto_de_texto", titulo="X", texto="nada"))
+        d = llamar("nuevo", datos=r["datos"])["datos"]
+        llamar("guardar", datos=d, ruta="supuestos/supuesto_tema9I.html", menu={"clave": "temas/iniciales", "letra": "T9I", "oculto": True})
+        x = next(x for x in llamar("supuestos") if x["archivo"] == "supuesto_tema9I")
+        self.assertEqual((x["oculto"], x["enMenu"], x["ref"]), (True, True, "Tema 9 inicial"))
+        llamar("borrar_supuesto", ruta="supuestos/supuesto_tema9I.html")
+
     def test_imagenes_nuevas_y_retiradas(self):
         png = b"\x89PNG\r\n\x1a\n" + b"0" * 40
         subida = COPIA / "subidas"

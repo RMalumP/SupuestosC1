@@ -35,7 +35,7 @@ import respuestas_datos
 import revision
 import simulacro
 import sincronizar_local as sl
-from puente_web import RAIZ, _abierto, _con_cambios, _en_proyecto, _entrada, _normas, _plantilla, foto, huella, publica
+from puente_web import RAIZ, _abierto, _con_cambios, _en_blanco, _en_proyecto, _entrada, _normas, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
 _leidos = {}                                  # ruta → (huella, datos): no releer lo que no ha cambiado
@@ -267,6 +267,15 @@ def importar(datos, texto, bloque, csv=False):
         avisos.append("Se han colgado del enunciado %s; cámbialo en la pestaña 4 si hace falta." % sid)
     return dict(res, avisos=avisos, cuantas=len(nuevas),
                 mensaje="Importadas %d preguntas en el bloque %s." % (len(nuevas), bid))
+
+
+@publica
+def supuesto_de_texto(titulo, referencia="", texto="", csv=False):
+    """Los datos de un supuesto nuevo con ese título y las preguntas de un texto (o sin ninguna todavía)."""
+    datos = _en_blanco()[0]
+    datos["config"].update(titulo=titulo.strip(), **({"referencia": referencia} if referencia else {}))
+    r = importar(datos, texto, 0, csv) if texto.strip() else {"avisos": [], "cuantas": 0}
+    return {"datos": datos, "avisos": r["avisos"], "cuantas": r["cuantas"]}
 
 
 @operacion

@@ -11,6 +11,7 @@ import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
 import { leyes } from './leyes.js';
+import { supuestoNuevo } from './nuevo.js';
 import { papelera } from './papelera.js';
 import { banco } from './banco.js';
 import { calendario, avisoProgramadas, proxima } from './calendario.js';
@@ -38,7 +39,7 @@ export async function inicio(cuerpo, ir, sigue) {
     const viejas = h('div'), hueco = h('div'), bCalendario = uno('Calendario', 'Lo publicado y lo que saldrá solo', calendario), alProgramar = () => { vaciar(hueco, avisoProgramadas(alProgramar)); vaciar(bCalendario, h('b', 'Calendario' + (proyecto.esperan().length ? ' (' + proyecto.esperan().length + ')' : '')), h('small', proxima() || 'Lo publicado y lo que saldrá solo')); l.repintar && l.repintar(); };
     if (proyecto.p.programadas) alProgramar(); proyecto.mirarProgramadas().then(() => { if (bCalendario.isConnected) alProgramar(); }).catch(() => { /* sin conexión: se verá la próxima vez */ });
     vaciar(cuerpo, h('div.inicio-partes',
-        h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), h('div.fila', boton('Simulacro…', simulacro, { title: 'Un examen nuevo con preguntas al azar' }), boton('＋ Nuevo supuesto', () => archivo.nuevo(), { clase: 'principal', title: 'Alt+N' }))), avisoEnvios(ir), hueco, viejas, l, enTodos),
+        h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), h('div.fila', boton('Simulacro…', simulacro, { title: 'Un examen nuevo con preguntas al azar' }), boton('＋ Nuevo supuesto', () => supuestoNuevo(), { clase: 'principal', title: 'Alt+N' }))), avisoEnvios(ir), hueco, viejas, l, enTodos),
         h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'), bPendiente, bCalendario, uno('Banco de preguntas', 'Todas, para montar supuestos nuevos', () => banco(ir.lista)),
             uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Enlaces al BOE y leyes que han cambiado', () => normas.enVentana(null, () => leyes(ir.sitio))), uno('Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)),
             api.quien().maestra && uno('Direcciones de prueba', 'La web con cosas que aún no se ven, con PIN o sin él', pruebas),
