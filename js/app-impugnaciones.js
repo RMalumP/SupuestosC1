@@ -1,4 +1,4 @@
-/* Página «Impugnaciones»: pestaña «Resueltas» (las que el administrador marca como resueltas en la hoja)
+/* Página «Impugnaciones»: pestaña «Resueltas» (las contestadas desde el editor o marcadas en la hoja)
    y pestaña «Foro» (un hilo por impugnación = una Issue de GitHub).
    Las resueltas se leen de la hoja pública; el foro, de la API pública de GitHub; escribir pasa por un Apps Script. */
 (function () {
@@ -9,6 +9,7 @@
     function vaciar(n) { while (n.firstChild) n.removeChild(n.firstChild); }
     if (!C || !C.activa) { $('imp-estado').textContent = 'Las impugnaciones no están activadas.'; return; }
     var g = function (f, k) { var v = S.col(f, C.cols[k]); return v == null ? '' : String(v); };
+    var contestada = function (f) { return S.respuestaImpug(f, C.cols); };
     var imp = [], foro = {}, propios = S.get('impug-foro-local', []);
     // Los mensajes que acabas de enviar se enseñan unos minutos mientras GitHub los devuelve; después solo vale lo que hay en GitHub
     // (si no, un comentario borrado allí seguiría viéndose aquí).
@@ -32,23 +33,24 @@
     function detalle(f) {
         var p = S.parsePregunta(g(f, 'pregunta'));
         return { sup: g(f, 'supuesto'), n: p.n, q: p.q, ops: p.ops, correcta: g(f, 'correcta'), marcada: g(f, 'marcada'), texto: g(f, 'texto'),
-                 autor: autor(f), resp: g(f, 'respuesta'), estado: S.esSi(S.col(f, C.cols.resuelta)) ? 'Resuelta' : 'Pendiente' };
+                 autor: autor(f), resp: contestada(f).respuesta, estado: contestada(f).resuelta ? 'Resuelta' : 'Pendiente' };
     }
     function tarjeta(f) {
         var c = el('div', 'item'), p = S.parsePregunta(g(f, 'pregunta'));
         c.appendChild(el('p', 'imp-meta', g(f, 'supuesto') + (p.n ? ' · pregunta ' + p.n : '') + ' · ' + autor(f)));
         if (p.q) c.appendChild(el('p', 'imp-preg', p.q.length > 180 ? p.q.slice(0, 177) + '…' : p.q));
         c.appendChild(el('p', 'item-texto', g(f, 'texto')));
-        if (g(f, 'respuesta')) c.appendChild(el('p', 'item-nota', '✔ Respuesta: ' + g(f, 'respuesta')));
-        else if (!S.esSi(S.col(f, C.cols.resuelta))) c.appendChild(el('p', 'imp-meta', '⏳ Pendiente de respuesta'));
+        var r = contestada(f);
+        if (r.respuesta) c.appendChild(el('p', 'item-nota', '✔ Respuesta: ' + r.respuesta));
+        else if (!r.resuelta) c.appendChild(el('p', 'imp-meta', '⏳ Pendiente de respuesta'));
         var v = el('button', 'btn-link', 'Ver pregunta completa y respuestas'); v.type = 'button';
         v.addEventListener('click', function () { S.detalleImpug(detalle(f)); });
         c.appendChild(v);
         return c;
     }
     // El foro incluye también las marcadas como «Publicar», aunque aún no estén resueltas
-    function delForo() { return imp.filter(function (f) { return S.esSi(S.col(f, C.cols.resuelta)) || S.esSi(S.col(f, C.cols.publico)); }).reverse(); }
-    function resueltas() { return imp.filter(function (f) { return S.esSi(S.col(f, C.cols.resuelta)); }).reverse(); }
+    function delForo() { return imp.filter(function (f) { return contestada(f).resuelta || S.esSi(S.col(f, C.cols.publico)); }).reverse(); }
+    function resueltas() { return imp.filter(function (f) { return contestada(f).resuelta; }).reverse(); }
 
     function pintarPub() {
         var cont = $('imp-pub'); vaciar(cont);

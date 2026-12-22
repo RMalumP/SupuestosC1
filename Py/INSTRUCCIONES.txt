@@ -1207,9 +1207,9 @@
      · Se guarda solo en ese navegador a los pocos segundos de parar de escribir; la web no
        cambia hasta pulsar «Publicar». «Guardar» solo sale cuando hay algo que decidir: un
        supuesto nuevo, sin nombre todavía, o uno que hay que poner al día.
-     · «Publicar» pregunta una sola cosa: «Que salga en la web» o «Dejarlo para revisar» (va a
-       una rama y la web no cambia hasta que la pases tú, en «Editores»). Recién publicado,
-       «Volver atrás…» deja la web como estaba, sin perder lo que has cambiado. No hace falta
+     · «Publicar» lo pone en la web de un toque. La flecha de al lado deja elegir archivos,
+       «Dejarlo para revisar» (va a una rama y la web no cambia hasta que la pases tú, en
+       «Editores») o ponerle hora. Recién publicado, «Volver atrás» deja la web como estaba, sin perder lo que has cambiado. No hace falta
        git ni la carpeta PARA_SUBIR.
      · Pulsar un aviso lleva a su pregunta.
      · El bloque, el enunciado, los hechos y la etiqueta de una pregunta están en una línea,
@@ -1236,7 +1236,10 @@
      · Buscar en todos los supuestos: desde la portada, o en Ctrl+F «En todos los supuestos…».
      · Notas de revisión en una pregunta («Opciones» → «Poner nota de revisión…»): las ven los demás
        editores y en la web no salen.
-     · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta.
+     · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta. Se contestan ahí mismo: la
+       respuesta sale en la web a la vez que el arreglo, sin tocar la hoja de Google.
+     · «Siguiente» al mirar lo pendiente: lleva de una pregunta a otra sin volver a la lista.
+     · Qué ha tocado cada editor, con el antes y el después (solo tú, en «Editores»).
      · Estadísticas dibujadas, y «Qué preguntas se fallan más», con los exámenes ya hechos.
      · En la portada, cada supuesto dice lo que tiene: sin publicar, para revisar, errores,
        impugnaciones, notas y preguntas dudosas. Los botones de arriba dejan ver solo esos, y la

@@ -17,7 +17,8 @@ PARTE 1 · Formulario y hoja de impugnaciones
      en la fila 1 estas cabeceras, tal cual: Respuesta · Resuelta · Hilo cerrado.
      - Respuesta: tu contestación (texto).  - Resuelta: pon una casilla (Insertar → Casilla).
      - Hilo cerrado (opcional): casilla para cerrar el foro de esa impugnación sin entrar en GitHub.
-     Solo salen en la web las filas con «Resuelta» marcada.
+     También se pueden contestar desde el editor de la web (botón «Contestar» en la pregunta impugnada):
+     esa respuesta va en datos/impugnaciones-datos.js y manda sobre lo que diga la hoja.
   4. Comprueba que la hoja es pública para lectura (Compartir → «Cualquier persona con el enlace: Lector»)
      y que la pestaña se llama exactamente «Impugnaciones» (si no, cambia hojaImpugnaciones en la config).
 

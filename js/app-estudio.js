@@ -165,7 +165,7 @@
         }
         claves.forEach(function (k) {
             var d = impug[k], li = el('div', 'item'), fila = estadoHoja && estadoHoja[d.id], C2 = C || {};
-            var resuelta = fila && S.esSi(S.col(fila, C2.cols.resuelta)), resp = fila && S.col(fila, C2.cols.respuesta);
+            var cont_ = S.respuestaImpug ? S.respuestaImpug(fila, C2.cols || {}, d.id) : {}, resuelta = cont_.resuelta, resp = cont_.respuesta;
             li.appendChild(textoPregunta('⚑ ', d.t || '', k, d.f));
             li.appendChild(el('p', 'item-nota', 'Tu impugnación: ' + d.imp));
             if (resuelta && resp) li.appendChild(el('p', 'item-nota', '✔ Respuesta: ' + resp));

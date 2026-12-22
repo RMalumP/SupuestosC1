@@ -13,6 +13,7 @@ import fusionar
 import imagenes
 import menu_datos as md
 import normas_enlaces
+import respuestas_datos
 from puente_web import RAIZ, _con_cambios, _en_proyecto, _menu, foto, huella, publica
 
 NORMAS = "datos/normas-datos.js"
@@ -255,5 +256,6 @@ def norma_quitar(i):
 @publica
 def juntar(ruta, base, suyo, mio):
     """Junta lo de GitHub («suyo») y lo de aquí («mio»), partiendo de «base»."""
-    texto, choques = {dh.ARCHIVO_MENU: fusionar.menus, NORMAS: fusionar.normas}[ruta](base, suyo, mio)
+    texto, choques = {dh.ARCHIVO_MENU: fusionar.menus, NORMAS: fusionar.normas,
+                      respuestas_datos.ARCHIVO: fusionar.respuestas}[ruta](base, suyo, mio)
     return {"texto": texto, "huella": huella(texto.encode("utf-8")), "choques": choques}

@@ -88,7 +88,11 @@ Tu cuenta es la **maestra** y solo ella ve **Editores**, en la portada del edito
 - **Pasar a la web…**: ves qué cambia, con el antes y el después de cada pregunta, eliges qué entra y listo.
   Si el menú ha cambiado en los dos sitios, se juntan los cambios; si ha cambiado el mismo supuesto, se te
   pregunta. De la página de otra persona solo se cogen los datos, y si un texto lleva código no se publica.
-- **Abrir en el editor**: para verlo entero o retocarlo antes de publicarlo tú.
+- **Abrir en el editor**: para verlo entero o retocarlo antes de publicarlo tú. Cuando lo publicas, se quita
+  solo de la lista; si mientras tanto te ha mandado algo más, se queda.
+- **Qué ha tocado cada uno…** (o «Qué ha tocado», al lado de cada cuenta): día a día, lo que ha publicado cada
+  persona, lo que tiene mandado sin pasar a la web, sus notas y las impugnaciones que ha contestado. «Qué
+  cambió» enseña el antes y el después de cada pregunta. Lo que se sube a GitHub sin firmar sale como tuyo.
 - **Desactivar, cambiar la contraseña, exigir Google o borrar** una cuenta cierra su sesión (tarda un minuto como mucho).
 
 El nombre de cada editor queda en el historial de GitHub, que es público. Los correos y las
@@ -107,8 +111,10 @@ pueden leer.
     desde «Editores».
   - **Que salga solo a una hora**: lo saca el servidor, aunque no haya nadie con el editor abierto.
 - **Mostrar** y **Ocultar**, al lado de cada supuesto en la portada, lo ponen o lo quitan del menú de la web.
-- Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio y las
-  normas se juntan solos.
+- Si algo ha cambiado en GitHub mientras tanto, avisa antes de sustituirlo. El menú de inicio, las
+  normas y las respuestas a impugnaciones se juntan solos.
+- **Pendiente** y **Ha cambiado una ley** se miran en cadena: al pulsar uno sale una barra con «2 de 7» y
+  **Siguiente**, que lleva al otro sin volver a la lista.
 - Con el editor del ordenador se puede seguir trabajando igual. Antes de cambiar de uno a otro,
   publica en uno y trae lo último en el otro.
 - Lo guardado y sin publicar vive en ese navegador: si borras sus datos, se pierde.
@@ -174,6 +180,8 @@ faltan solo estas cosas:
   esto, queda el enlace para abrir el artículo en boe.es.
 - **Publicar a una hora**: además hay que poner el reloj (justo aquí encima).
 - **Direcciones de prueba** (justo aquí encima): sin esto, `/prueba1` no se abre.
+- **Contestar impugnaciones desde el editor**: sin esto se contestan en la hoja de Google, como antes.
+- **Qué ha tocado cada uno**: sin esto salen los cambios, pero no de quién es cada uno ni qué cambió.
 - **Plantillas propias**: los enunciados, bloques y preguntas que guardas para otra vez. Van al almacén.
 - **Pendiente**: las notas que han puesto los demás en todos los supuestos (sin esto salen solo las de ese
   navegador; lo demás sí sale).
@@ -182,8 +190,13 @@ faltan solo estas cosas:
 
 ## Impugnaciones y versiones
 
-Dos cosas a saber:
+Tres cosas a saber:
 
+- **Contestar una impugnación**: en su pregunta (sale en rojo arriba) o en «Pendiente → Todas las
+  impugnaciones…». Escribes la respuesta y pulsas «Tiene razón» o «No la tiene»: la respuesta y lo que hayas
+  arreglado en la pregunta salen en la web a la vez, y la impugnación pasa a «Resuelta». No hay que tocar la
+  hoja de Google. Las respuestas están en `datos/impugnaciones-datos.js`; las que ya estuvieran marcadas en
+  la hoja siguen valiendo.
 - **Impugnaciones recibidas** lee la hoja de Google de `config/impugnaciones-config.js`, la misma que
   usa la web. El estado (aceptada, rechazada…) y la nota se guardan en el almacén del paso 2.5 y los ven
   todos los editores; sin almacén, solo ese navegador. Los que tengas puestos en el editor del

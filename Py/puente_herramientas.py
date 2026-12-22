@@ -31,6 +31,7 @@ import importar_word
 import impugnaciones_datos as imp
 import piezas
 import publicar as pub
+import respuestas_datos
 import revision
 import simulacro
 import sincronizar_local as sl
@@ -545,17 +546,48 @@ def _resuelta(f):
     return bool(v) and v not in ("false", "falso", "no", "0")
 
 
+def _respuestas():
+    """Lo contestado desde el editor: {clave: {respuesta, fecha}}"""
+    f = RAIZ / respuestas_datos.ARCHIVO
+    return respuestas_datos.leer_texto(f.read_text(encoding="utf-8")) if f.is_file() else {}
+
+
+def _contestada(f, respuestas):
+    """{web, respuesta, resuelta, aqui} de una fila: manda lo contestado en el editor («aqui») sobre la hoja."""
+    clave = respuestas_datos.clave(f)
+    mia = respuestas.get(clave)
+    return {"web": clave, "aqui": mia is not None, "resuelta": mia is not None or _resuelta(f),
+            "respuesta": mia.get("respuesta", "") if mia else pub.columna({k: v for k, v in f.items() if k == "respuesta"}, "respuesta")}
+
+
+@publica
+def impugnacion_responder(web, respuesta, fecha):
+    """Contesta una impugnación (o quita lo contestado, con respuesta=None). Sale en la web al publicar."""
+    antes, l = foto(), _respuestas()
+    if respuesta is None:
+        l.pop(web, None)
+    else:
+        respuesta = respuesta.strip()
+        if len(respuesta) > respuestas_datos.MAX_RESPUESTA:
+            raise estructura.NoSePuede("La respuesta es demasiado larga (máximo %d letras)." % respuestas_datos.MAX_RESPUESTA)
+        l[web] = {"respuesta": respuesta, "fecha": fecha}
+    ruta = RAIZ / respuestas_datos.ARCHIVO
+    if l or ruta.is_file():
+        ruta.write_text(respuestas_datos.componer(l), encoding="utf-8")
+    return _con_cambios(antes, {})
+
+
 @publica
 def impugnaciones(csv):
     """La hoja de Google, con el supuesto y la pregunta exacta de cada una."""
-    filas, supuestos, res = pub.leer_impugnaciones(csv), _todos(), []
+    filas, supuestos, res, contestadas = pub.leer_impugnaciones(csv), _todos(), [], _respuestas()
     for f in filas:
         ruta, n, parecido = imp.localizar(f, supuestos)
         res.append({"clave": imp.clave(f), "fecha": pub.columna(f, "marca", "fecha"), "supuesto": pub.columna(f, "supuesto"),
                     "ruta": _rel(ruta) if ruta else None, "n": n, "parecido": round(parecido * 100),
                     "pregunta": imp.texto_pregunta(f), "texto": pub.columna(f, "texto", "impugn", "motivo"),
                     "marcada": pub.columna(f, "marcada"), "correcta": pub.columna(f, "correcta"),
-                    "respuesta": pub.columna(f, "respuesta"), "resuelta": _resuelta(f)})
+                    **_contestada(f, contestadas)})
     return res
 
 
@@ -564,15 +596,15 @@ def impugnaciones_de(csv, datos, ruta):
     """Las que son del supuesto abierto, con el número que tiene ahora cada pregunta: [{clave, n, texto, fecha}]."""
     archivo = _en_proyecto(ruta)
     nombres = {imp._plano(datos["config"].get("titulo")), archivo.stem.lower(), archivo.name.lower()}
-    res = []
+    res, contestadas = [], _respuestas()
     for f in pub.leer_impugnaciones(csv):
         if imp._plano(pub.columna(f, "supuesto")) not in nombres:
             continue
         _r, n, _p = imp.localizar(f, [(archivo, datos)])
         if n is not None:
-            res.append({"clave": imp.clave(f), "n": n, "fecha": pub.columna(f, "marca", "fecha"),
+            res.append({"clave": imp.clave(f), "ruta": ruta, "n": n, "fecha": pub.columna(f, "marca", "fecha"),
                         "texto": pub.columna(f, "texto", "impugn", "motivo"), "marcada": pub.columna(f, "marcada"),
-                        "resuelta": _resuelta(f)})
+                        **_contestada(f, contestadas)})
     return res
 
 

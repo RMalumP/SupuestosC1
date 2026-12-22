@@ -11,6 +11,7 @@ Lo usa el editor de la web. Sin dependencias.
 """
 import normas_enlaces
 import menu_datos
+import respuestas_datos
 
 _NADA = object()
 
@@ -97,3 +98,11 @@ def normas(base, suyo, mio):
     leidos = [normas_enlaces.leer_texto(t) for t in (base, suyo, mio)]
     lista, choques = listas(*[x[1] for x in leidos], "boe", lambda f: ", ".join(f["siglas"]) or f["boe"])
     return normas_enlaces.componer(lista, leidos[1][0]), choques
+
+
+def respuestas(base, suyo, mio):
+    """Junta tres textos de impugnaciones-datos.js. Devuelve (texto, choques)."""
+    leidos = [[dict(v, id=k) for k, v in respuestas_datos.leer_texto(t).items()] for t in (base, suyo, mio)]
+    lista, choques = listas(*leidos, "id", lambda f: "la respuesta a la impugnación %s" % f["id"])
+    return respuestas_datos.componer({f["id"]: {k: v for k, v in f.items() if k != "id"} for f in lista}), \
+        [c for c in choques if c != "el orden"]

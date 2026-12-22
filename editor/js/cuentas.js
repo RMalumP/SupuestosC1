@@ -1,11 +1,12 @@
 /* EDITORES · solo la cuenta maestra: quién puede entrar y pasar a la web lo que publican en sus ramas.
    También «Cambiar mi contraseña», para los demás. */
-import { h, ventana, boton, entrada, casilla, opciones, campo, confirmar, vaciar, estado, ocupado, avisar } from './ui.js';
+import { h, ventana, prefs, boton, entrada, casilla, opciones, campo, confirmar, vaciar, estado, ocupado, avisar } from './ui.js';
 import * as api from './api.js';
 import { doc, avisar as avisarDoc } from './documento.js';
 import * as proyecto from './proyecto.js';
 import { traer, cambiarA, nombreDe, soltar, abrir } from './archivo.js';
 import { nombre as nombreArchivo } from './publicar.js';
+import { actividad, queCambia as listaDeCambios } from './actividad.js';
 
 const MINIMO = 10, dia = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 /* Fácil de dictar y con más de 60 bits: ocho sílabas y cuatro cifras */
@@ -28,15 +29,17 @@ const NOTA_GOOGLE = 'Solo si ese correo es de una cuenta de Google. Además de l
 /* Un servidor de antes no conoce estas opciones y las ignoraría sin decir nada */
 const guardado = (c, modo, google) => (google === (c.google === true) && modo === modoDe(c)) || avisar('Falta poner al día tu servidor', 'La cuenta está guardada, pero no todo lo que has elegido: el servidor de Cloudflare tiene un código anterior.' + (modo === 'propone' ? ' Ahora mismo ' + c.nombre + ' publicaría en su rama de GitHub.' : '') + '\n\nPega en él el de «servidor/editor-worker.mjs» (paso 2.2 de la guía, no hay que cambiar nada más) y vuelve a elegirlo.');
 
-export async function editores() {
+/* ir(ruta, sitio): a una pregunta de otro supuesto */
+export async function editores(ir) {
     let cuentas = null; const sCuentas = h('div'), sRamas = h('div'), nombreAlias = a => { const c = (cuentas || []).find(x => x.alias === a); return a ? (c ? c.nombre : a) : 'Tú'; };
     const cambiada = c => { cuentas = cuentas.filter(x => x.correo !== c.correo).concat(Object.assign({ ultimo: null }, cuentas.find(x => x.correo === c.correo), c)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); pintarCuentas(); };
 
     function pintarCuentas() {
         vaciar(sCuentas, cuentas.length ? cuentas.map(c => h('div.cuenta', { clase: c.activa ? '' : 'apagada' },
             h('div', h('b', c.nombre), h('span.menudo', c.correo), h('span.chips', !c.activa && h('span.chip.sucio', 'desactivada'), h('span.chip', { clase: c.directo ? 'pendiente' : '' }, { propone: 'te manda los cambios', rama: 'publica en su rama', directo: 'publica directo en la web' }[modoDe(c)]), c.google && h('span.chip', 'con Google'), h('span.menudo', c.ultimo ? 'Entró el ' + dia(c.ultimo) : 'No ha entrado todavía'))),
-            boton('Cambiar…', () => ficha(c), { 'aria-label': 'Cambiar la cuenta de ' + c.nombre }))) : h('p.vacio', 'Todavía no hay otros editores.'), h('div.fila', boton('＋ Añadir editor', alta, { clase: 'accion' })));
+            h('div.fila', boton('Qué ha tocado', () => deQuien(c.nombre), { 'aria-label': 'Qué ha tocado ' + c.nombre }), boton('Cambiar…', () => ficha(c), { 'aria-label': 'Cambiar la cuenta de ' + c.nombre })))) : h('p.vacio', 'Todavía no hay otros editores.'), h('div.fila', boton('＋ Añadir editor', alta, { clase: 'accion' }), boton('Qué ha tocado cada uno…', () => deQuien(null))));
     }
+    const deQuien = quien => actividad(cuentas, quien, (ruta, sitio) => { v.cerrar(null); ir(ruta, sitio); });
     const conErrores = (mal, fn) => async w => { mal.hidden = true; try { await fn(w); } catch (e) { mal.textContent = e.message; mal.hidden = false; } };
     function alta() {
         const nombre = entrada('', () => {}, { maxlength: 40, autofocus: true }), correo = h('input', { type: 'email', autocomplete: 'off', maxlength: 120 }), clave = cajaClave(inventar()), mal = h('p.error', { role: 'alert', hidden: true }); let modo = 'propone', google = false;
@@ -83,11 +86,11 @@ export async function editores() {
         try {
             const r = await ocupado('Trayendo lo de ' + e.nombre + '…', () => proyecto.revisarEnvio(e)), pisa = proyecto.pisaria(r); if (!r.filas.length) return avisar('Abrir en el editor', 'Lo que mandó ya está en la web. Con «Pasar a la web…» deja de salir en la lista.');
             if (pisa.length && !await confirmar('Tienes cambios tuyos ahí', 'Esto lo has cambiado tú en este navegador y no está publicado. Si sigues, se sustituye por lo de ' + e.nombre + ':\n\n' + pisa.map(x => '· ' + nombreArchivo(x)).join('\n'), 'Sustituir lo mío', true)) return;
-            await proyecto.tomarEnvio(r); v.cerrar(null); const paginas = r.filas.filter(f => f.sha && /\.html$/.test(f.ruta)); if (paginas.length) await abrir(paginas[0].ruta, true); else avisarDoc('todo');
-            await avisar('Lo de ' + e.nombre + ', en tu editor', 'Está como cambios tuyos sin publicar' + (paginas.length > 1 ? ' (' + paginas.map(f => nombreDe(f.ruta)).join(', ') + ')' : '') + '. Míralo, retócalo y publícalo tú. Después quítalo de la lista de «Editores» con «Descartar…».');
+            await proyecto.tomarEnvio(r); prefs.poner('tomados', prefs.leer('tomados', []).filter(x => x.correo !== e.correo).concat({ correo: e.correo, fecha: e.fecha, alias: e.alias, nombre: e.nombre, faltan: r.filas.map(f => f.ruta) })); v.cerrar(null); const paginas = r.filas.filter(f => f.sha && /\.html$/.test(f.ruta)); if (paginas.length) await abrir(paginas[0].ruta, true); else avisarDoc('todo');
+            await avisar('Lo de ' + e.nombre + ', en tu editor', 'Está como cambios tuyos sin publicar' + (paginas.length > 1 ? ' (' + paginas.map(f => nombreDe(f.ruta)).join(', ') + ')' : '') + '. Míralo, retócalo y publícalo tú: cuando salga en la web, se quita solo de «Editores».');
         } catch (x) { avisar('No se ha podido abrir', x.message); }
     }
-    const queCambia = f => f.cambios && f.cambios.length > 0 && h('details', { open: f.cambios.length <= 5 }, h('summary', 'Qué cambia (' + f.cambios.length + ')'), h('ul.que-cambia', f.cambios.slice(0, 80).map(c => h('li', c.texto, c.detalle.map(([que, antes, ahora]) => h('div', que && h('small', que), antes && h('del', antes), ahora && h('ins', ahora)))))));
+    const queCambia = f => f.cambios && f.cambios.length > 0 && h('details', { open: f.cambios.length <= 5 }, h('summary', 'Qué cambia (' + f.cambios.length + ')'), listaDeCambios(f.cambios));
     async function pasar(mirar) {
         let r; try { r = await ocupado('Comparando con la web…', mirar); } catch (e) { return avisar('No se ha podido comparar', e.message); }
         const rama = r.rama, suyo = !!r.envio, DE = suyo ? r.rama : 'la rama';

@@ -65,6 +65,10 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('la portada dice qué hay que mirar en cada supuesto, y se puede ver solo eso', async () => {
         await y.waitForSelector('.util >> text=Pendiente (2)', { timeout: 20000 }); const t = await y.textContent('[data-ruta="' + S1 + '"]'); await y.click('.filtro-chip >> text=Con algo que mirar (1)'); const n = await y.locator('.tarjeta').count(); await y.click('.filtro-chip >> text=Todos'); return /1 impugnación/.test(t) && /1 pregunta dudosa/.test(t) && n === 1 || [t, n];
     });
+    await probar('los pendientes se miran en cadena: «Siguiente» lleva al otro sin volver a la lista', async () => {
+        await y.click('.util >> text=Pendiente'); await y.click('.p-fila >> nth=0'); await y.waitForSelector('#cadena >> text=1 de 2'); const en = async () => (await y.textContent('.titulo-ficha')).replace(/\s+/g, ' '), uno = await en(); await y.click('#cadena >> text=Siguiente'); await y.waitForSelector('#cadena >> text=2 de 2'); const dos = await en();
+        await y.click('#cadena >> text=Terminar'); if (await y.isVisible('#cadena')) return 'la barra no se quita'; await y.click('.cab-volver'); await y.waitForSelector('.util'); return /^Pregunta 2 /.test(uno) && /^Pregunta 3 /.test(dos) || [uno, dos];
+    });
     await probar('un supuesto se fija arriba, y ahí sigue al volver a entrar', async () => {
         const R = 'supuestos/supuesto_2.html'; await y.click('[data-fijar="' + R + '"]'); const primero = () => y.locator('.supuestos section').first().textContent(); if (!/^Fijados/.test(await primero())) return await primero(); await y.reload(); await y.waitForSelector('.tarjeta', { timeout: 60000 }); if (!/^Fijados/.test(await primero())) return 'no se recuerda'; await y.click('[data-fijar="' + R + '"] >> nth=0'); return !/^Fijados/.test(await primero());
     });

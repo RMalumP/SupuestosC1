@@ -468,6 +468,15 @@ class Juntar(unittest.TestCase):
         self.assertEqual(r["choques"], [])
         self.assertTrue("BOE-A-1999-1" in r["texto"] and "BOE-A-1999-2" in r["texto"])
 
+    def test_respuestas_a_impugnaciones(self):
+        import respuestas_datos as rd
+        de = lambda **k: rd.componer({c: {"respuesta": t, "fecha": "2026-12-22"} for c, t in k.items()})   # noqa: E731
+        r = llamar("juntar", ruta=rd.ARCHIVO, base=de(uno="A", dos="B"), suyo=de(uno="A", tres="C"), mio=de(uno="A2", dos="B") + "robar();")
+        self.assertEqual((r["choques"], {k: v["respuesta"] for k, v in rd.leer_texto(r["texto"]).items()}), ([], {"uno": "A2", "tres": "C"}))
+        self.assertNotIn("robar", r["texto"])
+        self.assertRaises(ValueError, rd.leer_texto, "self.SUPC1_RESPUESTAS = roto")
+        self.assertEqual((RAIZ / rd.ARCHIVO).read_text(encoding="utf-8")[:len(rd.CABECERA)], rd.CABECERA)
+
 
 def operar(datos, operacion, **args):
     r = llamar("operar", datos=datos, operacion=operacion, **args)
@@ -618,6 +627,22 @@ class Herramientas(unittest.TestCase):
         r = llamar("impugnaciones", csv=csv)[0]
         self.assertEqual((r["clave"], r["ruta"], r["n"], r["parecido"]), ("I-7", "supuestos/supuesto_3.html", 4, 100))
         self.assertEqual((r["fecha"], r["texto"]), ("1/2/2026", "No, por esto"))
+
+    def test_contestar_una_impugnacion(self):
+        csv = 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario,Resuelta,Respuesta\n1/2/2026 10:00:00,%s,"%s","5. %s",No,,\n' % (
+            "ABCDEF123", self.d["config"]["titulo"].replace('"', '""'), self.d["preguntas"][4]["q"].replace('"', '""'))
+        una = lambda: llamar("impugnaciones", csv=csv)[0]   # noqa: E731
+        x = una()
+        self.assertEqual((x["web"], x["resuelta"], x["aqui"], x["respuesta"]), ("ABCDEF123", False, False, ""))
+        r = llamar("impugnacion_responder", web=x["web"], respuesta=' Sí:\n"la B" </script> ', fecha="2026-12-22")
+        self.assertEqual(list(r["cambios"]), ["datos/impugnaciones-datos.js"])
+        x = una()
+        self.assertEqual((x["resuelta"], x["aqui"], x["respuesta"]), (True, True, 'Sí:\n"la B" </script>'))
+        self.assertTrue(llamar("impugnaciones_de", csv=csv, datos=self.d, ruta="supuestos/supuesto_3.html")[0]["resuelta"])
+        self.assertEqual(sum(len(y["impugnaciones"]) for y in llamar("pendientes", impugnadas=csv).values()), 0)
+        self.assertIn("demasiado larga", fallo("impugnacion_responder", web="x", respuesta="a" * 3001, fecha="2026-12-22"))
+        llamar("impugnacion_responder", web=x["web"], respuesta=None, fecha="")
+        self.assertFalse(una()["resuelta"])
 
     def test_poner_todo_al_dia(self):
         import datos_html as dh

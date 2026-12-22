@@ -6,6 +6,7 @@ import { h, ventana, vaciar, boton, resumen, prefs, estado } from './ui.js';
 import * as api from './api.js';
 import * as py from './py.js';
 import { nombreDe } from './archivo.js';
+import * as cadena from './cadena.js';
 
 /* icono, en singular, en plural, clase de la etiqueta */
 const TIPOS = { errores: ['✗', 'error', 'errores', 'sucio'], impugnaciones: ['⚑', 'impugnación', 'impugnaciones', 'sucio'], dudosas: ['?', 'pregunta dudosa', 'preguntas dudosas', 'pendiente'], notas: ['✎', 'nota', 'notas', 'subido'] };
@@ -39,11 +40,12 @@ export function ventanaPendiente(ir, impugnaciones) {
     const texto = x => x.k === 'dudosas' ? 'Fallan ' + x.fallos + ' de ' + (x.fallos + x.aciertos) + ', y ' + x.veces + ' marcan «' + resumen(x.texto, 90) + '»' : resumen(x.texto.replace(/^Pregunta \d+: /, ''), 170) || '(sin texto)';
     function pintar() {
         const l = ver && ver[0] === '#' ? filas('etiquetas').filter(x => '#' + x.texto === ver) : Object.keys(TIPOS).filter(k => !ver || k === ver).flatMap(filas), n = k => filas(k).length, de_ = new Map(); l.forEach(x => { if (!de_.has(x.ruta)) de_.set(x.ruta, []); de_.get(x.ruta).push(x); });
+        const orden = [...de_.values()].flat(), sitioDe = x => x.n === null || x.n === undefined ? ['config'] : ['preguntas', x.n], paraCadena = x => ({ ruta: x.ruta, sitio: sitioDe(x), texto: (TIPOS[x.k] ? TIPOS[x.k][1][0].toUpperCase() + TIPOS[x.k][1].slice(1) : '#' + x.texto) + (x.n === null || x.n === undefined ? '' : ', pregunta ' + (x.n + 1)) + ' de ' + todo[x.ruta].titulo });
         const chip = (k, t) => boton(t, () => { ver = k; pintar(); }, { clase: 'filtro-chip', 'aria-pressed': String(ver === k) });
         vaciar(chips, chip(null, 'Todo (' + total() + ')'), Object.keys(TIPOS).filter(n).map(k => chip(k, cuantos(k, n(k))[0].toUpperCase() + cuantos(k, n(k)).slice(1))), etiquetas().map(t => chip('#' + t, '#' + t)));
         vaciar(sitio, !todo ? h('p.vacio', 'Mirando todos los supuestos…') : !l.length && h('p.vacio', 'Nada pendiente. ✔'), [...de_].map(([ruta, xs]) => h('section', h('h3', todo[ruta].titulo), xs.map(x => {
             const [icono, uno] = TIPOS[x.k] || DE_ETIQUETA;
-            return boton([h('b.p-icono', { clase: 'p-' + x.k, title: uno }, icono), h('span', h('b', x.n === null || x.n === undefined ? 'En el supuesto' : 'Pregunta ' + (x.n + 1)), h('span', texto(x)), x.quien && h('small', x.quien))], () => { v.cerrar(null); ir(ruta, x.n === null || x.n === undefined ? ['config'] : ['preguntas', x.n]); }, { clase: 'p-fila' });
+            return boton([h('b.p-icono', { clase: 'p-' + x.k, title: uno }, icono), h('span', h('b', x.n === null || x.n === undefined ? 'En el supuesto' : 'Pregunta ' + (x.n + 1)), h('span', texto(x)), x.quien && h('small', x.quien))], () => { v.cerrar(null); cadena.empezar(orden.map(paraCadena), orden.indexOf(x), ir); }, { clase: 'p-fila' });
         }))), faltan.length > 0 && h('p.menudo', 'No se han podido mirar ' + faltan.join(' ni ') + '.'));
     }
     const v = ventana({ titulo: 'Pendiente', ancho: 'ancha', cuerpo: [chips, sitio], botones: [{ texto: 'Todas las impugnaciones…', al: w => { w.cerrar(null); impugnaciones(); } }, { texto: 'Cerrar', valor: null, clase: 'principal' }], alCerrar: () => oyentes.delete(pintar) }); pintar(); oyentes.add(pintar);      // lo que se ve puede ser de antes: al terminar de mirar, se repinta

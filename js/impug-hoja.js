@@ -37,6 +37,19 @@
         return undefined;
     };
 
+    // Lo contestado desde el editor de la web (datos/impugnaciones-datos.js). Manda sobre las columnas «Resuelta» y «Respuesta» de la hoja.
+    // La clave se calcula igual en Py/respuestas_datos.py: si se cambia aquí, hay que cambiarla allí.
+    S.claveImpug = function (fila, cols) {
+        var id = String(S.col(fila, cols.id) || '').trim();
+        return /^[A-Za-z0-9]{6,40}$/.test(id) ? id : 'F' + S.huella(norm(S.col(fila, cols.fecha)) + '|' + norm(S.col(fila, cols.texto)));
+    };
+    S.respuestaImpug = function (fila, cols, clave) {
+        var r = (window.SUPC1_RESPUESTAS || {})[clave || (fila ? S.claveImpug(fila, cols) : '')];
+        if (r) return { resuelta: true, respuesta: String(r.respuesta || '') };
+        var t = fila ? S.col(fila, cols.respuesta) : '';
+        return { resuelta: !!fila && S.esSi(S.col(fila, cols.resuelta)), respuesta: t == null ? '' : String(t) };
+    };
+
     // Campo «Pregunta» de la hoja: «12. texto de la pregunta ‖ A) opción ‖ B) opción…». Las filas antiguas solo traen el número.
     S.SEP_PREG = ' ‖ ';
     S.parsePregunta = function (v) {

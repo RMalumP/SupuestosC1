@@ -55,6 +55,7 @@ export const comparar = rama => pedir('/comparar' + q({ rama }));
 export const blob = sha => pedir('/blob' + q({ sha }), { bytes: true });
 export const historial = (ruta, ref, pagina) => pedir('/historial' + q({ ruta, ref, pagina: pagina || 1 }));
 export const contenido = (ruta, commit) => pedir('/contenido' + q({ ruta, commit }), { bytes: true });
+export const cambio = commit => pedir('/cambio' + q({ commit }));
 export const subirImagen = base64 => pedir('/blob', { metodo: 'POST', cuerpo: { content: base64, encoding: 'base64' } });
 export const subir = datos => pedir('/subir', { metodo: 'POST', cuerpo: datos });
 /* Mandar los cambios a la maestra sin subir nada a GitHub (quien «propone») y lo que ve ella */

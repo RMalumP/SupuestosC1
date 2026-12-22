@@ -67,7 +67,7 @@ export async function darPorBuena(q) {
     try { const hoja = await api.hojaImpugnaciones().catch(() => null); if (hoja && hoja.estados) { hoja.estados = Object.assign({}, hoja.estados, (await api.marcarImpugnaciones({ claves: [clave], estado: 'rechazada' })).estados); estados = hoja.estados; } else { estados = Object.assign(prefs.leer('impugnaciones', {}), { [clave]: { estado: 'rechazada', nota: '' } }); prefs.poner('impugnaciones', estados); } avisar('señales'); estado('Anotado: no se vuelve a avisar de esta pregunta.'); } catch (e) { estado('No se ha podido anotar: ' + e.message, 'mal'); }
 }
 /* Se ha contestado una en la ventana de impugnaciones */
-export function impugnacionesCambiadas(ahora) { api.hojaImpugnaciones().then(hoja => { if (hoja.estados) hoja.estados = ahora; }).catch(() => {}); if (doc.ruta && doc.ruta === ruta) { impugnadas = new Map(); cargarImpugnaciones(ruta).then(() => avisar('señales')); } }
+export function impugnacionesCambiadas(ahora) { api.hojaImpugnaciones().then(hoja => { if (hoja.estados) hoja.estados = Object.assign({}, hoja.estados, ahora); }).catch(() => {}); if (doc.ruta && doc.ruta === ruta) { impugnadas = new Map(); cargarImpugnaciones(ruta).then(() => avisar('señales')); } }
 
 /* Las que cambian al editar la pregunta se vuelven a mandar con su texto de ahora (así se la reconoce luego) */
 async function mandar(poner, quitar) {

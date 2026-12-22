@@ -28,6 +28,7 @@ const PRECACHE_BASE = [
   "config/sync-config.js",
   "config/version.js",
   "datos/normas-datos.js",
+  "datos/impugnaciones-datos.js",
   "mi-estudio.html",
   "privacidad.html",
   "condiciones.html",

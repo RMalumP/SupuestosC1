@@ -249,6 +249,13 @@ async function funciones() {
         await acertar(); await pg.waitForTimeout(1800); const c = await n(); await ctx.close();
         return (a === 1 && b === 1 && c === 0) || 'falladas tras fallar/acertar/acertar: ' + [a, b, c];
     });
+    await caso('lo contestado en el editor sale en Impugnaciones, y manda sobre la hoja', async () => {
+        const ctx = await contexto(), filas = [['ABCDEF1', 'Una', 'Está mal', '', ''], ['ABCDEF2', 'Dos', 'También mal', 'sí', 'La de la hoja'], ['ABCDEF3', 'Tres', 'Sin mirar', '', '']];
+        await ctx.route('**/datos/impugnaciones-datos.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'self.SUPC1_RESPUESTAS = {"ABCDEF1": {"respuesta": "Tienes <b>razón</b>", "fecha": "2026-12-22"}};' }));
+        await ctx.route('https://docs.google.com/**/gviz/**', r => r.fulfill({ contentType: 'text/javascript', body: /responseHandler:(\w+)/.exec(decodeURIComponent(r.request().url()))[1] + '(' + JSON.stringify({ status: 'ok', table: { cols: ['Marca temporal', 'ID', 'Supuesto', 'Impugnacion del usuario', 'Resuelta', 'Respuesta'].map(label => ({ label })), rows: filas.map(f => ({ c: ['1/2/2026', ...f].map(v => ({ v })) })) } }) + ')' }));
+        const pg = await abrir(ctx, 'impugnaciones/impugnaciones.html'); await pg.waitForTimeout(500); const t = await pg.evaluate(() => document.body.innerText + [...document.querySelectorAll('[hidden]')].map(x => x.textContent).join(' ')); await ctx.close();
+        return (t.includes('Tienes <b>razón</b>') && t.includes('La de la hoja') && !pg.errores.length) || pg.errores.join() + t.slice(0, 900);
+    });
     await caso('atajos de teclado: responder, moverse, marcar y nota', async () => {
         const ctx = await contexto(); const pg = await abrir(ctx, T);
         await pg.keyboard.press('b'); await pg.keyboard.press('ArrowRight'); await pg.keyboard.press('3'); await pg.keyboard.press('ArrowLeft');
