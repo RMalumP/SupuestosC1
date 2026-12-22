@@ -67,6 +67,10 @@ export const cerrarEnvio = datos => pedir('/envios/cerrar', { metodo: 'POST', cu
 /* La hoja de Google de las impugnaciones y lo que se ha decidido de cada una */
 export const impugnaciones = () => pedir('/impugnaciones');
 export const marcarImpugnaciones = datos => pedir('/impugnaciones', { metodo: 'POST', cuerpo: datos });
+/* Notas de revisión de las preguntas y lo que se ha contestado en los exámenes */
+export const notas = supuesto => pedir('/notas' + q({ supuesto }));
+export const ponerNotas = datos => pedir('/notas', { metodo: 'POST', cuerpo: datos });
+export const detalle = () => pedir('/detalle');
 /* Cuentas de otros editores (solo la maestra) */
 export const cuentas = () => pedir('/cuentas');
 export const cuenta = (que, datos) => pedir('/cuentas' + (que === 'crear' ? '' : '/' + que), { metodo: 'POST', cuerpo: datos });

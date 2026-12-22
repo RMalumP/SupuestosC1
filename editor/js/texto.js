@@ -2,7 +2,8 @@
    ─────────────────────────────────────────────────────────
    Se ve como en la página (la negrita, en negrita). El navegador solo se ocupa de teclear y
    borrar letras dentro de una línea; todo lo demás pasa por texto-modelo.js, así nunca entran
-   marcas inventadas por el navegador. */
+   marcas inventadas por el navegador. El tabulador no se toca: pasa al campo siguiente, como en
+   cualquier página; la sangría se pone con los botones ⇥ y ⇤. */
 import * as M from './texto-modelo.js';
 import { h, boton, menu, ventana, prefs, estado } from './ui.js';
 
@@ -10,6 +11,8 @@ const LINEA = new Set(['DIV', 'P', 'LI']), SENCILLAS = new Set(['B', 'STRONG', '
 const cajas = new Set();
 let activa = null, verMarcas = prefs.leer('marcas', false);
 const barras = new Set();
+let sinPasos = () => {}; export const siNoHayPasos = fn => { sinPasos = fn; };      // Ctrl+Z en una caja donde no queda nada que deshacer
+const esPregunta = t => (t.match(/^\s*[a-g]\s*[).\-]\s*\S/gim) || []).length > 1;     // «a) …» y «b) …» en líneas aparte
 
 /* ───────── modelo → página ───────── */
 function elemento(ap) {
@@ -85,13 +88,16 @@ function sitio(raiz, p) {
 
 /* ───────── la caja ───────── */
 export class Caja {
-    /* alCambiar(texto) en cada cambio; limpiar(texto) → texto, al salir de la caja */
-    constructor({ valor, alCambiar, limpiar, etiqueta, clase, vacio }) {
+    /* alCambiar(texto) en cada cambio; limpiar(texto) → texto, al salir de la caja.
+       campo: nombre con el que se vuelve a encontrar al redibujar. imagen(archivos): se ha pegado o soltado una imagen.
+       entera(texto): se ha pegado una pregunta con sus respuestas en la caja vacía */
+    constructor({ valor, alCambiar, limpiar, etiqueta, clase, vacio, campo, imagen, entera }) {
+        this.imagen = imagen; this.entera = entera;
         this.alCambiar = alCambiar || (() => {}); this.limpiar = limpiar; this.valor = valor || ''; this.pasos = []; this.rehechos = []; this.tocada = false; this.proximo = null;
         this.zona = h('div.escribir', { contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': etiqueta || 'Texto', spellcheck: 'true', lang: 'es', 'data-vacio': vacio || '' });
         this.crudo = h('textarea.crudo', { 'aria-label': (etiqueta || 'Texto') + ' (con las marcas a la vista)', spellcheck: 'false', rows: 2 });
         this.nota = h('p.nota-crudo', 'Este texto lleva marcas que no se pueden enseñar con formato. Se edita con las marcas a la vista para no perder nada.');
-        this.nodo = h('div.caja', { clase: clase || '' }, this.zona, this.crudo, this.nota); this.nodo.caja = this;
+        this.nodo = h('div.caja', { clase: clase || '', 'data-campo': campo || null }, this.zona, this.crudo, this.nota); this.nodo.caja = this;
         this.escuchar(); cajas.add(this); this.poner(this.valor);
     }
     poner(valor, sel) {
@@ -117,7 +123,7 @@ export class Caja {
         const fin = { l: lineas.length - 1, o: M.largo(lineas[lineas.length - 1]) };
         return { lineas, sel: dentro ? M.ordenar({ a: puntos[0].en, b: puntos[1].en }) : { a: fin, b: fin } };
     }
-    enfocar() { (this.enCrudo ? this.crudo : this.zona).focus(); if (!this.enCrudo) { const { lineas } = this.leer(), u = lineas.length - 1, p = { l: u, o: M.largo(lineas[u]) }; this.seleccionar({ a: p, b: p }); } }
+    enfocar(quieta) { (this.enCrudo ? this.crudo : this.zona).focus({ preventScroll: !!quieta }); if (!this.enCrudo) { const { lineas } = this.leer(), u = lineas.length - 1, p = { l: u, o: M.largo(lineas[u]) }; this.seleccionar({ a: p, b: p }); } }
     /* Con el texto seleccionado: lo que se escriba sustituye al de ejemplo */
     enfocarTodo() { this.enfocar(); if (this.enCrudo) this.crudo.select(); else { const { lineas } = this.leer(), u = lineas.length - 1; this.seleccionar({ a: { l: 0, o: 0 }, b: { l: u, o: M.largo(lineas[u]) } }); } }
     crecer() { const t = this.crudo; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; }
@@ -130,7 +136,7 @@ export class Caja {
         this.pasos.push(Object.assign(this.foto(), { tipo, t })); if (this.pasos.length > 200) this.pasos.shift(); this.rehechos = [];
     }
     deshacer(rehacer) {
-        const de = rehacer ? this.rehechos : this.pasos, a = rehacer ? this.pasos : this.rehechos, x = de.pop(); if (!x) return false;
+        const de = rehacer ? this.rehechos : this.pasos, a = rehacer ? this.pasos : this.rehechos, x = de.pop(); if (!x) { sinPasos(!!rehacer); return false; }
         a.push(Object.assign(this.foto(), { tipo: 'orden', t: 0 })); this.poner(x.v, x.sel); this.avisar(this.valor); return true;
     }
     avisar(v) { this.valor = v; this.tocada = true; this.alCambiar(v); }
@@ -151,7 +157,7 @@ export class Caja {
         const { lineas, sel } = this.leer();
         if (M.vacia(sel)) {                                          // sin nada seleccionado: se aplicará a lo que se escriba ahora
             const w = this.proximo || M.envoltura(lineas, sel.a), g = M.grupo(ap), habia = w.some(x => M.grupo(x) === g && (x === ap || 'bius'.includes(g)));
-            this.proximo = w.filter(x => M.grupo(x) !== g).concat(habia ? [] : ap); this.zona.focus(); refrescarBarras(); return;
+            this.proximo = w.filter(x => M.grupo(x) !== g).concat(habia ? [] : ap); this.enProximo = sel.a.l + ':' + sel.a.o; this.zona.focus(); refrescarBarras(); return;
         }
         this.orden((l, s) => ({ lineas: M.formatear(l, s, ap), sel: s }));
     }
@@ -180,7 +186,7 @@ export class Caja {
         z.addEventListener('compositionstart', () => this.paso('teclear'));
         z.addEventListener('keydown', e => this.tecla(e)); this.crudo.addEventListener('keydown', e => this.tecla(e));
         z.addEventListener('paste', e => { e.preventDefault(); this.pegar(e.clipboardData); });
-        z.addEventListener('drop', e => { if (e.dataTransfer.files.length) e.preventDefault(); });
+        z.addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); if (this.imagen) { e.stopPropagation(); this.imagen([...e.dataTransfer.files]); } } });
         z.addEventListener('copy', e => this.copiar(e)); z.addEventListener('cut', e => { this.copiar(e); this.orden((l, s) => M.vacia(s) ? null : M.borrar(l, s)); });
         this.crudo.addEventListener('beforeinput', () => this.paso('teclear'));
         this.crudo.addEventListener('input', () => { this.crecer(); this.avisar(this.crudo.value); });
@@ -215,7 +221,7 @@ export class Caja {
             if (t === 'insertReplacementText') { const r = e.getTargetRanges()[0]; if (!r) return; const p = [{ nodo: r.startContainer, desp: r.startOffset }, { nodo: r.endContainer, desp: r.endOffset }]; leerPagina(this.zona, p); return propia(l => { const w = M.envoltura(l, p[1].en), x = M.borrar(l, { a: p[0].en, b: p[1].en }); return M.insertar(x.lineas, x.en, [{ cls: [], runs: [{ t: texto, w }] }]); }); }
             const enVineta = lineas[sel.a.l].runs[0] && !lineas[sel.a.l].runs[0].br && lineas[sel.a.l].runs[0].w.includes('<span class="vi">') && sel.a.o <= lineas[sel.a.l].runs[0].t.length;
             if (!this.proximo && !enVineta && M.vacia(sel)) { this.paso('teclear'); return; }
-            const w = this.proximo; this.proximo = null;
+            const w = this.proximo; this.proximo = this.enProximo = null;
             return propia((l, s) => {
                 const antes = w || (M.vacia(s) ? M.envoltura(l, s.a) : M.envoltura(l, { l: s.a.l, o: s.a.o + 1 })), x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s);
                 const vi = x.lineas[x.en.l].runs[0], tope = vi && !vi.br && vi.w.includes('<span class="vi">') ? vi.t.length : 0;
@@ -233,7 +239,6 @@ export class Caja {
     }
     tecla(e) {
         const c = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.key.toLowerCase(), hacer = fn => { e.preventDefault(); e.stopPropagation(); fn(); };
-        if (e.key === 'Tab' && !c && !e.altKey) return hacer(() => this.parrafo(e.shiftKey ? 'menos' : 'mas'));
         if (!c) return;
         if (k === 'z') return hacer(() => this.deshacer(e.shiftKey)); if (k === 'y') return hacer(() => this.deshacer(true));
         if (e.shiftKey) {
@@ -250,7 +255,10 @@ export class Caja {
         e.clipboardData.setData('text/plain', M.textoPlano(trozo).replace(/\u00a0/g, ' ')); e.clipboardData.setData('text/x-supuesto', M.escribir(trozo));
     }
     pegar(datos) {
-        const propio = datos.getData('text/x-supuesto'), plano = datos.getData('text/plain'); if (!propio && !plano) return;
+        const propio = datos.getData('text/x-supuesto'), plano = datos.getData('text/plain'), fotos = [...(datos.files || [])].filter(f => /^image\//.test(f.type));
+        if (fotos.length && !propio && !plano.trim()) { if (this.imagen) this.imagen(fotos); else estado('Aquí no se pueden poner imágenes.'); return; }
+        if (!propio && !plano) return;
+        if (this.entera && (!this.valor.trim() || String(getSelection()).trim() === this.zona.innerText.trim()) && esPregunta(plano)) { this.entera(plano.replace(/\r\n?/g, '\n')); return; }
         this.orden((l, s) => {
             const w = M.vacia(s) ? this.proximo || M.envoltura(l, s.a) : M.envoltura(l, { l: s.a.l, o: s.a.o + 1 }), x = M.vacia(s) ? { lineas: l, en: s.a } : M.borrar(l, s), le = propio && M.leer(propio);
             return M.insertar(x.lineas, x.en, le && !le.raro ? le.lineas : M.desdePlano(plano.replace(/\n+$/, ''), w));
@@ -288,14 +296,19 @@ export function ampliar(caja) {
 export function barra() {
     const sobre = fn => () => { const c = cajaActiva(); if (!c) return estado('Pon antes el cursor en un texto.'); fn(c); };
     const b = (texto, titulo, fn, g, clase) => boton(texto, sobre(fn), { title: titulo, 'aria-label': titulo.split('  ·  ')[0], 'data-g': g || null, clase: clase || '', 'aria-pressed': g ? 'false' : null });
-    const lista = (texto, titulo, g, filas) => { const x = boton([texto, h('span.flecha', '▾')], () => { if (!cajaActiva()) return estado('Pon antes el cursor en un texto.'); menu(x, filas(), { sinFoco: true, clase: 'menu-formato' }); }, { title: titulo, 'aria-label': titulo, 'aria-haspopup': 'menu', 'data-g': g }); return x; };
+    const lista = (texto, titulo, g, filas) => { const x = boton([texto, h('span.flecha', '▾')], () => { if (!cajaActiva()) return estado('Pon antes el cursor en un texto.'); menu(x, filas(), { sinFoco: true, clase: 'menu-formato' }); }, { title: titulo, 'aria-label': titulo, 'aria-haspopup': 'menu', 'data-g': g || null }); return x; };
+    const al = fn => () => { const c = cajaActiva(); if (c) fn(c); };
     const el = h('div.barra', { role: 'toolbar', 'aria-label': 'Formato del texto' },
-        h('span.trozo', b('N', 'Negrita  ·  Ctrl+B', c => c.formato('<b>'), 'b', 'f-n'), b('K', 'Cursiva  ·  Ctrl+I', c => c.formato('<i>'), 'i', 'f-k'), b('S', 'Subrayado  ·  Ctrl+U', c => c.formato('<u>'), 'u', 'f-s'), b('ab', 'Tachado  ·  Ctrl+Mayús+X', c => c.formato('<s>'), 's', 'f-t')),
-        h('span.trozo', lista(h('span.rotulador', 'A'), 'Resaltar con color', 'mark', () => listas.resaltados.map(([cl, nombre]) => ({ texto: nombre, clase: 'muestra-' + (cl || 'mk-amarillo'), al: () => cajaActiva().formato(cl ? '<mark class="' + cl + '">' : '<mark>') }))),
-            lista('Aa', 'Tamaño de la letra', 'fs', () => listas.tamanos.map(([cl, nombre]) => ({ texto: nombre, clase: cl, al: () => cajaActiva().formato('<span class="' + cl + '">') }))),
-            lista('Letra', 'Tipografía', 'ff', () => listas.fuentes.map(([cl, nombre]) => ({ texto: nombre, clase: cl, al: () => cajaActiva().formato('<span class="' + cl + '">') })))),
-        h('span.trozo', b('Izq.', 'Alinear este párrafo a la izquierda  ·  Ctrl+L', c => c.parrafo('izq')), b('Just.', 'Justificar este párrafo  ·  Ctrl+J', c => c.parrafo('just')), b('⇥', 'Más sangría  ·  Tab', c => c.parrafo('mas')), b('⇤', 'Menos sangría  ·  Mayús+Tab', c => c.parrafo('menos'))),
-        h('span.trozo', b('✕', 'Quitar el formato', c => c.quitarFormato()), boton('‹›', () => ponerMarcas(!verMarcas), { title: 'Ver u ocultar las marcas de formato  ·  Ctrl+Mayús+M', 'aria-label': 'Ver las marcas de formato', 'aria-pressed': String(verMarcas), 'data-marcas': '1' }), b('⤢', 'Escribir a lo grande  ·  Ctrl+Mayús+E', c => ampliar(c), null, 'b-ampliar')));
+        b('N', 'Negrita  ·  Ctrl+B', c => c.formato('<b>'), 'b', 'f-n'), b('K', 'Cursiva  ·  Ctrl+I', c => c.formato('<i>'), 'i', 'f-k'), b('S', 'Subrayado  ·  Ctrl+U', c => c.formato('<u>'), 'u', 'f-s'),
+        lista('Color', 'Resaltar con color', 'mark', () => listas.resaltados.map(([cl, nombre]) => ({ texto: nombre, clase: 'muestra-' + (cl || 'mk-amarillo'), al: () => cajaActiva().formato(cl ? '<mark class="' + cl + '">' : '<mark>') }))),
+        lista('Tamaño', 'Tamaño de la letra', 'fs', () => listas.tamanos.map(([cl, nombre]) => ({ texto: nombre, clase: cl, al: () => cajaActiva().formato('<span class="' + cl + '">') }))),
+        lista('Más', 'Más formato', null, () => [
+            { texto: 'Tachado', tecla: 'Ctrl+Mayús+X', al: al(c => c.formato('<s>')) }, '-'].concat(
+            listas.fuentes.map(([cl, nombre]) => ({ texto: nombre, clase: cl, al: al(c => c.formato('<span class="' + cl + '">')) })), '-',
+            { texto: 'Más sangría  ⇥', al: al(c => c.parrafo('mas')) }, { texto: 'Menos sangría  ⇤', al: al(c => c.parrafo('menos')) },
+            { texto: 'Párrafo a la izquierda', tecla: 'Ctrl+L', al: al(c => c.parrafo('izq')) }, { texto: 'Párrafo justificado', tecla: 'Ctrl+J', al: al(c => c.parrafo('just')) }, '-',
+            { texto: 'Quitar el formato', al: al(c => c.quitarFormato()) }, { texto: 'Ver las marcas de formato', tecla: 'Ctrl+Mayús+M', marcada: verMarcas, al: () => ponerMarcas(!verMarcas) },
+            el.closest('.ampliada') ? [] : { texto: 'Escribir a lo grande', tecla: 'Ctrl+Mayús+E', al: al(c => ampliar(c)) })));
     el.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });      // no se pierde el cursor al pulsar
     barras.add(el); return el;
 }
@@ -305,7 +318,6 @@ function refrescarBarras() {
     barras.forEach(el => {
         if (!el.isConnected) { if (el.dataset.usada) barras.delete(el); return; } el.dataset.usada = '1';
         el.querySelectorAll('[data-g]').forEach(b => { const si = !!f[b.dataset.g]; b.classList.toggle('puesto', si); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(si)); });
-        el.querySelectorAll('[data-marcas]').forEach(b => b.setAttribute('aria-pressed', String(verMarcas)));
     });
 }
 document.addEventListener('selectionchange', () => { const c = cajaActiva(); if (c && c.zona === document.activeElement) { if (c.proximo) { const { sel } = c.leer(), k = sel.a.l + ':' + sel.a.o; if (c.enProximo && c.enProximo !== k) c.proximo = null; c.enProximo = c.proximo ? k : null; } else c.enProximo = null; refrescarBarras(); } });

@@ -138,7 +138,9 @@ def bloque_tipo(datos, i, tipo):
 # ── enunciados ──────────────────────────────────────────────────────
 def enunciado_anadir(datos):
     ident = _libre({e["id"] for e in datos["enunciados"]}, "E")
-    datos["enunciados"].append(enunciado_vacio(ident))
+    e, c = enunciado_vacio(ident), datos["config"]        # nada de textos de ejemplo que se puedan acabar publicando
+    e.update(title="Enunciado %d" % (len(datos["enunciados"]) + 1), ref=c.get("referencia") or "", ambito=c.get("ambito") or "")
+    datos["enunciados"].append(e)
     return {"enunciado": len(datos["enunciados"]) - 1, "hecho": 0, "hito": 0,
             "mensaje": "Enunciado %s añadido." % ident}
 
@@ -180,7 +182,9 @@ def enunciado_renombrar(datos, i, nuevo):
 # ── bloques de hechos e hitos de un enunciado ───────────────────────
 def hecho_anadir(datos, i):
     e = _uno(datos["enunciados"], i, "ningún enunciado")
-    e["factBlocks"].append(bloque_hechos_vacio(nuevo_id_hecho(e)))
+    h = bloque_hechos_vacio(nuevo_id_hecho(e))
+    h["title"] = "Hecho %d" % (len(e["factBlocks"]) + 1) if e["factBlocks"] else "Hechos"
+    e["factBlocks"].append(h)
     return {"enunciado": i, "hecho": len(e["factBlocks"]) - 1}
 
 
@@ -203,7 +207,7 @@ def hecho_mover(datos, i, k, paso):
 
 def hito_anadir(datos, i):
     e = _uno(datos["enunciados"], i, "ningún enunciado")
-    e["timeline"].append(hito_vacio())
+    e["timeline"].append(dict(hito_vacio(), date="", text=""))
     return {"enunciado": i, "hito": len(e["timeline"]) - 1}
 
 
@@ -254,6 +258,8 @@ def pregunta_anadir(datos, i=None, cuantas=1, respuestas=None):
         raise NoSePuede("Una pregunta lleva de %d a %d respuestas." % (MIN_OPCIONES, MAX_OPCIONES))
     bid, sid = lugar_nuevo(datos, i)
     nuevas = operaciones.preguntas_nuevas(sid, bid, cuantas, respuestas)
+    for q in nuevas:                  # vacías de verdad: en la web cada recuadro dice lo que hay que escribir en él
+        q["q"], q["a"] = "", [""] * len(q["a"])
     res = meter_preguntas(datos, nuevas, i)
     d = res["marcadas"]
     res["mensaje"] = ("Pregunta nº %d añadida al bloque %s." % (d[0] + 1, bid) if len(d) == 1 else
@@ -302,9 +308,89 @@ def pregunta_enunciado(datos, i, statement_id):
     return {"pregunta": _donde(datos, [q])[0]}
 
 
+def pregunta_llevar(datos, indices, junto, despues=False):
+    """Arrastrar en la lista: deja las preguntas `indices` antes (o después) de la pregunta `junto`,
+    en su mismo bloque y con su mismo enunciado."""
+    ps = datos["preguntas"]
+    meta = _uno(ps, junto, "ninguna pregunta")
+    suyas = [ps[i] for i in sorted(set(indices)) if 0 <= i < len(ps)]
+    if not suyas:
+        raise NoSePuede("No hay ninguna pregunta marcada.")
+    if any(q is meta for q in suyas):
+        return {"pregunta": min(indices), "marcadas": sorted(set(indices))}
+    resto = [q for q in ps if not any(q is s for s in suyas)]
+    sitio = next(i for i, q in enumerate(resto) if q is meta) + (1 if despues else 0)
+    for q in suyas:
+        q["bloqueId"], q["statementId"] = meta["bloqueId"], meta["statementId"]
+    ps[:] = resto[:sitio] + suyas + resto[sitio:]
+    ajustar(datos)
+    d = _donde(datos, suyas)
+    return {"pregunta": d[0], "marcadas": d,
+            "mensaje": "Movida al nº %d." % (d[0] + 1) if len(d) == 1 else "Movidas %d preguntas." % len(d)}
+
+
+def preguntas_cambiar(datos, indices, bloque_id=None, statement_id=None, tag=None):
+    """Cambia varias a la vez. Lo que venga a None no se toca; statement_id «» las deja sueltas."""
+    suyas = [datos["preguntas"][i] for i in sorted(set(indices)) if 0 <= i < len(datos["preguntas"])]
+    if not suyas:
+        raise NoSePuede("No hay ninguna pregunta marcada.")
+    if bloque_id is not None and bloque_id not in {b["id"] for b in datos["bloques"]}:
+        raise NoSePuede("No existe el bloque «%s»." % bloque_id)
+    if statement_id and statement_id not in {e["id"] for e in datos["enunciados"]}:
+        raise NoSePuede("No existe el enunciado «%s»." % statement_id)
+    for q in suyas:
+        if bloque_id is not None:
+            q["bloqueId"] = bloque_id
+        if statement_id is not None:
+            q["statementId"] = statement_id or None
+        if tag is not None:
+            q["tag"] = str(tag).strip()
+    ajustar(datos)
+    d = _donde(datos, suyas)
+    return {"pregunta": d[0], "marcadas": d, "mensaje": "%d preguntas cambiadas. Se puede deshacer." % len(d)}
+
+
+def _llevar(lista, i, a):
+    """Arrastrar: saca el elemento `i` y lo deja en el puesto `a` (contando ya sin él)."""
+    x = _uno(lista, i, "ningún elemento")
+    a = max(0, min(a, len(lista) - 1))
+    lista.insert(a, lista.pop(i))
+    return next(k for k, y in enumerate(lista) if y is x)
+
+
+def bloque_llevar(datos, i, a):
+    i = _llevar(datos["bloques"], i, a)
+    ordenar_preguntas(datos)
+    return {"bloque": i}
+
+
+def enunciado_llevar(datos, i, a):
+    return {"enunciado": _llevar(datos["enunciados"], i, a), "hecho": 0, "hito": 0}
+
+
+def hecho_llevar(datos, i, k, a):
+    return {"enunciado": i, "hecho": _llevar(_uno(datos["enunciados"], i, "ningún enunciado")["factBlocks"], k, a)}
+
+
+def hito_llevar(datos, i, k, a):
+    return {"enunciado": i, "hito": _llevar(_uno(datos["enunciados"], i, "ningún enunciado")["timeline"], k, a)}
+
+
+def respuesta_llevar(datos, i, k, a):
+    """Cambia de sitio una respuesta; la correcta sigue siendo la misma."""
+    q = _uno(datos["preguntas"], i, "ninguna pregunta")
+    orden = list(range(len(q["a"])))
+    _llevar(orden, k, a)
+    q["a"] = [q["a"][j] for j in orden]
+    q["correctas"] = sorted(orden.index(c) for c in q["correctas"] if c in orden) or [0]
+    q["c"] = q["correctas"][0]
+    return {"pregunta": i}
+
+
 OPERACIONES = {f.__name__: f for f in (
     bloque_anadir, bloque_duplicar, bloque_borrar, bloque_mover, bloque_renombrar, bloque_tipo,
     enunciado_anadir, enunciado_duplicar, enunciado_borrar, enunciado_mover, enunciado_renombrar,
     hecho_anadir, hecho_borrar, hecho_mover, hito_anadir, hito_borrar, hito_mover,
     pregunta_anadir, pregunta_duplicar, pregunta_borrar, pregunta_mover, pregunta_bloque,
-    pregunta_enunciado)}
+    pregunta_enunciado, pregunta_llevar, preguntas_cambiar, bloque_llevar, enunciado_llevar, hecho_llevar,
+    hito_llevar, respuesta_llevar)}

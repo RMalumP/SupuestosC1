@@ -310,6 +310,10 @@ html, body { overscroll-behavior-x: none; }
     #nav-header #timer { grid-area: reloj; }
     #fold-btn    { grid-area: plegar; }
     .settings-wrap { grid-area: ajustes; margin-left: 0; }
+    /* con el botón «Editar» de los editores (js/app-sync.js) */
+    .con-editar #nav-header { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; grid-template-areas: "casa editar cont reloj plegar ajustes" "casillas casillas casillas casillas casillas casillas"; }
+    #btn-editar { grid-area: editar; }
+    .con-editar #nav-respondidas { display: none; }
 
     .home-btn, #settings-toggle { width: 44px; height: 44px; font-size: 1.15rem; }
     #settings-panel { top: 50px; }
@@ -508,7 +512,7 @@ html, body { overscroll-behavior-x: none; }
     .option .opt-letter, .option.correct .opt-letter, .option.wrong .opt-letter { background: none; color: inherit; border: 1.5px solid currentColor; }
     .statement-header, .statement-title-block, .fact-title { page-break-inside: avoid; break-inside: avoid; page-break-after: avoid; break-after: avoid; }
     .fact-block p, .feedback-body p { orphans: 3; widows: 3; }
-    .q-acciones, .supc1-toast, .saltar-contenido, #sync-icono, .btn-foco, .impug-btn, .impug-ok { display: none !important; }
+    .q-acciones, .supc1-toast, .saltar-contenido, #sync-icono, #btn-editar, .btn-foco, .impug-btn, .impug-ok { display: none !important; }
 }
 
 /* Al cargar, la página no da saltos: se guarda el sitio de las casillas de las

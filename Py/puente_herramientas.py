@@ -9,9 +9,11 @@ versiones anteriores, impugnaciones, poner todo al día, HTML autónomo y ayuda.
 Funciona como puente_web.py. Lo que cambia el supuesto abierto son operaciones (se piden con
 «operar», así que se deshacen igual que las demás); lo demás son funciones «publica».
 """
+import difflib
 import json
 import re
 import tempfile
+import unicodedata
 from pathlib import Path
 
 import datos_html as dh
@@ -77,6 +79,21 @@ def buscar(datos, texto, sensible=False):
             for _n, ruta, donde, frag in herr.buscar(datos, texto, sensible)]
 
 
+MAX_TROZOS = 6       # coincidencias que se enseñan de cada supuesto al buscar en todos
+
+
+@publica
+def buscar_en_todos(texto, sensible=False):
+    """La misma búsqueda en todos los supuestos guardados: [{ruta, titulo, total, trozos: [{ruta, donde, frag}]}]."""
+    res = []
+    for f, d in _todos():
+        hay = herr.buscar(d, texto, sensible)
+        if hay:
+            res.append({"ruta": _rel(f), "titulo": _titulo(f, d), "total": len(hay),
+                        "trozos": [{"ruta": list(r), "donde": donde, "frag": frag} for _n, r, donde, frag in hay[:MAX_TROZOS]]})
+    return res
+
+
 @operacion
 def reemplazar(datos, texto, nuevo, sensible=False, solo=None):
     n = herr.reemplazar(datos, texto, nuevo, sensible, solo=None if solo is None else {tuple(r) for r in solo})
@@ -104,6 +121,23 @@ def importar(datos, texto, bloque, csv=False):
         avisos.append("Se han colgado del enunciado %s; cámbialo en la pestaña 4 si hace falta." % sid)
     return dict(res, avisos=avisos, cuantas=len(nuevas),
                 mensaje="Importadas %d preguntas en el bloque %s." % (len(nuevas), bid))
+
+
+@operacion
+def pegar_pregunta(datos, i, texto):
+    """Pegar en una pregunta vacía una entera (texto, a) b) c), «Correcta: b», «Motivación: …»). Si lo
+    pegado trae varias, las demás se ponen detrás, en el mismo bloque y enunciado."""
+    q = estructura._uno(datos["preguntas"], i, "ninguna pregunta")
+    nuevas, avisos = herr.importar_texto(texto, q["bloqueId"], q["statementId"])
+    if not nuevas:
+        raise estructura.NoSePuede("No parece una pregunta con sus respuestas.")
+    for k in ("q", "a", "correctas", "c", "multiple", "law", "tip"):
+        q[k] = nuevas[0][k]
+    datos["preguntas"][i + 1:i + 1] = nuevas[1:]
+    sin = " " + " ".join(avisos) if avisos else ""
+    return {"pregunta": i, "marcadas": [i],
+            "mensaje": ("Pregunta pegada con sus %d respuestas." % len(q["a"]) if len(nuevas) == 1
+                        else "Pegadas %d preguntas." % len(nuevas)) + sin}
 
 
 @publica
@@ -148,6 +182,36 @@ def copiar_de(datos, ruta, indices, bloque):
 @publica
 def estadisticas(datos):
     return herr.estadisticas(datos)
+
+
+@publica
+def estadisticas_numeros(datos):
+    """Lo mismo que «estadisticas», en números, para dibujarlo."""
+    ps = datos["preguntas"]
+    letras, por_bloque, largos, larga = {}, [], [], []
+    for n, p in enumerate(ps):
+        for c in p.get("correctas") or [0]:
+            letras[dh.LETRAS[c]] = letras.get(dh.LETRAS[c], 0) + 1
+        tam = [len(herr.RE_TAG.sub("", a)) for a in p.get("a") or []]
+        largos += tam
+        c = (p.get("correctas") or [0])[0]
+        otras = tam[:c] + tam[c + 1:]
+        if c < len(tam) and otras and tam[c] > max(otras):
+            larga.append(n)
+    for b in datos["bloques"]:
+        suyas = sum(1 for p in ps if p["bloqueId"] == b["id"])
+        por_bloque.append({"id": b["id"], "titulo": b["titulo"], "preguntas": suyas,
+                           "puntos": round(suyas * float(b.get("acierto") or 0), 2)})
+    usadas = [x for x in dh.LETRAS if x in letras]
+    if ps:                                        # A a D salen siempre, aunque alguna no se use
+        usadas = [x for x in dh.LETRAS if x in letras or x in dh.LETRAS[:max(len(p["a"]) for p in ps)]]
+    return {"preguntas": len(ps), "letras": [[x, letras.get(x, 0)] for x in usadas], "bloques": por_bloque,
+            "enunciados": [{"id": e["id"], "titulo": e.get("title") or "", "preguntas": sum(
+                1 for p in ps if p.get("statementId") == e["id"])} for e in datos["enunciados"]],
+            "media": sum(largos) // max(1, len(largos)), "maxima": max(largos or [0]), "correctaMasLarga": larga,
+            "sinMotivacion": [n for n, p in enumerate(ps) if not (p.get("law") or "").strip()],
+            "sinConsejo": [n for n, p in enumerate(ps) if not (p.get("tip") or "").strip()],
+            "multiples": [n for n, p in enumerate(ps) if p.get("multiple")]}
 
 
 @publica
@@ -262,6 +326,83 @@ def impugnaciones(csv):
                     "pregunta": imp.texto_pregunta(f), "texto": pub.columna(f, "texto", "impugn", "motivo"),
                     "marcada": pub.columna(f, "marcada"), "correcta": pub.columna(f, "correcta"),
                     "respuesta": pub.columna(f, "respuesta")})
+    return res
+
+
+@publica
+def impugnaciones_de(csv, datos, ruta):
+    """Las que son del supuesto abierto, con el número que tiene ahora cada pregunta: [{clave, n, texto, fecha}]."""
+    archivo = _en_proyecto(ruta)
+    nombres = {imp._plano(datos["config"].get("titulo")), archivo.stem.lower(), archivo.name.lower()}
+    res = []
+    for f in pub.leer_impugnaciones(csv):
+        if imp._plano(pub.columna(f, "supuesto")) not in nombres:
+            continue
+        _r, n, _p = imp.localizar(f, [(archivo, datos)])
+        if n is not None:
+            res.append({"clave": imp.clave(f), "n": n, "fecha": pub.columna(f, "marca", "fecha"),
+                        "texto": pub.columna(f, "texto", "impugn", "motivo"), "marcada": pub.columna(f, "marcada")})
+    return res
+
+
+# ── qué preguntas se fallan más ─────────────────────────────────────
+def _mismo_titulo(a, b):
+    """¿Es el mismo supuesto aunque después se le hayan corregido tildes o una errata en el título?
+    Palabra por palabra: «Tema 2» no es «Tema 2 inicial», ni «Supuesto 1» es «Supuesto 2»."""
+    a, b = (re.findall(r"\w+", "".join(c for c in unicodedata.normalize("NFD", imp._plano(t)) if not unicodedata.combining(c)))
+            for t in (a, b))
+    return bool(a) and len(a) == len(b) and all(
+        x == y or (min(len(x), len(y)) >= 5 and difflib.SequenceMatcher(None, x, y, autojunk=False).ratio() >= 0.9)
+        for x, y in zip(a, b))
+
+
+@publica
+def falladas(csv, datos):
+    """Cómo ha ido cada pregunta en los exámenes hechos (la hoja del envío automático del detalle).
+    {"examenes": cuántos, "filas": [{n, aciertos, fallos, blancos, marcada: la que más se marca al fallar}]}"""
+    titulo, vistos = datos["config"].get("titulo"), {}
+    filas = []
+    for f in pub.leer_impugnaciones(csv):
+        t = pub.columna(f, "nombre supuesto", "supuesto")
+        if t not in vistos:
+            vistos[t] = _mismo_titulo(t, titulo)
+        if vistos[t]:
+            filas.append(f)
+    res = []
+    for n in range(len(datos["preguntas"])):
+        bien = mal = blanco = 0
+        marcadas = {}
+        for f in filas:
+            v = f.get("pregunta %d" % (n + 1), "").strip()
+            if v.lower().startswith("correcta"):
+                bien += 1
+            elif v.lower().startswith("incorrecta"):
+                mal += 1
+                que = v.split(":", 1)[-1].strip()
+                marcadas[que] = marcadas.get(que, 0) + 1
+            elif v:
+                blanco += 1
+        res.append({"n": n, "aciertos": bien, "fallos": mal, "blancos": blanco,
+                    "marcada": max(marcadas, key=marcadas.get) if marcadas else ""})
+    return {"examenes": len(filas), "filas": res}
+
+
+# ── notas de revisión ───────────────────────────────────────────────
+@publica
+def notas_situar(datos, notas):
+    """A qué pregunta corresponde cada nota ({id: {q, n, …}}), aunque el texto haya cambiado algo: {id: n o None}."""
+    textos = [imp._plano(p.get("q")) for p in datos["preguntas"]]
+    res = {}
+    for ident, x in notas.items():
+        q, n = imp._plano(x.get("q")), x.get("n") or 0
+        iguales = [i for i, t in enumerate(textos) if t[:len(q)] == q and (q or not t)]
+        if iguales:
+            res[ident] = min(iguales, key=lambda i: abs(i - n))
+            continue
+        parecido = [(difflib.SequenceMatcher(None, q, t[:max(len(q), 1)], autojunk=False).ratio(), -abs(i - n), i)
+                    for i, t in enumerate(textos) if t]
+        mejor = max(parecido, default=(0, 0, None))
+        res[ident] = mejor[2] if mejor[0] >= 0.6 else None
     return res
 
 

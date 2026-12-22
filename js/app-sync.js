@@ -337,7 +337,7 @@
             estado = /silencio|interaction|login|consent|popup|cerrada|denegado|access_denied|immediate/i.test(String(e && e.message)) ? 'reconectar' : 'error';
             if (estado === 'reconectar' && !srvOn()) armarGesto();
         }).then(function () {
-            enCurso = false; pintarIcono(); pintarTarjeta();
+            enCurso = false; pintarIcono(); pintarTarjeta(); mirarEditor();
             if (pendiente) { pendiente = false; programar(); }
         });
     }
@@ -379,7 +379,7 @@
         doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && sesion() && !enCurso) { if (reloj) { clearTimeout(reloj); reloj = null; } auto(); } });
     }
     function cerrarSesion() {
-        var terminar = function () { S.del(K_SES); S.del(K_ULT); S.del(K_CUENTA); olvidarToken(); borrarSid(); estado = 'fuera'; pintarTarjeta(); pintarIcono(); };
+        var terminar = function () { S.del(K_SES); S.del(K_ULT); S.del(K_CUENTA); S.del(K_EDI); olvidarToken(); borrarSid(); estado = 'fuera'; pintarTarjeta(); pintarIcono(); pintarEditar(); };
         // con servidor solo se olvida la llave de este dispositivo: los demás siguen conectados
         if (SRV) { terminar(); return; }
         var t = tokenGuardado();
@@ -476,7 +476,7 @@
     }
     function mostrarResultado(f, p, promesa) {
         promesa.then(function (r) {
-            S.set(K_SES, { ts: Date.now() }); estado = 'ok';
+            S.set(K_SES, { ts: Date.now() }); estado = 'ok'; mirarEditor();
             f.querySelector('h3').textContent = '✔ Sincronizado';
             var n = r.nov, partes = [];
             if (n.falladas) partes.push(n.falladas + (n.falladas === 1 ? ' pregunta fallada' : ' preguntas falladas'));
@@ -583,9 +583,42 @@
         var e = estado === 'fuera' ? 'ok' : estado;
         ic.textContent = ICONO_ESTADO[e]; ic.title = 'Google Drive: ' + TEXTO_ESTADO[e] + (e === 'reconectar' ? ' (pulsa para reconectar)' : ''); ic.setAttribute('aria-label', ic.title);
     }
+    /* ─── Botón «Editar» para los editores ───
+       Con la cuenta de Google conectada se le pregunta al servidor del editor si es de alguien que edita
+       (servidor/editor-worker.mjs, ruta «/editor»). Se recuerda la respuesta un día. El botón solo es un atajo:
+       en el editor sigue haciendo falta la contraseña. Si el servidor no contesta, no sale y ya está. */
+    var K_EDI = 'sync-editor', DIA = 24 * 3600000, EDI = String(C.editor || '').replace(/\/+$/, ''), preguntando = false;
+    function mirarEditor() {
+        if (!EDI) return;
+        var v = S.get(K_EDI, null), cuenta = S.get(K_CUENTA, null) || '', t = tokenGuardado();
+        pintarEditar();
+        if (!sesion() || !t || preguntando || (v && v.c === cuenta && Date.now() < v.hasta)) return;
+        preguntando = true;
+        var fin = function (editor, dura) { preguntando = false; if (sesion()) S.set(K_EDI, { c: S.get(K_CUENTA, null) || '', e: editor, hasta: Date.now() + dura }); pintarEditar(); };
+        pedir(EDI + '/editor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ google: t }), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+            .then(function (r) { if (!r.ok) throw new Error('editor ' + r.status); return r.json(); })
+            .then(function (j) { fin(j.editor === true, DIA); }, function () { fin(!!(v && v.c === cuenta && v.e), 3600000); });      // no contesta: se queda como estaba y se prueba dentro de una hora
+    }
+    function pintarEditar() {
+        var b = $('btn-editar'), v = S.get(K_EDI, null), casa = $('home-btn-top');
+        if (!sesion() || !v || !v.e) { if (b) b.remove(); doc.body.classList.remove('con-editar'); return; }
+        if (b) return;
+        var pagina = /supuestos\/([A-Za-z0-9_-]+)\.html$/.exec(W.location.pathname), base = pagina ? '../editor/' : 'editor/';
+        b = el('a', casa ? 'home-btn' : 'btn-editar', casa ? '✏️' : '✏️ Editor'); b.id = 'btn-editar'; b.href = base + (pagina ? '#' + pagina[1] : '');
+        b.title = pagina ? 'Editar este supuesto' : 'Abrir el editor de supuestos'; b.setAttribute('aria-label', b.title);
+        if (pagina) {
+            b.target = '_blank'; b.rel = 'noopener';
+            b.addEventListener('click', function () {      // en el editor se abre por la pregunta que se está viendo
+                var q = typeof questions !== 'undefined' && typeof current !== 'undefined' && questions[current];
+                b.href = base + '#' + pagina[1] + (q && typeof q.__ord === 'number' ? ':' + (q.__ord + 1) : '');
+            });
+        }
+        if (casa && casa.parentNode) casa.parentNode.insertBefore(b, casa.nextSibling); else doc.body.appendChild(b);
+        doc.body.classList.add('con-editar');
+    }
     function iniciar() {
         if (!C.clientId) return;      // apagado
-        vigilar(); pintarTarjeta(); pintarIcono();
+        vigilar(); pintarTarjeta(); pintarIcono(); mirarEditor();
         var volviendo = SRV && volverDeGoogle();
         if (sesion() && !volviendo) { var t = tokenInfo(); if (t) vigilarCaducidad(t.exp); auto(); }
         var av = doc.querySelector('.aviso-privado span');

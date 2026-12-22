@@ -38,6 +38,7 @@ window.SUPC1_IMPUG = {
 
     sheetId: "19HZy6JZlljrvuEWdryuxWFqGHMf15qjsCVFe6OvLtLo",
     hojaImpugnaciones: "Impugnaciones",     // nombre exacto de la pestaña
+    hojaDetalle: "Respuestas de formulario 4",  // pestaña con el detalle de cada examen (una columna por pregunta): la lee el editor de la web
     cols: {                                 // cabeceras (se ignoran mayúsculas y tildes)
         id: "ID",
         publico: "Publico",

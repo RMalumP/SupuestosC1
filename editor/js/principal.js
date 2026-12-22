@@ -1,67 +1,38 @@
-/* EDITOR DE SUPUESTOS EN LA WEB · entrada, cabecera, pestañas y atajos */
-import { h, boton, menu, estado, vaciar, prefs, casilla, campo, entrada, ventana, avisar as avisarVentana } from './ui.js';
+/* EDITOR DE SUPUESTOS EN LA WEB · arranque, cabecera, apartados y atajos */
+import { h, boton, menu, estado, vaciar, prefs, avisar as avisarVentana } from './ui.js';
 import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import * as texto from './texto.js';
-import { doc, def, alCambiar, avisar, deshacer, puede, operar, borrador } from './documento.js';
+import { doc, def, alCambiar, avisar, deshacer, puede } from './documento.js';
 import * as archivo from './archivo.js';
 import { publicar, cuantos } from './publicar.js';
-import { ver } from './vista.js';
-import * as general from './pestana-general.js';
-import * as bloques from './pestana-bloques.js';
-import * as enunciados from './pestana-enunciados.js';
-import * as preguntas from './pestana-preguntas.js';
-import * as envio from './pestana-envio.js';
-import * as comprobar from './pestana-comprobar.js';
-import * as normas from './pestana-normas.js';
-import { menuInicio } from './menu-inicio.js';
+import * as vista from './vista.js';
+import * as repaso from './repaso.js';
+import * as senales from './senales.js';
+import * as examen from './apartado-examen.js';
+import * as enunciados from './apartado-enunciados.js';
+import * as preguntas from './apartado-preguntas.js';
+import * as ajustes from './apartado-ajustes.js';
+import { comprobar } from './comprobar.js';
+import * as normas from './normas.js';
 import * as util from './herramientas.js';
+import { estadisticas, falladas } from './estadisticas.js';
 import { versiones } from './versiones.js';
-import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
-import { editores, miClave } from './cuentas.js';
+import { inicio } from './inicio.js';
+import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
 
-const app = document.getElementById('app');
-const PESTANAS = [['general', '1', 'Datos generales', general], ['bloques', '2', 'Bloques', bloques], ['enunciados', '3', 'Enunciados', enunciados], ['preguntas', '4', 'Preguntas', preguntas], ['envio', '5', 'Botones y envío', envio], ['comprobar', '6', 'Comprobar', comprobar], ['normas', '7', 'Normas', normas]];
-let pestana = 'general', cuerpo = null, cab = null, clavePintada = '';
+const app = document.getElementById('app'), MOVIL = matchMedia('(max-width: 859px)');
+const APARTADOS = [['examen', 'Examen', examen], ['enunciados', 'Enunciados', enunciados], ['preguntas', 'Preguntas', preguntas], ['ajustes', 'Ajustes', ajustes]];
+let apartado = 'preguntas', cuerpo = null, marco = null, izquierda = null, cab = null, clavePintada = '', abierto = null;
 
-/* ───────── entrar ───────── */
-function formularioEntrada(alEntrar, vuelta, suyo) {
-    const correo = h('input', { type: 'email', name: 'username', autocomplete: 'username', autofocus: !vuelta && !suyo, autocapitalize: 'off', required: true, value: suyo || (vuelta ? vuelta.correo : '') });
-    const clave = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', autofocus: !!(vuelta || suyo), required: true });
-    const paso = h('div.paso-google', { role: 'status', hidden: true }), decir = (...x) => { vaciar(paso, ...x); paso.hidden = false; };
-    /* La contraseña es buena, pero falta la cuenta de Google (la maestra y a quien ella se lo exige): hay que ir a Google y volver */
-    const pedirGoogle = err => {
-        decir(h('p', err.datos.motivo === 'falta' ? 'La contraseña es correcta. Falta entrar en Google con ese mismo correo.' : err.message + ' Entra en Google con el mismo correo que pones aquí.'),
-            boton('Entrar con Google', async () => { try { await texto.terminar(); await borrador(); google.ir(correo.value.trim(), recordar.firstChild.checked); doc.sucio = false; } catch (e) { mal.textContent = e.message; mal.hidden = false; } }, { clase: 'principal' }),
-            h('p.menudo', 'Al volver tendrás que escribir otra vez la contraseña.' + (doc.datos && doc.sucio ? ' Lo que tienes sin guardar queda en un borrador.' : '')));
-        paso.querySelector('button').focus();
-    };
-    if (vuelta) decir(vuelta.fallo ? h('p.error', vuelta.fallo) : h('p', '✔ Google conectado. Escribe otra vez la contraseña para terminar.'));
-    const recordar = casilla('Recordar en este dispositivo durante 30 días', !!vuelta && vuelta.recordar, () => {}), mal = h('p.error', { role: 'alert', hidden: true }), b = h('button.principal', { type: 'submit' }, 'Entrar');
-    return h('form.entrar', { onsubmit: async e => {
-        e.preventDefault(); if (!clave.value) return; b.disabled = true; mal.hidden = true; paso.hidden = true; b.textContent = 'Comprobando…';
-        try { await api.entrar(correo.value, clave.value, recordar.firstChild.checked); clave.value = ''; alEntrar(); } catch (err) { if (err.codigo === 'google') return pedirGoogle(err); const q = err.datos && err.datos.quedan; mal.textContent = err.message + (q > 0 && q < 4 ? (q === 1 ? ' Queda 1 intento.' : ' Quedan ' + q + ' intentos.') : ''); mal.hidden = false; clave.select(); } finally { b.disabled = false; b.textContent = 'Entrar'; }
-    } }, campo({ titulo: 'Correo', control: correo }), campo({ titulo: 'Contraseña', control: clave }), recordar, mal, b, paso);
-}
-const portada = (...x) => { vaciar(app, h('main.portada', h('div.portada-caja', h('p.portada-marca', 'Supuestos C1'), h('h1', 'Editor de supuestos'), ...x, h('p.menudo', h('a', { href: '../' }, 'Volver a la web'))))); const f = app.querySelector('[autofocus]'); if (f) f.focus(); };
-api.siCaduca(era => new Promise(ok => { const v = ventana({ titulo: 'La sesión ha caducado', cuerpo: [h('p', 'Vuelve a escribir la contraseña para seguir. No se pierde nada de lo que tienes abierto.'), formularioEntrada(() => v.cerrar(true), null, era.correo)] }); v.cerrada.then(si => { if (si && api.quien().alias !== era.alias) { doc.sucio = false; location.reload(); } else ok(); }); }));
-
-/* Dos pestañas a la vez se pisarían lo guardado: solo una edita */
-let soltarTurno = null;
-function pedirTurno(quitar) {
-    if (!navigator.locks) return Promise.resolve(true);
-    return new Promise(ok => {
-        navigator.locks.request('editor-supuestos', quitar ? { steal: true } : { ifAvailable: true }, turno => { if (!turno) { ok(false); return undefined; } ok(true); return new Promise(fin => { soltarTurno = fin; }); })
-            .catch(() => { cuerpo = null; doc.sucio = false; portada(h('p', 'El editor se ha abierto en otra pestaña. Para seguir aquí, recarga la página.'), boton('Recargar', () => location.reload(), { clase: 'principal' })); });
-    });
-}
+/* ───────── arrancar ───────── */
 async function empezar() {
     if (self !== top) { vaciar(app, h('p.arranque', 'El editor no se puede abrir dentro de otra página.')); return; }
-    const vuelta = await google.volver();
+    siSePierde(() => { cuerpo = null; }); const vuelta = await google.volver();
     if (!api.haySesion()) { portada(formularioEntrada(cargar, vuelta)); return; }
     cargar();
 }
@@ -80,109 +51,176 @@ async function cargar(quitar) {
     }
     montar();
     if (almacen.soloMemoria) avisarVentana('Este navegador no deja guardar', 'Parece una ventana privada: lo que guardes aquí se pierde al cerrarla. Publica antes de salir.');
-    const pedido = decodeURIComponent(location.hash.slice(1)); if (/^[A-Za-z0-9_-]+$/.test(pedido) && proyecto.huellaAqui('supuestos/' + pedido + '.html')) await archivo.abrir('supuestos/' + pedido + '.html', true);
-    await archivo.contarJuntados(juntados);
+    /* #supuesto, o #supuesto:5 para abrirlo por esa pregunta (el botón «Editar» de la web) */
+    const pedido = /^([A-Za-z0-9_-]+)(?::(\d+))?$/.exec(decodeURIComponent(location.hash.slice(1)));
+    if (pedido && proyecto.huellaAqui('supuestos/' + pedido[1] + '.html') && await archivo.abrir('supuestos/' + pedido[1] + '.html', true) && pedido[2] && +pedido[2] <= doc.datos.preguntas.length) irAPregunta(+pedido[2] - 1);
+    await archivo.contarJuntados(juntados); vigilar();
 }
 async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.sucio = false; api.salir(); google.olvidar(); location.reload(); }
 
-/* ───────── cabecera y pestañas ───────── */
+/* ───────── GitHub cambia mientras se edita ─────────
+   Al volver a esta ventana, y cada cinco minutos, se mira si alguien ha publicado. Si no hay nada a medias se
+   trae solo; si lo hay, se avisa y se decide cuándo. */
+let miradoEn = Date.now(), mirando = false, aviso = null;
+function vigilar() {
+    setInterval(mirar, 60000); addEventListener('focus', () => mirar(60000)); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirar(60000); });
+}
+async function mirar(cada) {
+    if (!cuerpo || mirando || document.hidden || !api.haySesion() || Date.now() - miradoEn < (typeof cada === 'number' ? cada : 300000) || document.querySelector('dialog[open], .ocupado')) return;
+    mirando = true; miradoEn = Date.now();
+    try {
+        const e = await api.estado(), r = e.ramas.find(x => x.nombre === proyecto.p.rama), ahora = r ? r.commit : e.commit;
+        if (ahora && ahora !== proyecto.p.commit) { if (!doc.datos) await archivo.traer(); else if (!aviso.childNodes.length) avisoCambio(); }
+    } catch (e) { /* sin conexión: ya se mirará */ } finally { mirando = false; }
+}
+function avisoCambio() {
+    const cerrar = () => { vaciar(aviso); aviso.hidden = true; };
+    vaciar(aviso, h('span', 'Alguien ha publicado cambios mientras editabas.'), boton('Traerlos', async () => { cerrar(); await archivo.traer(); }, { clase: 'principal' }), boton('Luego', cerrar)); aviso.hidden = false;
+}
+
+/* ───────── cabecera y marco ───────── */
 const conMenu = (texto_, filas, attrs) => { const b = boton(texto_, () => menu(b, filas()), Object.assign({ 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, attrs)); return b; };
+const temas = { claro: 'claro', oscuro: 'oscuro' };
+function ponerTema(t) { document.documentElement.dataset.tema = t; prefs.poner('tema', t); }
+function filasMenu() {
+    const hay = !!doc.datos, nada = !hay || !doc.datos.preguntas.length, ayudas = document.body.classList.contains('con-tecnicas'), oscuro = document.documentElement.dataset.tema === 'oscuro';
+    return (hay ? [
+        { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) }, { texto: 'Importar preguntas…', al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar }, '-',
+        { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }, '-',
+        { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, { texto: 'Descargar en un solo archivo…', al: util.autonomo },
+        doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a GitHub…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }, '-',
+        { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
+        { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => archivo.nuevo() }, { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, '-',
+        { texto: 'Tema oscuro', marcada: oscuro, al: () => ponerTema(oscuro ? 'claro' : 'oscuro') }, hay && { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
+        hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }, { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, '-',
+        { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
+}
+function notasPerdidas() {
+    const l = senales.notasPerdidas(); avisarVentana('Notas de preguntas que ya no están', l.map(x => '✎ ' + x.nota + '\nDe la pregunta «' + x.q + '…»' + (x.quien ? ', de ' + x.quien : '')).join('\n\n') + '\n\nAl cerrar esta ventana se quitan.').then(ok => { if (ok) l.slice().forEach(senales.quitarPerdida); });
+}
+const ensenar = v => { marco.dataset.vista = v; };
+const aFicha = () => ensenar('ficha');
+async function volver() { if (await archivo.soltar()) { archivo.salirDelSupuesto(); scrollTo(0, 0); } }
 function montar() {
-    const titulo = h('b.cab-titulo'), chip = h('span.chip'), rama = h('span.chip.rama');
-    const bAbrir = boton('Abrir', archivo.ventanaAbrir, { title: 'Ctrl+O' }), bGuardar = boton('Guardar', () => archivo.guardar(), { title: 'Ctrl+S' }), bVer = boton('Ver', ver, { title: 'Vista previa  ·  F6' }), bPublicar = boton('Publicar', publicar, { clase: 'publicar' });
-    const bDes = boton('↶', () => deshacer(), { clase: 'b-icono', title: 'Deshacer  ·  Ctrl+Z', 'aria-label': 'Deshacer' }), bRe = boton('↷', () => deshacer(true), { clase: 'b-icono', title: 'Rehacer  ·  Ctrl+Y', 'aria-label': 'Rehacer' });
-    const bHerr = conMenu('Herramientas ▾', () => {
-        const no = !doc.datos, nada = no || !doc.datos.preguntas.length;
-        return [
-            { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', apagado: no, al: () => util.buscar(irASitio) }, '-',
-            { texto: 'Importar preguntas (Word, CSV, texto)…', apagado: no, al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar },
-            { texto: 'Pregunta desde plantilla…', apagado: no, al: () => util.dePlantilla(aPreguntas) }, { texto: 'Copiar de otro supuesto…', apagado: no, al: () => util.copiarDe(aPreguntas) }, '-',
-            { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Estadísticas…', apagado: nada, al: util.estadisticas }, { texto: 'Versiones anteriores…', apagado: no || !doc.ruta, al: versiones }, '-',
-            { texto: 'Generar simulacro…', al: simulacro }, { texto: 'Impugnaciones recibidas…', al: () => impugnaciones(irAPregunta) }, { texto: 'Poner todo al día…', al: util.alDia }, { texto: 'Calculadora de plazos', al: util.calculadora }];
-    });
-    const bMas = conMenu('Más ▾', () => {
-        const hay = !!doc.datos, ayudas = document.body.classList.contains('con-tecnicas');
-        return [
-            { texto: 'Nuevo supuesto', al: () => archivo.nuevo() }, { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', apagado: !hay, al: () => archivo.guardar({ como: true }) },
-            { texto: 'Duplicar como supuesto nuevo…', apagado: !hay, al: archivo.duplicar }, { texto: 'Descargar en un solo archivo…', apagado: !hay, al: util.autonomo },
-            { texto: 'Pasar a plantilla nueva…', apagado: !hay || doc.modo === 'json', al: () => archivo.guardar({ plantillaNueva: true }) },
-            { texto: 'Descartar cambios y volver a GitHub…', apagado: !hay || !doc.ruta, al: archivo.descartar },
-            { texto: 'Borrar este supuesto…', apagado: !hay || !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }, '-',
-            { texto: 'Menú de inicio…', al: menuInicio }, { texto: 'Normas que se enlazan al BOE…', al: normas.enVentana }, api.quien().maestra ? { texto: 'Editores…', al: editores } : { texto: 'Cambiar mi contraseña…', al: miClave }, '-',
-            { texto: 'Traer lo último de GitHub', al: () => archivo.traer() }, !proyecto.p.quien.propone && { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(() => {}) }, '-',
-            { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
-            { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }, '-',
-            { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }].filter(Boolean);
-    });
-    const barraPestanas = h('nav.pestanas', { role: 'tablist', 'aria-label': 'Partes del supuesto' }, PESTANAS.map(([k, n, t]) => boton([h('span.n', n), t], () => irA(k), { role: 'tab', id: 'tab-' + k, 'data-k': k, 'aria-controls': 'cuerpo' })));
-    cuerpo = h('main', { id: 'cuerpo', role: 'tabpanel' });
-    vaciar(app, h('header.cabecera', h('div.cab-info', titulo, chip, rama), h('div.cab-botones', bDes, bRe, bAbrir, bGuardar, bVer, bPublicar, bHerr, bMas)), barraPestanas, cuerpo);
+    const titulo = h('b.cab-titulo'), como = h('span.cab-estado'), rama = h('span.chip.rama');
+    const bVolver = boton(['‹', h('span', ' Supuestos')], volver, { clase: 'cab-volver', 'aria-label': 'Volver a los supuestos' }), bGuardar = boton('Guardar', () => archivo.guardar(), { clase: 'guardar', title: 'Ctrl+S' }), bVer = boton('Ver', vista.ver, { clase: 'ver solo-ancho', title: 'Vista previa  ·  F6' }), bPublicar = boton('Publicar', publicar, { clase: 'publicar' });
+    const bDes = boton('↶', () => deshacer(), { clase: 'b-icono solo-ancho', title: 'Deshacer  ·  Ctrl+Z', 'aria-label': 'Deshacer' }), bRe = boton('↷', () => deshacer(true), { clase: 'b-icono solo-ancho', title: 'Rehacer  ·  Ctrl+Y', 'aria-label': 'Rehacer' });
+    const bAvisos = boton('', () => comprobar(sitioDe), { clase: 'b-avisos', title: 'Lo que hay que mirar' }), bMenu = conMenu([h('span.solo-ancho', 'Menú ▾'), h('span.solo-movil', '⋯')], () => (MOVIL.matches && doc.datos ? [{ texto: 'Deshacer', apagado: !puede().deshacer, al: () => deshacer() }, { texto: 'Rehacer', apagado: !puede().rehacer, al: () => deshacer(true) }, '-'] : []).concat(filasMenu()), { clase: 'b-menu', 'aria-label': 'Menú' });
+    const rotulos = {}, nav = h('nav.apartados', { role: 'tablist', 'aria-label': 'Partes del supuesto' }, APARTADOS.map(([k, t]) => boton([h('span', t), rotulos[k] = h('small')], () => irA(k), { role: 'tab', id: 'tab-' + k, 'data-k': k, 'aria-controls': 'cuerpo' })));
+    izquierda = h('div.izquierda'); cuerpo = h('main', { id: 'cuerpo' }); aviso = h('div.aviso-cambio', { role: 'status', hidden: true });
+    /* en el móvil, elegir algo de la lista enseña su ficha */
+    izquierda.addEventListener('click', e => { if (apartado !== 'preguntas' && e.target.closest('.fila-lista, .pie-lista button')) aFicha(); }, true);
+    const lado = h('aside.lado', nav, izquierda), abajo = h('div.barra-movil', { role: 'toolbar', 'aria-label': 'Moverse' });
+    marco = h('div.marco', { dataset: { vista: 'ficha' } }, lado, cuerpo, vista.alLado(() => cab()), abajo);
+    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, rama)), h('div.cab-botones', bDes, bRe, bAvisos, bVer, bGuardar, bPublicar, bMenu)), aviso, marco);
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
-        const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar';
-        titulo.textContent = hay ? doc.datos.config.titulo || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
-        chip.hidden = !hay; const [t, c] = doc.sucio ? ['Sin guardar', 'sucio'] : e === 'pendiente' ? ['Guardado, sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Subido a su rama', 'subido'] : doc.ruta ? ['Igual que en GitHub', 'igual'] : ['Nuevo', 'igual']; chip.textContent = t; chip.className = 'chip ' + c;
-        rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama;
-        bGuardar.disabled = bVer.disabled = !hay; bGuardar.classList.toggle('principal', doc.sucio); bPublicar.textContent = n ? verbo + ' (' + n + ')' : verbo; const x = puede(); bDes.disabled = !x.deshacer; bRe.disabled = !x.rehacer;
-        barraPestanas.hidden = !hay; barraPestanas.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === pestana)));
-        document.title = (doc.sucio ? '● ' : '') + (hay ? titulo.textContent + ' · ' : '') + 'Editor de supuestos';
+        const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar', solo = hay && archivo.seGuardaSolo(), d = doc.datos;
+        app.classList.toggle('en-supuesto', hay); titulo.textContent = hay ? d.config.titulo || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
+        const [t, c] = !hay ? [n ? n + (n === 1 ? ' cambio' : ' cambios') + ' sin ' + (manda ? 'enviar' : 'publicar') : '', ''] : doc.sucio ? [solo ? 'Escribiendo…' : 'Sin guardar', solo ? '' : 'sucio'] : e === 'pendiente' ? ['Guardado, sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Subido a su rama', 'subido'] : doc.ruta ? ['Igual que en GitHub', ''] : ['Nuevo', ''];
+        como.textContent = t; como.className = 'cab-estado ' + c; rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama;
+        bVolver.hidden = bDes.hidden = bRe.hidden = bAvisos.hidden = nav.hidden = abajo.hidden = !hay; bVer.hidden = !hay || vista.seVeAlLado(); bGuardar.hidden = !hay || solo; bGuardar.classList.toggle('principal', doc.sucio);
+        bPublicar.textContent = n ? verbo + ' (' + n + ')' : verbo; const x = puede(); bDes.disabled = !x.deshacer; bRe.disabled = !x.rehacer; marco.classList.toggle('con-vista', vista.seVeAlLado());
+        if (hay) {
+            const er = repaso.errores(), av = repaso.avisos(); bAvisos.className = 'b-avisos ' + (er ? 'error' : av ? 'aviso' : 'bien'); vaciar(bAvisos, er ? '✗ ' + er : av ? '! ' + av : '✔', h('span.solo-ancho', er ? (er === 1 ? ' error' : ' errores') : av ? (av === 1 ? ' aviso' : ' avisos') : ' Sin avisos')); bAvisos.setAttribute('aria-label', er || av ? er + ' errores y ' + av + ' avisos' : 'Sin errores ni avisos');
+            const bl = d.bloques.length; rotulos.examen.textContent = d.config.minutos + ' min · ' + bl + (bl === 1 ? ' bloque' : ' bloques'); rotulos.enunciados.textContent = d.enunciados.length; rotulos.preguntas.textContent = d.preguntas.length; rotulos.ajustes.textContent = Object.values(ajustes.cambiados()).some(Boolean) ? 'cambiados' : 'los de siempre';
+            nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === apartado))); pintarAbajo(abajo);
+        }
+        document.title = (hay && doc.sucio ? '● ' : '') + (hay ? titulo.textContent + ' · ' : '') + 'Editor de supuestos';
     };
-    repintar();
+    vista.olvidar(); repintar();
 }
-export function irA(k) { pestana = k; repintar(); const b = document.getElementById('tab-' + k); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-const aPreguntas = () => irA('preguntas'), irAPregunta = n => { preguntas.irA(n); irA('preguntas'); };
+/* En el móvil, lo de moverse va abajo, a mano */
+function pintarAbajo(el) {
+    const m = APARTADOS.find(a => a[0] === apartado)[2].movil(), b = (t, al, o) => boton(t, al || (() => {}), Object.assign({ disabled: !al }, o)), enLista = marco.dataset.vista === 'lista';
+    const mas = m.mas && b('＋', () => m.mas(mas), { clase: 'accion', 'aria-label': 'Añadir', 'aria-haspopup': 'menu' });
+    vaciar(el, b('‹', m.antes, { 'aria-label': 'Anterior' }), b(enLista ? 'Cerrar ▾' : m.texto + ' ▴', () => { ensenar(enLista ? 'ficha' : 'lista'); if (!enLista) { scrollTo(0, 0); const a = izquierda.querySelector('.actual, .elegida'); if (a) a.scrollIntoView({ block: 'center' }); } cab(); }, { clase: 'abrir-lado', 'aria-expanded': String(enLista) }), b('›', m.despues, { 'aria-label': 'Siguiente' }), b('Ver', vista.ver), mas);
+}
+
+/* ───────── ir de un sitio a otro ───────── */
+const recordar = () => { if (doc.ruta) { const l = prefs.leer('sitios', {}); delete l[doc.ruta]; l[doc.ruta] = [apartado, doc.sel.pregunta]; const k = Object.keys(l); if (k.length > 40) delete l[k[0]]; prefs.poner('sitios', l); } };
+export function irA(k) { const antes = apartado; apartado = k; if (antes !== k && MOVIL.matches && marco.dataset.vista === 'lista' && k !== 'preguntas' && k !== 'enunciados') aFicha(); repintar(); }
+const aPreguntas = () => { aFicha(); irA('preguntas'); }, irAPregunta = n => { preguntas.irA(n); aPreguntas(); };
 /* Al sitio de un texto encontrado: ['preguntas', 3, 'a', 1], ['enunciados', 0, 'factBlocks', 2, …], ['bloques', 1, 'titulo'] */
 function irASitio(r) {
-    if (r[0] === 'preguntas') return irAPregunta(r[1]); if (r[0] === 'enunciados') { enunciados.irA(r[1], r[2], r[3]); return irA('enunciados'); }
-    if (r[0] === 'bloques') { bloques.irA(r[1]); return irA('bloques'); } irA('general');
+    aFicha(); if (r[0] === 'preguntas') return irAPregunta(r[1]); if (r[0] === 'enunciados') { enunciados.irA(r[1], r[2], r[3]); return irA('enunciados'); }
+    examen.irA(r[0] === 'bloques' ? r[1] : undefined); irA('examen');
 }
-const ayuda = () => util.ayuda(doc.datos ? PESTANAS.findIndex(p => p[0] === pestana) : null);
-const principalDe = { bloques: () => doc.sel.bloque, enunciados: () => doc.sel.enunciado, preguntas: () => doc.sel.pregunta };
-/* Los editores que no suben a GitHub han mandado cambios: se ve nada más entrar */
-function avisoEnvios() {
-    const l = proyecto.p.envios; if (!l.length) return null; const n = l.map(e => e.nombre), quienes = n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] + ' te han' : n[0] + ' te ha';
-    return h('div.aviso-envios', { role: 'status' }, h('p', h('b', quienes + ' mandado cambios'), ' para revisar.'), boton('Verlos', editores, { clase: 'principal' }));
+async function irAOtro(ruta, sitio) { if (doc.ruta === ruta || await archivo.abrir(ruta)) irASitio(sitio); }
+/* Dónde se arregla cada aviso */
+function sitioDe(x) {
+    if (/\(pestaña 7\)/.test(x.original)) return { texto: 'Añadir a Normas', al: () => aNormas(x.original) };
+    if (x.pregunta !== null) return { texto: 'Ir a la pregunta ' + (x.pregunta + 1), al: () => irAPregunta(x.pregunta) };
+    const d = doc.datos, e = d.enunciados.findIndex(y => new RegExp('nunciado «?' + y.id + '\\b').test(x.original)), b = d.bloques.findIndex(y => x.original.includes('«' + y.titulo + '»') || x.original.includes('«' + y.id + '»'));
+    if (e >= 0) return { texto: 'Ir al enunciado', al: () => irASitio(['enunciados', e]) }; if (/^Envío/.test(x.original)) return { texto: 'Ir a Ajustes', al: () => { ajustes.irA('envio'); aFicha(); irA('ajustes'); } };
+    if (/pestaña 5/.test(x.original)) return { texto: 'Ir a Ajustes', al: () => { ajustes.irA('botones'); aFicha(); irA('ajustes'); } }; if (b >= 0) return { texto: 'Ir al bloque', al: () => irASitio(['bloques', b]) };
+    return /pestaña 2/.test(x.original) ? { texto: 'Ir a los bloques', al: () => irASitio(['bloques', 0]) } : /título|tiempo/.test(x.original) ? { texto: 'Ir a Examen', al: () => irASitio(['config']) } : null;
 }
+const aNormas = t => normas.enVentana((/la cita «([^»]*)/.exec(t) || ['', ''])[1]);
+const ayuda = () => util.ayuda(doc.datos ? apartado : undefined);
+preguntas.conectar({
+    aFicha, aEnunciado: i => irASitio(['enunciados', i]), aBloque: i => irASitio(['bloques', i]), aNormas, impugnaciones: clave => impugnaciones(irAPregunta, clave),
+    importar: () => util.importar(aPreguntas), exportar: util.exportar, plantilla: () => util.dePlantilla(aPreguntas), copiar: () => util.copiarDe(aPreguntas)
+});
+
+/* ───────── dibujar ───────── */
+const principalDe = { examen: () => doc.sel.examen + doc.sel.bloque, enunciados: () => doc.sel.enunciado, preguntas: () => doc.sel.pregunta, ajustes: () => doc.sel.ajustes };
 async function repintar() {
-    if (!cuerpo) return; cab();
+    if (!cuerpo) return;
     if (!doc.datos) {
-        clavePintada = ''; const l = await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }).catch(e => h('p.error', e.message));
-        if (doc.datos || !cuerpo) return;                                       // mientras llegaba la lista ya se ha abierto uno
-        vaciar(cuerpo, h('div.inicio', h('div.fila', h('h1', '¿Qué supuesto quieres editar?'), h('div.fila', boton('＋ Nuevo en blanco', () => archivo.nuevo(), { clase: 'accion' }), boton('Menú de inicio', menuInicio), boton('Normas', normas.enVentana), api.quien().maestra && boton('Editores', editores))), avisoEnvios(), l)); return;
+        clavePintada = ''; abierto = null; repaso.olvidar(); vista.olvidar(); senales.cargar(); vaciar(izquierda); if (cuerpo.className !== 'inicio') vaciar(cuerpo); cuerpo.className = 'inicio'; aFicha(); cab();
+        return inicio(cuerpo, { pregunta: irAPregunta, sitio: irAOtro }, () => !doc.datos && !!cuerpo);
     }
-    const clave = pestana + ':' + (doc.ruta || '') + ':' + (principalDe[pestana] ? principalDe[pestana]() : ''), misma = clave === clavePintada, donde = {};
-    ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e) donde[s] = e.scrollTop; }); const alto = scrollY;
-    cuerpo.querySelectorAll('.lista').forEach(l => { donde[l.getAttribute('aria-label')] = l.scrollTop; });
-    const a = document.activeElement, foco = a && a.classList.contains('lista') && cuerpo.contains(a) ? a.getAttribute('aria-label') : null;
-    cuerpo.replaceChildren(PESTANAS.find(p => p[0] === pestana)[3].pintar({ irAPregunta }));
-    ['.izquierda', '.derecha', '.una'].forEach(s => { const e = cuerpo.querySelector(s); if (e && donde[s] !== undefined && (misma || s === '.izquierda')) e.scrollTop = donde[s]; });
-    if (matchMedia('(max-width: 859px)').matches) scrollTo(0, misma ? alto : Math.min(alto, cuerpo.offsetTop - 50));
-    cuerpo.querySelectorAll('.lista').forEach(l => { const k = l.getAttribute('aria-label'); if (donde[k] !== undefined) l.scrollTop = donde[k]; const e = l.querySelector('.actual, .elegida'); if (e && (e.offsetTop < l.scrollTop || e.offsetTop + e.offsetHeight > l.scrollTop + l.clientHeight)) l.scrollTop = e.offsetTop - l.clientHeight / 3; if (k === foco) l.focus({ preventScroll: true }); });
-    clavePintada = clave;
+    /* recién abierto: por donde se dejó la última vez */
+    if (abierto !== (doc.ruta || '-')) {
+        const deNuevo = abierto === '-' && doc.ruta; abierto = doc.ruta || '-'; clavePintada = ''; repaso.olvidar();
+        if (!deNuevo) { const [k, n] = prefs.leer('sitios', {})[doc.ruta] || [doc.datos.preguntas.length ? 'preguntas' : 'examen', 0]; apartado = APARTADOS.some(a => a[0] === k) ? k : 'preguntas'; if (n < doc.datos.preguntas.length) { doc.sel.pregunta = n; doc.sel.marcadas = [n]; } aFicha(); vista.olvidar(); }
+        senales.cargar();
+    }
+    recordar();
+    const clave = apartado + ':' + principalDe[apartado](), mismoApartado = clavePintada.split(':')[0] === apartado, a = document.activeElement, enCaja = a && a.closest && a.closest('.caja[data-campo]');
+    const foco = enCaja && cuerpo.contains(a) ? '.caja[data-campo="' + enCaja.dataset.campo + '"]' : a && a.dataset && a.dataset.foco && marco.contains(a) ? '[data-foco="' + a.dataset.foco + '"]' : a && a.classList.contains('lista') && marco.contains(a) ? '.izquierda .lista' : null, seleccion = a && a.dataset && a.dataset.foco === 'buscar' ? a.selectionStart : null;
+    const alto = cuerpo.scrollTop, altoPagina = scrollY, lista = izquierda.querySelector('.lista'), altoLista = lista ? lista.scrollTop : 0;
+    const { lista: l, ficha } = APARTADOS.find(p => p[0] === apartado)[2].pintar(); cuerpo.className = 'derecha a-' + apartado; vaciar(izquierda, l); vaciar(cuerpo, ficha); izquierda.dataset.k = apartado;
+    const n = izquierda.querySelector('.lista'); if (n) { if (mismoApartado) n.scrollTop = altoLista; const e = n.querySelector('.actual, .elegida'); if (e && (e.offsetTop < n.scrollTop || e.offsetTop + e.offsetHeight > n.scrollTop + n.clientHeight)) n.scrollTop = e.offsetTop - n.clientHeight / 3; }
+    const e = foco && marco.querySelector(foco); if (e && !e.disabled) { if (e.caja) e.caja.enfocar(true); else { e.focus({ preventScroll: true }); if (seleccion !== null) e.setSelectionRange(seleccion, seleccion); } }
+    /* de una pregunta a otra se sigue a la misma altura: así se repasan, por ejemplo, todas las motivaciones */
+    cuerpo.scrollTop = mismoApartado ? alto : 0; if (MOVIL.matches && marco.dataset.vista === 'ficha') scrollTo(0, clave === clavePintada || (mismoApartado && apartado === 'preguntas') ? altoPagina : 0);
+    clavePintada = clave; cab(); vista.ir();
 }
-alCambiar(que => { if (!cuerpo) return; if (que === 'todo') repintar(); else { cab(); if (que === 'campo' && pestana === 'preguntas') preguntas.alEscribir(); } });
+alCambiar(que => {
+    if (!cuerpo) return;
+    if (que === 'todo') { repintar(); if (doc.datos) { repaso.pronto(clavePintada && repaso.repaso.listo ? 150 : 0); if (!vista.alDia(doc.vuelta)) vista.refrescar(); } return; }
+    if (que === 'señales') { if (apartado === 'preguntas' && doc.datos) preguntas.trasSenales(); return; }
+    cab(); if (que === 'campo') { repaso.pronto(); vista.alDia(doc.vuelta); vista.refrescar(); }
+});
+repaso.alRepasar(() => { if (!cuerpo || !doc.datos) return; if (apartado === 'preguntas') preguntas.trasRepaso(); cab(); });
+MOVIL.addEventListener('change', () => { if (cuerpo) cab(); });
 
 /* ───────── atajos ───────── */
-const moverActual = paso => {
-    if (pestana === 'preguntas') preguntas.mover(paso);
-    if (pestana === 'bloques') operar('bloque_mover', { i: doc.sel.bloque, paso });
-    if (pestana === 'enunciados' && doc.datos.enunciados.length) operar('enunciado_mover', { i: doc.sel.enunciado, paso });
-};
 document.addEventListener('keydown', e => {
-    if (!cuerpo) return; const c = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.key.toLowerCase(), en = document.activeElement, ventanaAbierta = !!document.querySelector('dialog[open]');
-    const hacer = fn => { e.preventDefault(); if (!ventanaAbierta) fn(); };
-    if (c && k === 's') return hacer(() => archivo.guardar(e.shiftKey ? { como: true } : null));
+    if (!cuerpo) return; const c = (e.ctrlKey || e.metaKey) && !e.altKey, alt = e.altKey && !e.ctrlKey && !e.metaKey, k = e.key.toLowerCase(), en = document.activeElement, ventanaAbierta = !!document.querySelector('dialog[open], .ocupado');
+    const hacer = fn => { e.preventDefault(); if (!ventanaAbierta) fn(); }, escribiendo = en && en.matches('input:not([type=checkbox]):not([type=radio]):not([type=color]), textarea, select, [contenteditable]');
+    if (c && k === 's') return hacer(() => { if (doc.datos) archivo.guardar(e.shiftKey ? { como: true } : null); });
     if (c && k === 'o') return hacer(archivo.ventanaAbrir);
     if (e.key === 'F1') return hacer(ayuda);
+    if (alt && e.code === 'KeyN') return hacer(() => archivo.nuevo());
+    if (e.key === '?' && !escribiendo) return hacer(util.atajos);
+    if (c && k === 'f') return hacer(() => doc.datos ? util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) : util.buscarEnTodos(irAOtro));
     if (!doc.datos || ventanaAbierta) return;
-    if (c && k === 'f') return hacer(() => util.buscar(irASitio));
-    if (e.key === 'F6') return hacer(ver);
+    if (e.key === 'F6') return hacer(vista.ver);
     if (c && e.shiftKey && k === 'm') return hacer(() => texto.ponerMarcas(!texto.marcasVisibles()));
-    if (e.altKey && !c && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return hacer(() => moverActual(e.key === 'ArrowUp' ? -1 : 1));
-    if (c && (k === 'z' || k === 'y') && !(en && en.matches('input:not([type=checkbox]):not([type=radio]):not([type=color]), textarea, [contenteditable]'))) return hacer(() => deshacer(k === 'y' || e.shiftKey));
+    if (alt && e.code === 'KeyP') return hacer(() => { aFicha(); if (apartado !== 'preguntas') { apartado = 'preguntas'; clavePintada = ''; } preguntas.anadir(); });
+    if (alt && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && en && en.closest('.izquierda .lista')) { const m = APARTADOS.find(a => a[0] === apartado)[2].mover; if (m) return hacer(() => m(e.key === 'ArrowUp' ? -1 : 1)); }
+    if (apartado === 'preguntas') {
+        if (c && e.key === 'Enter') return hacer(() => preguntas.paso(e.shiftKey ? -1 : 1));
+        if (alt && (e.key === 'PageUp' || e.key === 'PageDown')) return hacer(() => preguntas.paso(e.key === 'PageUp' ? -1 : 1));
+        if (alt && /^(Digit|Numpad)[1-7]$/.test(e.code)) return hacer(() => preguntas.marcarCorrecta(+e.code.slice(-1) - 1));
+    }
+    if (c && (k === 'z' || k === 'y') && !escribiendo) return hacer(() => deshacer(k === 'y' || e.shiftKey));
 });
 addEventListener('beforeunload', e => { if (doc.datos && doc.sucio) { e.preventDefault(); e.returnValue = ''; } });
-addEventListener('error', e => { if (e.message) estado('Fallo del editor: ' + e.message, 'mal'); });
+addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) estado('Fallo del editor: ' + e.message, 'mal'); });
 addEventListener('unhandledrejection', e => estado('Fallo del editor: ' + (e.reason && e.reason.message || e.reason), 'mal'));
 
 empezar();

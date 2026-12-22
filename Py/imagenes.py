@@ -85,8 +85,11 @@ def nombre_de(im):
 
 def para_guardar(datos):
     """Copia de los datos tal y como van al archivo: sin «origen» y sin listas de
-    imágenes vacías (así un supuesto sin imágenes se guarda igual que siempre)."""
+    imágenes vacías (así un supuesto sin imágenes se guarda igual que siempre).
+    Tampoco van las claves «_k» con las que el editor web reconoce cada pregunta."""
     d = copy.deepcopy(datos)
+    for q in d.get("preguntas") or []:
+        q.pop("_k", None)
     for _, duenno, clave in recorrer(d):
         lista = [{"src": im["src"], "pie": im.get("pie", "")} for im in duenno.get(clave) or [] if im.get("src")]
         for im in lista:
@@ -141,12 +144,14 @@ def _origen_de(im, ruta_anterior, destino, raiz):
     return next((c for c in candidatos if c.is_file()), None)
 
 
-def repartir(datos, destino, ruta_anterior=None, raiz=None):
+def repartir(datos, destino, ruta_anterior=None, raiz=None, retirar=True):
     """Al guardar el supuesto en «destino»: copia cada imagen a su carpeta
     complementaria, deja su «src» apuntando allí y aparta las que ya no se usan.
 
     ruta_anterior: el .html de donde venía el supuesto («Guardar como», duplicar).
     raiz: carpeta del proyecto, para apartar en .historial/ (None = se borran).
+    retirar: False deja donde están las que ya no se usan (guardado automático del editor
+    web: si se deshace, tienen que seguir ahí).
     Devuelve (copiadas, retiradas, faltan) con nombres de archivo."""
     destino = Path(destino)
     carpeta = carpeta_de(destino)
@@ -174,7 +179,7 @@ def repartir(datos, destino, ruta_anterior=None, raiz=None):
         en_uso.add(final.name)
 
     retiradas = []
-    if carpeta.is_dir():
+    if retirar and carpeta.is_dir():
         for f in sorted(carpeta.iterdir()):
             if not f.is_file() or f.name in en_uso or f.suffix.lower() not in EXTENSIONES:
                 continue

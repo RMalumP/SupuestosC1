@@ -1,4 +1,4 @@
-/* PESTAÑA 7 · NORMAS QUE SE ENLAZAN AL BOE (son de toda la web, no de un supuesto) */
+/* NORMAS QUE SE ENLAZAN AL BOE (son de toda la web, no de un supuesto) */
 import { h, campo, entrada, boton, confirmar, estado, ventana, vaciar } from './ui.js';
 import { lista, botones } from './lista.js';
 import * as py from './py.js';
@@ -6,7 +6,9 @@ import * as proyecto from './proyecto.js';
 import { avisar } from './documento.js';
 
 let i = null;                                                        // la norma elegida; null = se está escribiendo una nueva
-export function pintar() {
+/* cita: la que no lleva ninguna norma conocida, para añadirla */
+function pintar(cita) {
+    if (cita) i = null;
     let normas = [], filtro = ''; const n = () => i === null ? { siglas: [], boe: '', nota: '' } : normas[i];
     const sitio = h('div.normas-lista'), ficha = h('div'), mal = h('p.error', { role: 'alert', hidden: true });
     const siglas = entrada('', () => {}, { placeholder: 'RIA, RD 84/1996, Reglamento de inscripción…' }), boe = entrada('', () => {}, { clase: 'codigo', placeholder: 'https://www.boe.es/buscar/act.php?id=BOE-A-…', spellcheck: 'false' }), nota = entrada('', () => {});
@@ -28,7 +30,7 @@ export function pintar() {
     const quitar = async () => { if (await confirmar('Quitar la norma', '¿Quito «' + n().siglas.join(', ') + '» de la lista? Sus citas dejarán de enlazarse al BOE.', 'Quitar', true)) hacer('norma_quitar', { i }, 'Norma quitada.'); };
     [siglas, boe, nota].forEach(e => e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); guardar(); } }));
     py.llamar('normas_leer').then(l => { normas = l; if (i !== null && i >= l.length) i = null; pintarTodo(); }, e => vaciar(ficha, h('p.error', e.message)));
-    return h('div.una.normas', h('p.menudo', 'Cuando la motivación de una respuesta dice «artículo 15.1 … RD 84/1996», la página lo convierte en un enlace al BOE. Hace falta «art.» o «artículo», un número y, a menos de 45 caracteres, uno de los apodos de esta lista. Es la misma para todos los supuestos.'),
+    return h('div.normas', cita && h('p.problemas', 'Pon con qué nombre sale la norma en «' + cita + '…» y su dirección en el BOE.'), h('p.menudo', 'Cuando la motivación de una respuesta dice «artículo 15.1 … RD 84/1996», la página lo convierte en un enlace al BOE. Hace falta «art.» o «artículo», un número y, a menos de 45 caracteres, uno de los apodos de esta lista. Es la misma para todos los supuestos.'),
         h('div.normas-partes', h('div', buscador, sitio, botones(['＋ Nueva', () => { i = null; pintarTodo(); siglas.focus(); }, 'accion'])), ficha));
 }
-export const enVentana = () => ventana({ titulo: 'Normas que se enlazan al BOE', ancho: 'grande', clase: 'con-normas', cuerpo: pintar(), botones: [{ texto: 'Cerrar', valor: null }] });
+export const enVentana = cita => ventana({ titulo: 'Normas que se enlazan al BOE', ancho: 'grande', clase: 'con-normas', cuerpo: pintar(cita), botones: [{ texto: 'Cerrar', valor: null }] });

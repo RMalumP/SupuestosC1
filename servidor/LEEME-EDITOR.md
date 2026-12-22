@@ -71,11 +71,10 @@ este servidor y también en el de la sincronización con Drive (`servidor/LEEME.
 
 ## Otros editores
 
-Tu cuenta es la **maestra** y solo ella ve **Editores** (en la portada del editor y en «Más»). Desde
-ahí:
+Tu cuenta es la **maestra** y solo ella ve **Editores**, en la portada del editor. Desde ahí:
 
 - **Añadir editor**: nombre, correo y contraseña (el editor inventa una). Mándale tú los datos: el
-  servidor no envía correos. Después puede cambiar la contraseña en «Más → Cambiar mi contraseña».
+  servidor no envía correos. Después puede cambiar la contraseña en la portada del editor, en «Cambiar mi contraseña».
 - **Qué pasa con lo que cambia**, a elegir para cada uno (se puede cambiar cuando quieras):
   - **Te manda los cambios**: no puede subir nada a GitHub. Al pulsar «Enviar», lo suyo va a tu almacén de
     Cloudflare, que es privado, y al entrar tú te sale «NOMBRE te ha mandado cambios».
@@ -96,7 +95,8 @@ pueden leer.
 
 ## Cómo se trabaja
 
-- **Guardar** lo deja en ese navegador. La web no cambia. Si cierras sin guardar, queda un borrador.
+- **Se guarda solo** en ese navegador al parar de escribir. La web no cambia. «Guardar» solo sale en un
+  supuesto nuevo o cuando hay algo que decidir; si cierras sin guardar, queda un borrador.
 - **Publicar** lo lleva a GitHub, a elegir:
   - una **rama aparte** (`editor-AÑO-MES-DÍA`), que pasas a la web cuando quieras desde «Editores»;
   - **directo a la web**, que se actualiza en uno o dos minutos.
@@ -106,9 +106,24 @@ pueden leer.
   publica en uno y trae lo último en el otro.
 - Lo guardado y sin publicar vive en ese navegador: si borras sus datos, se pierde.
 
-## Herramientas
+## Poner al día el servidor
 
-El menú **Herramientas** tiene lo mismo que el del editor del ordenador. Dos cosas a saber:
+Cuando cambia `servidor/editor-worker.mjs` hay que volver a pegarlo: en Cloudflare, el servidor
+`supuestosc1-editor` → **Edit code** → borra lo que haya, pega el archivo entero y pulsa **Deploy**. Las
+variables y las cuentas se quedan como están. Mientras no se haga, el editor funciona igual que antes y
+faltan solo estas tres cosas:
+
+- El **botón «Editar» de la web**: lo ve quien tiene cuenta en el editor (la maestra o una activada) y está
+  conectado a Google Drive, en la web, con ese mismo correo. La web se lo pregunta al servidor, que
+  responde solo sí o no. Al editor se sigue entrando con contraseña.
+- Las **notas de revisión** de las preguntas, para que las vean todos los editores (sin esto se quedan en el
+  navegador de quien las escribe). Van al almacén del paso 2.5, que es privado; en la web no salen.
+- **Qué preguntas se fallan más**, que lee de la hoja de Google el detalle de los exámenes hechos. La pestaña
+  es la que dice `hojaDetalle` en `config/impugnaciones-config.js`: si le cambias el nombre, cámbialo ahí.
+
+## Impugnaciones y versiones
+
+Dos cosas a saber:
 
 - **Impugnaciones recibidas** lee la hoja de Google de `config/impugnaciones-config.js`, la misma que
   usa la web. El estado (aceptada, rechazada…) y la nota se guardan en el almacén del paso 2.5 y los ven

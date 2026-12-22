@@ -699,5 +699,140 @@ class Resto(unittest.TestCase):
         self.assertEqual(puente.huella(p.read_bytes()), r.stdout.strip())
 
 
+class LoDelEditorNuevo(unittest.TestCase):
+    """Arrastrar, cambiar varias, guardado solo, buscar en todos, pegar, estadísticas, falladas y notas."""
+    RUTA = "supuestos/supuesto_1.html"
+
+    def setUp(self):
+        self.d = llamar("abrir", ruta=self.RUTA)["datos"]
+
+    def op(self, operacion, **k):
+        r = llamar("operar", datos=self.d, operacion=operacion, **k)
+        self.d = r["datos"]
+        return r["ir"]
+
+    def test_llevar_preguntas(self):
+        textos = [q["q"] for q in self.d["preguntas"]]
+        meta = self.d["preguntas"][5]
+        ir = self.op("pregunta_llevar", indices=[0, 1], junto=5, despues=True)
+        ps = self.d["preguntas"]
+        i = next(k for k, q in enumerate(ps) if q["q"] == meta["q"])
+        self.assertEqual([q["q"] for q in ps[i + 1:i + 3]], textos[:2])
+        self.assertEqual({q["statementId"] for q in ps[i + 1:i + 3]}, {meta["statementId"]})
+        self.assertEqual(ir["marcadas"], [i + 1, i + 2])
+        self.assertEqual(sorted(q["q"] for q in ps), sorted(textos))
+
+    def test_cambiar_varias(self):
+        e = self.d["enunciados"][1]["id"]
+        antes = self.d["preguntas"][3]["q"]
+        self.op("preguntas_cambiar", indices=[0, 2], statement_id=e, tag=" Materia ")
+        suyas = [q for q in self.d["preguntas"] if q["tag"] == "Materia"]
+        self.assertEqual(len(suyas), 2)
+        self.assertEqual({q["statementId"] for q in suyas}, {e})
+        self.assertTrue(any(q["q"] == antes and q["tag"] != "Materia" for q in self.d["preguntas"]))
+        self.assertIn("No existe el bloque", fallo("operar", datos=self.d, operacion="preguntas_cambiar", indices=[0], bloque_id="NO"))
+
+    def test_llevar_lo_demas(self):
+        ids = [e["id"] for e in self.d["enunciados"]]
+        self.op("enunciado_llevar", i=0, a=2)
+        self.assertEqual([e["id"] for e in self.d["enunciados"]][:3], [ids[1], ids[2], ids[0]])
+        q = self.d["preguntas"][0]
+        buena = q["a"][q["c"]]
+        self.op("respuesta_llevar", i=0, k=q["c"], a=len(q["a"]) - 1)
+        q = self.d["preguntas"][0]
+        self.assertEqual(q["a"][-1], buena)
+        self.assertEqual((q["c"], q["correctas"]), (len(q["a"]) - 1, [len(q["a"]) - 1]))
+        e = next(k for k, x in enumerate(self.d["enunciados"]) if len(x["factBlocks"]) > 1)
+        hechos = [x["id"] for x in self.d["enunciados"][e]["factBlocks"]]
+        self.op("hecho_llevar", i=e, k=0, a=1)
+        self.assertEqual([x["id"] for x in self.d["enunciados"][e]["factBlocks"]][:2], [hechos[1], hechos[0]])
+
+    def test_pegar_una_pregunta_entera(self):
+        n = len(self.d["preguntas"])
+        self.op("pregunta_anadir", i=0, cuantas=1, respuestas=4)
+        self.op("pegar_pregunta", i=1, texto="1. ¿Cuál es?\na) una\nb) otra\nc) la tercera\nCorrecta: c\nMotivación: art. 1 CE\n\n2. ¿Y esta?\na) x\nb) *y")
+        q, otra = self.d["preguntas"][1:3]
+        self.assertEqual((q["q"], q["a"], q["correctas"], q["law"]), ("¿Cuál es?", ["una", "otra", "la tercera"], [2], "art. 1 CE"))
+        self.assertEqual((otra["q"], otra["correctas"], otra["statementId"]), ("¿Y esta?", [1], q["statementId"]))
+        self.assertEqual(len(self.d["preguntas"]), n + 2)
+
+    def test_guardado_solo(self):
+        for i, q in enumerate(self.d["preguntas"]):
+            q["_k"] = "k%d" % i
+        self.d["config"]["titulo"] = "GUARDADO SOLO"
+        archivo = COPIA / self.RUTA
+        antes = archivo.read_bytes()
+        menu = (COPIA / "datos" / "supuestos-datos.js").read_bytes()
+        try:
+            r = llamar("guardar_solo", datos=self.d)
+            self.assertIn(self.RUTA, r["cambios"])
+            self.assertIn("datos/supuestos-datos.js", r["cambios"])       # la tarjeta del menú lleva el título
+            texto = archivo.read_text(encoding="utf-8")
+            self.assertIn("GUARDADO SOLO", texto)
+            self.assertNotIn("_k", json.dumps(llamar("abrir", ruta=self.RUTA)["datos"]))
+            self.assertEqual(r["imagenes"], {})
+        finally:
+            archivo.write_bytes(antes)
+            (COPIA / "datos" / "supuestos-datos.js").write_bytes(menu)
+        llamar("nuevo")
+        self.assertIn("a mano", fallo("guardar_solo", datos=self.d))
+
+    def test_buscar_en_todos(self):
+        r = llamar("buscar_en_todos", texto="seguridad social")
+        self.assertGreater(len(r), 3)
+        self.assertTrue(all(x["total"] >= len(x["trozos"]) > 0 for x in r))
+        self.assertEqual(llamar("buscar_en_todos", texto="esto no está en ningún sitio"), [])
+
+    def test_estadisticas_en_numeros(self):
+        r = llamar("estadisticas_numeros", datos=self.d)
+        self.assertEqual(r["preguntas"], len(self.d["preguntas"]))
+        self.assertEqual(sum(n for _l, n in r["letras"]), sum(len(q["correctas"]) for q in self.d["preguntas"]))
+        self.assertEqual(sum(b["preguntas"] for b in r["bloques"]), r["preguntas"])
+        self.d["preguntas"][3]["law"] = " "
+        self.assertIn(3, llamar("estadisticas_numeros", datos=self.d)["sinMotivacion"])
+
+    def test_falladas(self):
+        t = self.d["config"]["titulo"]
+        csv = ("Marca temporal,Nombre supuesto,Pregunta 1,Pregunta 2\n1/1/2026,\"%s\",Correcta,Incorrecta: la b\n"
+               "2/1/2026,\"%s\",Incorrecta: la c,Incorrecta: la b\n3/1/2026,Otro,Correcta,Correcta\n4/1/2026,\"%s\",Sin contestar,Correcta\n") % (t, t, t)
+        r = llamar("falladas", csv=csv, datos=self.d)
+        self.assertEqual(r["examenes"], 3)
+        self.assertEqual(r["filas"][0], {"n": 0, "aciertos": 1, "fallos": 1, "blancos": 1, "marcada": "la c"})
+        self.assertEqual((r["filas"][1]["fallos"], r["filas"][1]["marcada"]), (2, "la b"))
+
+    def test_falladas_con_el_titulo_corregido_despues(self):
+        """Los exámenes de antes de arreglar una tilde o una errata del título siguen contando; los de otro supuesto, no."""
+        self.d["config"]["titulo"] = "Tema 3 inicial · Normas sobre afiliación"
+        titulos = ["TEMA 3 INICAL · Normas sobre afiliacion", "Tema 3 inicial · Normas sobre afiliación",
+                   "Tema 3 · Normas sobre afiliación", "Tema 2 inicial · Normas sobre afiliación", ""]
+        csv = "Nombre supuesto,Pregunta 1\n" + "".join('"%s",Correcta\n' % t for t in titulos)
+        self.assertEqual(llamar("falladas", csv=csv, datos=self.d)["examenes"], 2)
+
+    def test_las_notas_siguen_a_su_pregunta(self):
+        import re
+        plano = lambda i: re.sub(r"<[^>]*>", "", self.d["preguntas"][i]["q"])   # noqa: E731
+        notas = {"a": {"q": plano(2)[:150], "n": 2}, "b": {"q": plano(6)[:150], "n": 6}, "c": {"q": "Nada que ver con ninguna de las de aquí, xyz", "n": 1}}
+        self.op("pregunta_mover", indices=[2], paso=1)
+        i = next(k for k, q in enumerate(self.d["preguntas"]) if re.sub(r"<[^>]*>", "", q["q"])[:150] == notas["a"]["q"])
+        j = next(k for k, q in enumerate(self.d["preguntas"]) if re.sub(r"<[^>]*>", "", q["q"])[:150] == notas["b"]["q"])
+        self.d["preguntas"][j]["q"] = self.d["preguntas"][j]["q"].replace(" ", " muy ", 1)
+        self.assertEqual(llamar("notas_situar", datos=self.d, notas=notas), {"a": i, "b": j, "c": None})
+
+    def test_lo_nuevo_no_trae_textos_de_ejemplo(self):
+        self.op("enunciado_anadir")
+        i = len(self.d["enunciados"]) - 1
+        self.op("hecho_anadir", i=i)
+        self.op("hito_anadir", i=i)
+        self.op("pregunta_anadir", i=0, cuantas=1, respuestas=3)
+        e, q = self.d["enunciados"][i], self.d["preguntas"][1]
+        self.assertEqual((e["title"], e["ref"], e["ambito"]), ("Enunciado %d" % (i + 1), self.d["config"]["referencia"], self.d["config"]["ambito"]))
+        self.assertEqual((e["factBlocks"][0]["title"], e["timeline"][0]["text"], q["q"], q["a"]), ("Hechos", "", "", ["", "", ""]))
+
+    def test_la_lista_avisa_de_todo_menos_de_las_parecidas(self):
+        self.d["preguntas"][1]["q"] = ""
+        r = llamar("lista_preguntas", datos=self.d)
+        self.assertTrue(any(h["nivel"] == "error" and h["pregunta"] == 1 for h in r["hallazgos"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

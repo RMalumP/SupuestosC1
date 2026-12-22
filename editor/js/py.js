@@ -1,4 +1,6 @@
 /* Llamadas a Python (Py/puente_web.py), que corre en py-worker.js */
+import { apartados } from './ui.js';
+
 let w = null, n = 0, listo = null, alAvanzar = () => {}; const esperas = new Map();
 export class ErrorPy extends Error { constructor(m, tipo) { super(m); this.tipo = tipo; } }
 
@@ -18,7 +20,7 @@ export function arrancar(avance) {
 }
 export async function llamar(nombre, args) {
     await listo; const r = JSON.parse(await pedir('llamar', { nombre, args: JSON.stringify(args || {}) }));
-    if (r.error !== undefined) throw new ErrorPy(r.error, r.tipo);
+    if (r.error !== undefined) throw new ErrorPy(apartados(r.error), r.tipo);
     return r.ok;
 }
 /* Los archivos se pueden pedir mientras Python arranca: esperan a que esté */

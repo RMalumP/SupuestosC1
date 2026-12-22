@@ -326,3 +326,27 @@ test('envíos que no valen', async () => {
     await s.maestraDice('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', propone: false }); assert.equal((await manda([{ ruta: RUTA, sha, base: null }])).estado, 403);
     assert.equal((await s.pedir('POST', '/subir', { rama: SUYA, mensaje: 'x', padre: cabeza(s), cambios: [{ ruta: RUTA, texto: HTML + ' en su rama' }] })).estado, 200);
 });
+
+test('la web pregunta si la cuenta de Google conectada es de un editor, sin abrir sesión', async () => {
+    const s = montar({ ALMACEN: crearAlmacen() }); await s.entrar();
+    await s.pedir('POST', '/cuentas', { correo: 'ana.perez@gmail.com', nombre: 'Ana', clave: 'contraseña larga' }); s.poner('');
+    const de = async acceso => { const r = await s.pedir('POST', '/editor', { google: acceso }); assert.equal(r.estado, 200); assert.deepEqual(Object.keys(r.j), ['editor']); return r.j.editor; };
+    assert.equal(await de(s.suyo), true); assert.equal(await de(s.google.acceso('anaperez@gmail.com')), true);      // en Gmail los puntos dan igual
+    assert.equal(await de(s.google.acceso('otra@correo.test')), false); assert.equal(await de(s.google.acceso(JEFA, 'otra-aplicacion')), false); assert.equal(await de('x'), false); assert.equal(await de(undefined), false);
+    await s.entrar(); await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana.perez@gmail.com', activa: false }); s.poner('');
+    assert.equal(await de(s.google.acceso('ana.perez@gmail.com')), false); assert.equal((await s.pedir('GET', '/estado')).estado, 401);
+});
+
+test('notas de revisión: las ven todos, cada una por separado y con sus topes', async () => {
+    const s = montar({ ALMACEN: crearAlmacen() }); assert.equal((await s.pedir('GET', '/notas?supuesto=supuesto_1')).estado, 401); await s.entrar();
+    const poner = b => s.pedir('POST', '/notas', Object.assign({ supuesto: 'supuesto_1' }, b)), a = await poner({ poner: [{ id: 'aaaaaa1', q: '¿Una?', n: 0, nota: 'Mirar el artículo' }, { id: 'bbbbbb2', q: '¿Dos?', n: 1, nota: 'ñ'.repeat(900) }] });
+    assert.equal(a.estado, 200); assert.equal(a.j.notas.aaaaaa1.nota, 'Mirar el artículo'); assert.equal(a.j.notas.aaaaaa1.quien, 'Maestra'); assert.ok(Buffer.byteLength(a.j.notas.bbbbbb2.nota) <= 520);
+    assert.deepEqual(Object.keys((await poner({ quitar: ['bbbbbb2'] })).j.notas), ['aaaaaa1']); assert.deepEqual(Object.keys((await s.pedir('GET', '/notas?supuesto=supuesto_1')).j.notas), ['aaaaaa1']); assert.deepEqual((await s.pedir('GET', '/notas?supuesto=supuesto_10')).j.notas, {});
+    for (const mala of [{ supuesto: '../x' }, { poner: [{ id: 'a:b', nota: 'x' }] }, { quitar: ['x'] }, { poner: Array.from({ length: 51 }, (_, i) => ({ id: 'aaaaaaa' + i, nota: 'x' })) }]) assert.equal((await poner(mala)).estado, 400);
+});
+
+test('detalle de los exámenes: solo la pestaña que dice la configuración', async () => {
+    const conf = h => 'window.X = { sheetId: "HOJA_1", hojaImpugnaciones: "Impugnaciones"' + h + ' };', s = montar(); await s.entrar(); s.gh.hoja = 'Tiempo,Nombre supuesto,Pregunta 1\nx,y,Correcta: a\n';
+    s.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf('') }); assert.equal((await s.pedir('GET', '/detalle')).j.error, 'sin_hoja');
+    s.gh.cambiar(PRINCIPAL, { 'config/impugnaciones-config.js': conf(', hojaDetalle: "Detalle"') }); assert.match((await s.pedir('GET', '/detalle')).j.csv, /Pregunta 1/); assert.match(s.gh.peticiones.filter(x => /docs\.google/.test(x)).pop(), /HOJA_1.*sheet=Detalle/);
+});
