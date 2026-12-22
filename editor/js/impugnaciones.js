@@ -8,9 +8,9 @@ import { doc } from './documento.js';
 import { abrir, nombreDe } from './archivo.js';
 import { impugnacionesCambiadas } from './senales.js';
 
-const ESTADOS = ['pendiente', 'aceptada', 'rechazada'], MARCA = { pendiente: '…', aceptada: '✔', rechazada: '✗' };
+const ESTADOS = ['pendiente', 'resuelta', 'aceptada', 'rechazada'], MARCA = { pendiente: '…', resuelta: '✔', aceptada: '✔', rechazada: '✗' };
 let filas = null, estados = {}, enServidor = true, filtro = 'todas', elegida = null;                  // se conserva al cerrar la ventana
-const de = x => (estados[x.clave] || {}).estado || 'pendiente';
+const de = x => { const e = (estados[x.clave] || {}).estado; return e && e !== 'pendiente' ? e : x.resuelta ? 'resuelta' : 'pendiente'; };   // «resuelta»: la casilla de la hoja
 
 async function bajar() {
     const r = await api.hojaImpugnaciones(true); enServidor = !!r.estados; estados = r.estados || prefs.leer('impugnaciones', {});
@@ -33,7 +33,7 @@ export async function impugnaciones(irAPregunta, clave) {      // clave: la que 
         vaciar(der, h('div.fila', h('span.chip', { clase: { aceptada: 'subido', pendiente: 'pendiente' }[e] || '' }, e), h('span.menudo', x.fecha)), dato('Impugnación', x.texto), dato('Pregunta', x.pregunta), dato('Marcó', x.marcada), dato('Correcta según la web', x.correcta), dato('Respuesta publicada', x.respuesta), dato('Nota', nota),
             h('p.menudo', x.ruta ? (x.n !== null ? 'Es la pregunta ' + (x.n + 1) + ' de «' + nombreDe(x.ruta) + '»' + (x.parecido < 100 ? ' (se parece un ' + x.parecido + ' %)' : '') + '.' : 'Es de «' + nombreDe(x.ruta) + '», pero no encuentro la pregunta: puede haber cambiado mucho.') : 'No encuentro el supuesto «' + x.supuesto + '».'),
             h('div.botones', boton(x.n !== null ? 'Ir a la pregunta' : 'Abrir el supuesto', ir, { clase: 'accion', disabled: !x.ruta })),
-            h('div.botones', ESTADOS.slice(1).concat('pendiente').map(k => boton(MARCA[k] + ' ' + k[0].toUpperCase() + k.slice(1), () => poner({ estado: k }), { clase: k === e ? 'puesto' : '', 'aria-pressed': String(k === e) })), boton(nota ? 'Cambiar nota…' : 'Poner nota…', async () => { const t = await pedir('Nota', 'Solo la ven quienes entran en el editor.', nota || ''); if (t !== null) poner({ nota: t }); })), mal);
+            h('div.botones', ESTADOS.slice(2).concat('pendiente').map(k => boton(MARCA[k] + ' ' + k[0].toUpperCase() + k.slice(1), () => poner({ estado: k }), { clase: k === e ? 'puesto' : '', 'aria-pressed': String(k === e) })), boton(nota ? 'Cambiar nota…' : 'Poner nota…', async () => { const t = await pedir('Nota', 'Solo la ven quienes entran en el editor.', nota || ''); if (t !== null) poner({ nota: t }); })), mal);
     }
     const fallar = e => { mal.textContent = e.message; mal.hidden = false; };
     async function poner(que) {

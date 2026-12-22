@@ -52,7 +52,7 @@ async function cargarImpugnaciones(mia) {
     try {
         const hoja = await api.hojaImpugnaciones(); if (doc.ruta !== mia) return;
         const l = await py.llamar('impugnaciones_de', { csv: hoja.csv, datos: doc.datos, ruta: mia }); if (doc.ruta !== mia) return; estados = hoja.estados || prefs.leer('impugnaciones', {});
-        l.filter(x => ((estados[x.clave] || {}).estado || 'pendiente') === 'pendiente').forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) impugnadas.set(q._k, (impugnadas.get(q._k) || []).concat(x)); }); if (impugnadas.size) avisar('señales');
+        l.filter(x => !x.resuelta && ((estados[x.clave] || {}).estado || 'pendiente') === 'pendiente').forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) impugnadas.set(q._k, (impugnadas.get(q._k) || []).concat(x)); }); if (impugnadas.size) avisar('señales');
     } catch (e) { /* la hoja no se puede leer: ya lo dice la ventana de impugnaciones */ }
 }
 async function cargarExamenes(mia) {
