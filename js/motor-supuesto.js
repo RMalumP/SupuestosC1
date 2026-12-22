@@ -10,7 +10,7 @@ let DATOS_SUPUESTO;
 try {
     DATOS_SUPUESTO = JSON.parse(document.getElementById('datos-supuesto').textContent);
 } catch (err) {
-    document.addEventListener('DOMContentLoaded', () => {
+    const avisar = () => {
         document.body.innerHTML =
             '\u003cdiv style="max-width:760px;margin:60px auto;padding:24px;background:#fff;' +
             'border-left:6px solid #8b1a1a;font-family:Georgia,serif;color:#1a1a2e;">' +
@@ -18,7 +18,8 @@ try {
             '\u003cp>El bloque JSON &lt;script id="datos-supuesto"&gt; tiene un error de formato ' +
             'y no se ha podido leer. Vuelve a guardar el archivo desde el editor de Python.\u003c/p>' +
             '\u003cpre style="white-space:pre-wrap;font-size:0.8rem;color:#4a5568;">' + err + '\u003c/pre>\u003c/div>';
-    });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avisar); else avisar();
     throw err;
 }
 

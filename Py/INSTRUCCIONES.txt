@@ -916,7 +916,7 @@
  NUEVO · DISEÑO, FUNCIONES EXTRA Y MENÚ PRINCIPAL
 ────────────────────────────────────────────────────────────────────────────────
 
-  La plantilla (motor 9) ya incluye el diseño nuevo y las funciones extra de la
+  La plantilla ya incluye el diseño nuevo y las funciones extra de la
   web (continuar un intento, repetir falladas, marcar preguntas, tema oscuro…).
   Para que funcionen, el supuesto debe guardarse dentro de la carpeta
   «supuestos/» del proyecto (o en otra del mismo nivel que «Py/»): enlaza a los
@@ -1154,6 +1154,40 @@
      En el pie del menú aparecerá «· admin» solo en ese navegador. OJO: eso no
      protege nada (el código de la web es público); lo que protege los datos es
      que el panel pida tu cuenta de Google.
+
+────────────────────────────────────────────────────────────────────────────────
+ EL ARCHIVO DE UN SUPUESTO POR DENTRO
+────────────────────────────────────────────────────────────────────────────────
+
+  Cada archivo de «supuestos/» lleva solo sus datos. La cabecera, los botones, las
+  ventanas y el motor los pone «js/pagina-supuesto.js», el mismo para todos: lo que se
+  cambia ahí cambia en todos los supuestos a la vez, sin rehacerlos. Por eso, un
+  supuesto suelto fuera de la web no se ve: para mandarlo, «Exportar autónomo».
+
+  Los datos los escribe el editor. Si se tocan a mano, es JSON: los textos entre
+  comillas dobles, las comillas de dentro como \" y true / false / null sin comillas.
+
+    config     → título, referencia, ámbito, minutos, % para APTO y el
+                 encabezado (logo y organismo)
+    tema       → colores de toda la página (fondos, textos, acentos)
+    interfaz   → qué botones se ven y cómo se llaman
+    envio      → dirección del formulario y casilla de cada dato;
+                 "total" = casillas del recuento ABSOLUTO (suma de todos
+                 los bloques) y "enviarTotal" = si se manda o no
+    envioDetalle → (opcional) segundo formulario, el del detalle
+                 pregunta a pregunta que sale solo al corregir. Si no
+                 aparece, se usa el del proyecto, que ya viene puesto
+    bloques    → secciones del examen, en el orden en que salen:
+                 tipo "supuesto" (con enunciados) o tipo "test" (teoría),
+                 con su color, su forma de verse y su baremo
+                 ("cabeceraSobreEnunciado": la barra del bloque va
+                  encima del enunciado; con false baja hasta justo
+                  delante de la primera pregunta)
+    enunciados → bloques de hechos comunes a un grupo de preguntas;
+                 cada bloque de hechos lleva su "id" (H1, H2…)
+    preguntas  → cada pregunta, con el bloque al que pertenece y, si
+                 procede, los "factIds" de los hechos concretos de los
+                 que depende (modo foco del panel ⚙)
 
 ────────────────────────────────────────────────────────────────────────────────
  FUNCIONES NUEVAS PARA EL ALUMNO

@@ -8,7 +8,7 @@ import { concentrado, rapido } from './aspecto.js';
 import * as senales from './senales.js';
 
 /* No hacen falta para verlo y guardan datos o avisan fuera (sincronización, telemetría, impugnaciones, app) */
-const FUERA = /<script\b[^>]*\bsrc="[^"]*\/(?:pwa|app-sync|sync-config|app-uso|app-telemetria|telemetria-config|app-impugnar|impugnaciones-config)\.js[^"]*"[^>]*>\s*<\/script>/gi;
+const SIN = '(?:pwa|app-sync|sync-config|app-uso|app-telemetria|telemetria-config|app-impugnar|impugnaciones-config)\\.js', FUERA = new RegExp('<script\\b[^>]*\\bsrc="[^"]*/' + SIN + '[^"]*"[^>]*>\\s*</script>', 'gi');      // los demás los pone js/pagina-supuesto.js, que mira SUPC1_SIN
 /* Dentro del marco no hay almacén del navegador: se le da uno que se olvida al cerrar.
    Las preguntas y las respuestas salen en el orden en que están escritas (en el examen se barajan), para que la A de
    aquí sea la A de la ficha y no cambien de sitio cada vez que se pone al día. Después, el azar vuelve a ser azar.
@@ -24,7 +24,7 @@ function preparar(n) {                        // n < 0: como lo hace un alumno, 
     window.addEventListener('load', () => setTimeout(() => { Math.random = azar; if (n >= 0) ir(n); setTimeout(() => window.parent.postMessage('vista-pintada', '*'), 60); }, 60));
 }
 export function conArreglos(html, base, n) {
-    const cabeza = '<base href="' + base + '"><script>(' + preparar + ')(' + (n | 0) + ')</' + 'script>';
+    const cabeza = '<base href="' + base + '"><script>(' + preparar + ')(' + (n | 0) + ');window.SUPC1_SIN=/' + SIN + '$/</' + 'script>';
     return html.replace(FUERA, '').replace(/<head[^>]*>/i, m => m + cabeza);
 }
 const BASE = new URL('../supuestos/', location.href).href;
