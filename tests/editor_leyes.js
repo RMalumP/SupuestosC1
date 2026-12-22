@@ -1,0 +1,25 @@
+/* PRUEBAS DEL EDITOR DE LA WEB: las leyes, dentro (grupo «leyes» de tests/run.js), con el BOE de mentira de falso_boe.js */
+'use strict';
+const { montar, pagina, entrar, ayudas } = require('./editor_web.js');
+
+module.exports = async function ({ navegador, BASE, registrar }) {
+    const a = ayudas('leyes', registrar), { ver, probar, doc, abrir, ventana } = a, LGSS = 'BOE-A-2015-11724';
+    const m = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(m.ctx, BASE), boe = m.boe; await entrar(pg);
+    Object.assign(boe.cambios, { [LGSS + '/147']: ['20261020', 'El plazo será de quince días.'], [LGSS + '/305']: ['20260901', 'Cambió antes que casi todos.'] });
+    const secciones = () => pg.$$eval('.leyes .cab-parte h3', l => l.map(x => x.textContent));
+
+    await probar('un artículo se lee junto a la motivación, con su apartado resaltado, y se cita', async () => {
+        await abrir(pg, 'supuesto_1'); await pg.click('.boe >> text=art. 147 LGSS'); await pg.waitForSelector('.parrafo.citado'); const citado = await pg.textContent('.parrafo.citado >> nth=0'), t = await pg.textContent('.articulo');
+        if (!/^2\. El plazo será de quince días/.test(citado) || !/20 de octubre de 2026/.test(t) || !/después del 5 de septiembre de 2026/.test(t)) return t; await pg.click('.parrafo.citado >> text=Citar'); if (!/«2\. El plazo será de quince días\.» \(art\. 147\.2 LGSS\)$/.test((await doc(pg)).datos.preguntas[0].law)) return (await doc(pg)).datos.preguntas[0].law;
+        await pg.click('.articulo >> text=Ver qué cambió'); return /diez/.test(await pg.textContent('.articulo del')) && /quince/.test(await pg.textContent('.articulo ins'));
+    });
+    await probar('otra cita cambia el artículo, y «✕» lo cierra', async () => { await pg.click('.boe >> text=art. 51 ET'); await pg.waitForSelector('.articulo >> text=Artículo 51 · ET'); if (!/sin cambios/.test(await pg.textContent('.articulo'))) return 'dice que cambió'; await pg.click('.articulo [aria-label="Cerrar el artículo"]'); return !await pg.isVisible('.panel-boe'); });
+    await probar('ha cambiado una ley: solo lo cambiado después de la fecha del supuesto, y se da por visto', async () => {
+        await pg.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 12000 }); await pg.click('.cab-volver'); await pg.click('.util >> text=Ha cambiado una ley'); await pg.waitForSelector('.leyes .cab-parte'); const l = await secciones(); if (!l.includes('Art. 147 LGSS')) return l;
+        const de305 = await pg.evaluate(() => { const s = [...document.querySelectorAll('.leyes section')].find(x => /Art\. 305 /.test(x.textContent)); return s ? s.textContent : ''; }); if (/11 de septiembre|10 de octubre/.test(de305)) return de305;      // esos ya son de después del cambio
+        await pg.locator('.leyes section', { hasText: 'Art. 147 LGSS' }).locator('text=Mirado: siguen bien').click(); await pg.waitForFunction(() => ![...document.querySelectorAll('.leyes h3')].some(x => /147/.test(x.textContent))); await ventana(pg, 'Cerrar'); await pg.click('.util >> text=Ha cambiado una ley'); await pg.waitForSelector('.leyes .menudo >> text=Se compara'); return !(await secciones()).includes('Art. 147 LGSS');
+    });
+    await probar('buscar quién cita un artículo, y se va a la pregunta', async () => { await pg.fill('.leyes input[aria-label="Artículo"]', '357'); await pg.click('.leyes section:last-of-type .fila-lista:has-text("Los otros Alcántara") >> nth=0'); await pg.waitForFunction(() => /^Pregunta 2 /.test((document.querySelector('.titulo-ficha') || document.body).textContent)); return /357/.test((await doc(pg)).datos.preguntas[1].law); });
+    await probar('si el BOE no contesta, queda el enlace para abrirlo allí', async () => { boe.caido = true; await pg.click('.boe >> text=art. 359 LGSS'); await pg.waitForSelector('.articulo .error'); return /#a359$/.test(await pg.getAttribute('.articulo a', 'href')); });
+    ver('sin errores de JavaScript', !pg.errores.filter(e => !/status of (4|50)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores); await m.ctx.close();
+};

@@ -846,6 +846,21 @@ class LoDelEditorNuevo(unittest.TestCase):
         cuantas = [sum(q["c"] == k for q in ps) for k in range(4)]
         self.assertLessEqual(max(cuantas) - min(cuantas), 1)
 
+    def test_articulos_citados(self):
+        texto = ("Los arts. 357 y 358 LGSS; el art. 41.1 y 2 ET. Según el <b>art. 147.2.c).5.º</b> de la LGSS y el art. 130 bis LGSS; "
+                 "artículos 14, 15 y 16 del RD 1415/2004, art. 23.2.B) del Reglamento, artículo 12 LGSS. El art. 7 de otra ley.")
+        r = llamar("citas_de", texto=texto, ambito="Legislación a 5 de septiembre de 2026 · Varios")
+        self.assertEqual(r["fecha"], "20260905")
+        self.assertEqual([(c["cita"], c["apartado"]) for c in r["citas"]], [
+            ("art. 357 LGSS", ""), ("art. 358 LGSS", ""), ("art. 41 ET", "1"), ("art. 147 LGSS", "2"), ("art. 130 bis LGSS", ""),
+            ("art. 14 RD 1415/2004", ""), ("art. 15 RD 1415/2004", ""), ("art. 16 RD 1415/2004", ""), ("art. 12 LGSS", "")])
+        self.assertEqual(r["citas"][0]["norma"], "BOE-A-2015-11724")
+        from datetime import date
+        al_dia = sys.modules["puente_herramientas"]._al_dia
+        self.assertEqual([al_dia(t, date(2027, 3, 1)) for t in ("VIGENTE A 27 DE SEPTIEMBRE", "a 1.º de marzo", "TRLGSS")], ["20260927", "20270301", ""])
+        t = llamar("citas_de_todos")
+        self.assertTrue(len(t["preguntas"]) > 5 and all(p["citas"] and len(p["clave"]) == 12 for p in t["preguntas"]))
+
     def test_pregunta_de_una_version(self):
         import copy
         html = (RAIZ / "supuestos/supuesto_1.html").read_text(encoding="utf-8")
