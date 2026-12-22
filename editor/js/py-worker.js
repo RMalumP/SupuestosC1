@@ -3,7 +3,7 @@
    Este trabajador no conoce la sesión ni habla con el servidor: solo recibe archivos y datos. */
 const PYODIDE = 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/';
 /* tests/test_puente.py comprueba que no falta ni sobra ninguno */
-const MODULOS = ['archivos', 'datos_html', 'estilo', 'estructura', 'exportar_autonomo', 'fusionar', 'herramientas_datos', 'imagenes', 'importar_word', 'impugnaciones_datos', 'informe', 'menu_datos', 'normas_enlaces', 'operaciones', 'piezas', 'publicar', 'puente_herramientas', 'puente_menu', 'puente_web', 'respuestas_datos', 'revision', 'simulacro', 'sincronizar_local', 'temas_datos', 'texto_formato', 'titulos_datos'];
+const MODULOS = ['archivos', 'datos_html', 'estilo', 'estructura', 'exportar_autonomo', 'fusionar', 'herramientas_datos', 'ida_y_vuelta', 'imagenes', 'importar_word', 'impugnaciones_datos', 'informe', 'menu_datos', 'normas_enlaces', 'operaciones', 'piezas', 'publicar', 'puente_herramientas', 'puente_menu', 'puente_web', 'respuestas_datos', 'revision', 'simulacro', 'sincronizar_local', 'temas_datos', 'texto_formato', 'titulos_datos'];
 const PROYECTO = '/proyecto/', FIJOS = ['Py/supuesto_plantilla_python.html'];
 let py = null, puente = null;
 

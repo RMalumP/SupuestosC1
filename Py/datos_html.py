@@ -980,8 +980,11 @@ def leer_html(ruta):
           'js'      → plantilla antigua con EXAM_CONFIG/STATEMENTS_BANK/QUESTIONS_BANK
           'js-sin-config' → plantilla antigua SIN EXAM_CONFIG (título fijo en el HTML)
     """
-    html = Path(ruta).read_text(encoding="utf-8")
+    return leer_texto(Path(ruta).read_text(encoding="utf-8"))
 
+
+def leer_texto(html):
+    """Lo mismo, con el HTML ya leído."""
     m = RE_BLOQUE_JSON.search(html)
     if m:
         crudo = m.group(2).strip()

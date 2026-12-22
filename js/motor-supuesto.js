@@ -2403,6 +2403,8 @@ function tituloDeEnvio(titulo) {
 function enviarDetalleCorreccion() {
     if (detalleEnviado) return;                 // una sola vez por intento
     if (esPractica()) return;                   // la práctica personal no se manda
+    // Bajado del editor para cambiarlo en el ordenador: probarlo no es hacer el examen
+    if (location.protocol === 'file:' && document.getElementById('supuesto-descargado')) return;
     if (!ENVIO_DETALLE || !ENVIO_DETALLE.url) return;
 
     const campos = {};

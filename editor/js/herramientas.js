@@ -1,5 +1,5 @@
 /* HERRAMIENTAS · buscar y reemplazar (en este supuesto o en todos), importar y exportar preguntas, plantillas, copiar de otro supuesto,
-   repetidas, estadísticas, poner todo al día, archivo suelto y ayuda. Quien decide es Py/puente_herramientas.py */
+   repetidas, estadísticas, poner todo al día y ayuda. Quien decide es Py/puente_herramientas.py */
 import { h, ventana, confirmar, avisar, ocupado, estado, entrada, casilla, campo, boton, opciones, desplegable, vaciar, resumen, descargar } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
@@ -133,23 +133,6 @@ export async function alDia() {
         const r = await ocupado('Rehaciendo páginas…', () => py.llamar('poner_al_dia')); await proyecto.recoger(r.cambios); if (doc.datos && r.cambios[doc.ruta]) await abrir(doc.ruta, true); else avisarDoc(doc.datos ? 'estado' : 'todo');
         await avisar('Páginas al día', plural(r.hechos.length, 'página rehecha', 'páginas rehechas') + '. ' + proyecto.comoSale() + (r.saltados.length ? '\n\nEstas no se han podido:\n\n' + r.saltados.map(x => '· ' + x.archivo + ': ' + x.motivo).join('\n') : ''));
     } catch (e) { avisar('Poner todo al día', e.message); }
-}
-
-/* ───────── el supuesto en un solo archivo ─────────
-   Python dice qué le falta de la web (motor, estilos, fuentes); se baja y se vuelve a pedir. */
-export async function autonomo() {
-    await terminar(); const ausentes = [];
-    try {
-        const r = await ocupado('Preparando el archivo…', async decir => {
-            for (let i = 0; i < 8; i++) {
-                const x = await py.llamar('autonomo', { datos: doc.datos, ausentes }); if (x.html) return x; decir('Metiendo dentro ' + plural(x.traer.length, 'archivo', 'archivos') + ' de la web…');
-                const l = await Promise.all(x.traer.map(async ruta => { try { const f = await fetch('../' + ruta); if (f.ok) return [ruta, new Uint8Array(await f.arrayBuffer())]; } catch (e) { /* no está */ } ausentes.push(ruta); return null; })); await py.escribir(l.filter(Boolean));
-            }
-            throw new Error('No se han podido reunir todas las piezas de la página.');
-        });
-        descargar((nombreDe(doc.ruta) || 'supuesto') + '_autonomo.html', r.html, 'text/html'); const faltan = r.faltan.concat(ausentes);
-        if (faltan.length) await avisar('Archivo suelto', 'Descargado, pero no encontré esto y se ha quitado:\n\n' + faltan.map(x => '· ' + x).join('\n')); else estado('Descargado. Es un solo archivo que funciona sin la web.');
-    } catch (e) { avisar('Archivo suelto', e.message); }
 }
 
 /* ───────── ayuda ───────── */

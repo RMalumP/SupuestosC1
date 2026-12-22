@@ -26,6 +26,7 @@ import estilo
 import estructura
 import exportar_autonomo
 import herramientas_datos as herr
+import ida_y_vuelta
 import imagenes
 import importar_word
 import impugnaciones_datos as imp
@@ -955,21 +956,40 @@ def poner_al_dia():
                                 "saltados": [{"archivo": n, "motivo": m} for n, m in saltados]})
 
 
-# ── HTML autónomo ───────────────────────────────────────────────────
+# ── el supuesto completo, en un solo archivo ────────────────────────
 @publica
-def autonomo(datos, ausentes=()):
-    """El supuesto en un solo archivo. Si le falta algo de la web (motor, estilos, fuentes) devuelve
+def autonomo(datos=None, ausentes=(), ruta=None, fecha=""):
+    """El supuesto en un solo archivo, que se abre sin la web y se puede volver a traer (ida_y_vuelta.py).
+    Sin datos, la plantilla con sus textos de muestra. Si le falta algo de la web (motor, estilos, fuentes) devuelve
     {"traer": [rutas]}: la página lo baja y vuelve a pedirlo; lo que no exista viene en `ausentes`."""
+    base, modo = _abierto["html"], _abierto["modo"]
+    if datos is None:
+        datos, modo, base = dh.leer_html(RAIZ / "Py" / dh.PLANTILLA_BASE)
     _entrada(datos)
     estructura.ajustar(datos)
     d, faltan = imagenes.para_vista(datos, RAIZ / "supuestos", incrustar=True)
     with tempfile.TemporaryDirectory() as carpeta:
-        html = dh.escribir_html(Path(carpeta) / "autonomo.html", _abierto["html"], d, _abierto["modo"], copia=False)
+        html = dh.escribir_html(Path(carpeta) / "autonomo.html", base, d, modo, copia=False)
     traer = [r for r in exportar_autonomo.por_traer(html, RAIZ / "supuestos", RAIZ) if r not in ausentes]
     if traer:
         return {"traer": traer}
     html, sin = exportar_autonomo.exportar_html(html, RAIZ / "supuestos")
-    return {"html": html, "faltan": sin + faltan}
+    return {"html": ida_y_vuelta.preparar(html, datos, ruta, fecha), "faltan": sin + faltan}
+
+
+@publica
+def leer_completo(html, abierto=None):
+    """Un supuesto completo traído del ordenador, y en qué se diferencia del que hay en el editor.
+    abierto: {"ruta", "datos"} del que está abierto, que puede llevar cambios sin guardar."""
+    res = ida_y_vuelta.leer(html, RAIZ / "nuevas")
+    ruta = RAIZ / "supuestos" / (res["archivo"] + ".html")
+    res.update(ruta=None, cambios=[], cambiadoAqui=False, titulo=res["datos"]["config"].get("titulo") or "Supuesto sin título")
+    if res["archivo"] and ruta.is_file():
+        rel = _rel(ruta)
+        aqui = _entrada(abierto["datos"]) if abierto and abierto.get("ruta") == rel else _leer(ruta)
+        res.update(ruta=rel, cambios=herr.comparar_versiones(aqui, res["datos"]),
+                   cambiadoAqui=bool(res["huella"]) and ida_y_vuelta.huella_datos(aqui) != res["huella"])
+    return res
 
 
 # ── ayuda ───────────────────────────────────────────────────────────
