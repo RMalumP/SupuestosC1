@@ -148,6 +148,8 @@ A saber:
 - Al entrar se pasa a `editor-api.supuestosc1.com/prueba1/`. Así lo que se guarda al hacer un examen no se mezcla con
   el progreso de verdad. Tampoco se manda nada: ni resultados, ni impugnaciones, ni la copia de Google Drive.
   La página de los supuestos dice «enviado» como siempre, pero no llega.
+- **Caducidad**: un día, tres, una semana, un mes, la fecha que pongas o ninguna. Al llegar la hora se apaga sola y dice
+  que la prueba ha terminado. Lo que habías elegido se guarda, por si la vuelves a encender.
 - El PIN se recuerda siete días en cada aparato. Si lo cambias, hay que volver a escribirlo. Cinco fallos seguidos
   (o veinte entre todos) hacen esperar 15 minutos.
 - Encender, apagar o cambiar algo puede tardar un minuto en notarse.
