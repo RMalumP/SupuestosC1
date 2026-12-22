@@ -476,6 +476,17 @@ test('pruebas: con PIN no se ve ni un archivo sin él; al cambiarlo deja de vale
     await s.poner_({ pin: '9999' }); assert.equal((await s.ver('/prueba1/', { cab })).estado, 401);
 });
 
+test('pruebas: se apagan solas al caducar, y se pueden volver a encender', async () => {
+    const s = await conPruebas(), hora = 3600000, ahora = Date.now, caduca = ahora() + 24 * hora; assert.equal((await s.poner_({ caduca, pin: '0412' })).j.caduca, caduca);
+    for (const mala of [ahora() - hora, ahora() + 400 * 24 * hora, 'mañana']) assert.equal((await s.poner_({ caduca: mala })).estado, 400, String(mala));
+    const cab = { Cookie: (await s.pin(1, '0412')).r.headers.get('Set-Cookie').split(';')[0] }; assert.equal((await s.ver('/prueba1/', { cab })).estado, 200);
+    Date.now = () => ahora() + 25 * hora; try {
+        for (const r of ['/prueba1/', '/prueba1/datos/supuestos-datos.js']) { const x = await s.ver(r, { cab }); assert.equal(x.estado, 410); assert.match(x.t, /ha terminado/); }
+        await s.entrar(); assert.equal((await s.poner_({ pin: '0412' })).estado, 400); assert.equal((await s.poner_({ activa: false })).estado, 200);
+        assert.equal((await s.poner_({ caduca: null })).j.caduca, null); assert.equal((await s.ver('/prueba1/')).estado, 200);
+    } finally { Date.now = ahora; }
+});
+
 test('pruebas: el PIN no se puede adivinar probando', async () => {
     const s = await conPruebas(); await s.poner_({ n: 3, pin: '0412' });
     for (let i = 0; i < 5; i++) assert.equal((await s.pin(3, '000' + i)).estado, 401);

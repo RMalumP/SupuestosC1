@@ -75,9 +75,9 @@
      GET  /plantillas                  → {plantillas: [{id, que, titulo, detalle, nombre, mia, fecha}]}      GET /plantillas?id=…  → su contenido
      POST /plantillas        {id, que, titulo, detalle, datos}      POST /plantillas/quitar  {id}
    Direcciones de prueba: la web con otra versión o con supuestos ocultos a la vista, con PIN o sin él. Solo las lleva la maestra:
-     GET  /pruebas                     → {pruebas: [{n, activa, nombre, pin, rama, ocultos, capa, fecha}], ramas: [nombre]}
-     POST /pruebas           {n, activa, nombre, pin, rama, ocultos: "todos" | [supuesto], capa?: null | {id, archivos: [{ruta, sha}]}}  → la dirección
-                                       («capa»: cambios sin publicar que se ven solo ahí; antes se mandan con /programar/archivo)
+     GET  /pruebas                     → {pruebas: [{n, activa, caduca, nombre, pin, rama, ocultos, capa, fecha}], ramas: [nombre]}
+     POST /pruebas           {n, activa, caduca, nombre, pin, rama, ocultos: "todos" | [supuesto], capa?: null | {id, archivos: [{ruta, sha}]}}  → la dirección
+                                       («caduca»: cuándo se apaga sola, o null; «capa»: cambios sin publicar que se ven solo ahí; antes se mandan con /programar/archivo)
      GET  /prueba1/… a /prueba5/…      la web de prueba. Es lo único, con «/», que se ve sin sesión: basta la dirección y, si tiene, su PIN
 ════════════════════════════════════════════════════════════════ */
 const API = 'https://api.github.com';
@@ -733,10 +733,11 @@ async function quitarPlantilla(env, persona, b) {
      b:ID:HUELLA  los archivos sin publicar que se le hayan puesto (como en lo programado)
    Se sirve la web de una rama, retocada: con los supuestos ocultos elegidos a la vista y sin mandar nada fuera. Va
    en la dirección de este servidor, así que lo que se guarda en el navegador no se mezcla con el progreso de verdad. */
-const PRUEBAS = 5, PIN_DIAS = 7, MAX_CAPA = 60, SIN_NADA = { activa: false, nombre: '', pin: '', rama: '', ocultos: [], capa: null, fecha: 0 };
+const PRUEBAS = 5, PIN_DIAS = 7, MAX_CAPA = 60, MAX_PRUEBA = 366 * DIA, SIN_NADA = { activa: false, caduca: null, nombre: '', pin: '', rama: '', ocultos: [], capa: null, fecha: 0 };
 const TIPOS_WEB = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff2: 'font/woff2' };
 const tipoWeb = ruta => TIPOS_WEB[(/\.(\w+)$/.exec(ruta) || [])[1]];
 const FUERA_DE_PRUEBA = /^(\.|editor\/|Py\/|servidor\/|tests\/|node_modules\/|package|404\.html$|sw\.js$)/;      // sin «sw.js» no queda copia en el aparato cuando se apaga la dirección
+const enMarcha = f => f.activa && !(f.caduca && f.caduca <= Date.now());
 const leerPrueba = async (env, n) => Object.assign({ n }, SIN_NADA, n >= 1 && n <= PRUEBAS && env.ALMACEN ? await env.ALMACEN.get('x:' + n, 'json') : null);
 
 async function pruebas(env) {
@@ -749,13 +750,14 @@ async function ponerPrueba(env, b) {
     if (pin && !/^\d{4,8}$/.test(pin)) throw new Fallo(400, 'pin', 'El PIN tiene que tener entre 4 y 8 cifras.');
     if (ocultos !== 'todos' && !(Array.isArray(ocultos) && ocultos.length <= 200 && ocultos.every(x => /^[\w-]{1,80}$/.test(x)))) throw new Fallo(400, 'ocultos', 'No se entiende qué supuestos ocultos se quieren ver.');
     if (rama && !await cabeza(env, rama)) throw new Fallo(404, 'no_existe', 'La versión «' + rama + '» ya no existe.');
-    const antes = await leerPrueba(env, n); let { capa } = antes;
+    const antes = await leerPrueba(env, n), caduca = b.caduca === undefined ? antes.caduca : b.caduca === null ? null : Math.round(b.caduca); let { capa } = antes;
+    if (b.activa === true && caduca !== null && !(caduca > Date.now() && caduca <= Date.now() + MAX_PRUEBA * 1000)) throw new Fallo(400, 'caduca', 'Pon una caducidad que no haya pasado y de un año como mucho.');
     if (b.capa !== undefined) {
         const l = b.capa && b.capa.archivos;
         if (b.capa && !(ID.test(b.capa.id || '') && Array.isArray(l) && l.length && l.length <= MAX_CAPA && l.every(a => a && permitida(a.ruta) && (a.sha === null || HUELLA.test(a.sha || ''))))) throw new Fallo(400, 'capa', 'No se entienden los cambios que se quieren probar.');
         capa = b.capa ? { id: b.capa.id, fecha: Date.now(), archivos: l.map(a => ({ ruta: a.ruta, sha: a.sha })) } : null;
     }
-    const f = { n, activa: b.activa === true, nombre: recortar(b.nombre, 60), pin, rama, ocultos, capa, fecha: Date.now() }; await env.ALMACEN.put('x:' + n, JSON.stringify(f));
+    const f = { n, activa: b.activa === true, caduca: Number.isFinite(caduca) ? caduca : null, nombre: recortar(b.nombre, 60), pin, rama, ocultos, capa, fecha: Date.now() }; await env.ALMACEN.put('x:' + n, JSON.stringify(f));
     if (antes.capa && (!capa || capa.id !== antes.capa.id)) await quitarBultos(env, { id: antes.capa.id, cambios: antes.capa.archivos });
     return f;
 }
@@ -812,7 +814,7 @@ function retocar(f, ruta, t) {
 }
 async function servirPrueba(req, env, url, m) {
     const f = await leerPrueba(env, +m[1]), base = '/prueba' + f.n, resto = m[2] || '/', aLaWeb = '<p><a href="' + escapar(origenes(env)[0] || '/') + '">Ir a la web</a></p>';
-    if (!f.activa) return hoja(404, 'Esta página de prueba no está en marcha', '<p>Puede que ya haya terminado la prueba.</p>' + aLaWeb);
+    if (!enMarcha(f)) return f.activa ? hoja(410, 'Esta prueba ha terminado', '<p>La página de prueba ha caducado.</p>' + aLaWeb) : hoja(404, 'Esta página de prueba no está en marcha', '<p>Puede que ya haya terminado la prueba.</p>' + aLaWeb);
     if (url.pathname !== base + resto) return irse(base + resto + url.search);                     // «/Prueba1», o sin la barra final
     if (req.method === 'POST' && resto === '/pin') return mirarPin(req, env, f);
     if (!['GET', 'HEAD'].includes(req.method)) return hoja(405, 'Eso no se puede hacer aquí', aLaWeb);

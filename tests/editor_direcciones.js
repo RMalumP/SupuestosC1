@@ -11,7 +11,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     const gh = crearGitHub({ archivos: toda }), m = await montar(navegador, BASE, { gh, contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(m.ctx, BASE); await entrar(pg);
     const fuera = []; m.ctx.on('request', r => { if (/docs\.google\.com\/forms/.test(r.url())) fuera.push(r.url()); });
     const alumno = async (ctx, ruta) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errores = []; p.on('pageerror', e => p.errores.push(e.message)); await p.goto(BASE + ruta); return p; }, tarjetas = p => p.locator('#menu-supuestos .supuesto-card').count();
-    const fila = n => '.pruebas [data-prueba="' + n + '"]'; let normales = 0;
+    const fila = n => '.pruebas [data-prueba="' + n + '"]', ventana2 = t => pg.click('dialog:last-of-type .v-pie button:has-text("' + t + '")'); let normales = 0;
 
     await probar('se prepara la primera, con su PIN y un supuesto oculto elegido, y queda encendida', async () => {
         await pg.click('.util >> text=Direcciones de prueba'); await pg.waitForSelector(fila(5)); await pg.click(fila(1) + ' >> text=Preparar…'); await pg.fill('dialog:last-of-type input >> nth=0', 'Tema 8');
@@ -37,6 +37,12 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('otra versión de la web, y apagar una dirección', async () => {
         gh.cambiar('funcion/nueva', { 'index.html': '<!doctype html><body><p id="nueva">Función nueva</p></body>' }); await ventana(pg, 'Cerrar'); await menu(pg, 'Direcciones de prueba'); await pg.click(fila(3) + ' >> text=Preparar…'); await pg.selectOption('[aria-label="Versión de la web"]', 'funcion/nueva'); await pg.click('dialog:last-of-type >> text=Guardar y encender'); await pg.waitForSelector(fila(3) + ' >> text=encendida');
         const p = await alumno(m.ctx, 'prueba3'); await p.waitForSelector('#nueva'); await pg.click(fila(3) + ' >> text=Apagar'); await pg.waitForSelector(fila(3) + ' >> text=apagada'); await p.goto(BASE + 'prueba3'); await p.waitForSelector('text=no está en marcha'); await p.goto(BASE + 'no-existe'); await p.waitForSelector('text=Esta página no existe'); await p.close();
+    });
+    await probar('caducidad: una semana si no se toca, se puede poner otra fecha, y al pasar se dice y se vuelve a encender', async () => {
+        const t = await pg.textContent(fila(1)); if (!/Se apaga sola el /.test(t)) return t; await pg.click(fila(1) + ' >> text=Cambiar…'); if (await pg.inputValue('dialog:last-of-type label:has-text("Cuánto dura") >> xpath=../.. >> select') !== 'fecha') return 'no recuerda la fecha';
+        await pg.fill('[aria-label="Día y hora en que caduca"]', '2020-01-01T10:00'); await pg.click('dialog:last-of-type .v-pie .principal'); if (!/no hayan pasado/.test(await pg.textContent('dialog:last-of-type .error:not([hidden])'))) return 'admite una fecha pasada'; await ventana2('Cancelar');
+        const k = 'x:1', f = await m.env.ALMACEN.get(k, 'json'); await m.env.ALMACEN.put(k, JSON.stringify(Object.assign(f, { caduca: Date.now() - 60000 }))); const p = await alumno(m.ctx, 'prueba1'); await p.waitForSelector('text=Esta prueba ha terminado'); await p.close();
+        await ventana(pg, 'Cerrar'); await menu(pg, 'Direcciones de prueba'); await pg.waitForSelector(fila(1) + ' >> text=caducada'); await pg.click(fila(1) + ' >> text=Encender'); await pg.selectOption('dialog:last-of-type select >> nth=0', ''); await pg.click('dialog:last-of-type >> text=Guardar y encender'); await pg.waitForSelector(fila(1) + ' >> text=Sin caducidad');
     });
     const errores = pg.errores.filter(e => !/status of (4|50)|serviceWorker|from origin 'null'/.test(e)); ver('sin errores de JavaScript', !errores.length, errores); await m.ctx.close();
 
