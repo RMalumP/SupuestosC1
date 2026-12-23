@@ -82,3 +82,8 @@
 :root[data-tema="oscuro"] .nov-diff ins { background: #2c5a1e; color: #e6ffd9; }
 :root[data-tema="oscuro"] .nov-diff del { background: #6a2330; color: #ffe0e5; }
 @media print { .nov-panel, .nov-ver { display: none; } }
+@media (max-width: 640px) {
+  .nov-leyes, .nov-rapidos, .nov-epocas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .nov-leyes > *, .nov-rapidos > *, .nov-epoca { flex: 0 0 auto; white-space: nowrap; }
+  .nov-rapidos { display: flex; width: 100%; }
+}
