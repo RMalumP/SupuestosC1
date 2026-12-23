@@ -14,10 +14,11 @@
         t.appendChild(el('strong', null, n ? 'Hoy te ' + (n === 1 ? 'toca 1 pregunta' : 'tocan ' + n + ' preguntas') : 'Hoy no te toca ninguna'));
         t.appendChild(el('span', null, total ? 'De ' + cuantas(total) + ' que has fallado y todavía repasas.' : 'Cuando falles una pregunta en un supuesto, te volverá a tocar aquí al día siguiente.'));
         c.appendChild(t); if (n) c.appendChild(boton('Repasar', 'repaso.html?hoy')); $('practicar-hoy').appendChild(c);
+        $('atajo-hoy').textContent = n ? (n === 1 ? '1 pregunta pendiente' : n + ' preguntas pendientes') : 'Nada pendiente hoy';
     })();
 
     /* ── Por artículo ── */
-    var norma = $('art-norma'), num = $('art-num'), lista = $('art-lista'), res = $('art-resultado'), indice = {}, elegido = '';
+    var norma = $('art-norma'), parte = '', normas = [], num = $('art-num'), lista = $('art-lista'), res = $('art-resultado'), indice = {}, elegido = '';
     var orden = function (a, b) { return parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b, 'es'); };
     function indexar(preguntas) {
         preguntas.forEach(function (p) {
@@ -32,7 +33,7 @@
             b.appendChild(el('small', null, String(arts[n].length))); b.setAttribute('aria-label', 'Artículo ' + n + ', ' + cuantas(arts[n].length));
             b.addEventListener('click', function () { elegido = n; pintarLista(); pintarResultado(); }); lista.appendChild(b);
         });
-        if (!lista.firstChild) lista.appendChild(el('p', 'grupo-desc', 'Ninguna pregunta cita ese artículo.'));
+        if (!lista.firstChild) lista.appendChild(el('p', 'grupo-desc', indice[norma.value] ? 'Ninguna pregunta cita ese artículo.' : 'Ninguna pregunta cita leyes de esta parte.'));
     }
     function pintarResultado() {
         vaciar(res); var l = (indice[norma.value] || {})[elegido]; if (!l) return;
@@ -47,6 +48,22 @@
             i.appendChild(m); res.appendChild(i);
         });
     }
+    // Las normas de la parte general llevan «general: true» en datos/normas-datos.js; las demás son de la específica
+    var esGeneral = function (boe) { return (window.NORMAS || []).some(function (x) { return x.boe === boe && x.general; }); };
+    function llenarNormas() {
+        var antes = norma.value, l = normas.filter(function (b) { return !parte || esGeneral(b) === (parte === 'general'); });
+        vaciar(norma);
+        l.forEach(function (b) { var n = Object.keys(indice[b]).length, o = el('option', null, P.nombreNorma(b) + ' · ' + n + (n === 1 ? ' artículo' : ' artículos')); o.value = b; norma.appendChild(o); });
+        if (!l.length) { norma.appendChild(el('option', null, '—')); }
+        if (l.indexOf(antes) >= 0) norma.value = antes; else { elegido = ''; num.value = ''; }
+        pintarLista(); pintarResultado();
+    }
+    [].forEach.call(document.querySelectorAll('.filtro-parte button'), function (b, _, todos) {
+        b.addEventListener('click', function () {
+            parte = b.getAttribute('data-parte'); [].forEach.call(todos, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+            if (normas.length) llenarNormas();
+        });
+    });
     function sinDatos(texto) { vaciar(norma); norma.appendChild(el('option', null, '—')); vaciar(lista); lista.appendChild(el('p', 'grupo-desc', texto)); }
 
     /* ── Simulacro a medida ── (no sale hasta que se activa en el editor) */
@@ -55,7 +72,7 @@
         var de = {}, nivel = '', numeros = {};
         function mirar() { de = {}; P.sinRepetir(P.deNivel(preguntas, nivel)).forEach(function (p) { if (p.tema) de[p.tema] = (de[p.tema] || 0) + 1; }); }
         mirar();
-        var form = $('sim-form'), temas = P.temas.filter(function (t) { return de[t.id] && P.enSimulacro(t.id); }), partes = temas.some(function (t) { return P.temaGeneral(t.id) !== P.temaGeneral(temas[0].id); }), general = null, casillas = []; $('simulacro').hidden = false;
+        var form = $('sim-form'), temas = P.temas.filter(function (t) { return de[t.id] && P.enSimulacro(t.id); }), partes = temas.some(function (t) { return P.temaGeneral(t.id) !== P.temaGeneral(temas[0].id); }), general = null, casillas = []; $('simulacro').hidden = $('atajo-sim').hidden = false;
         if (!P.temasActivos) form.appendChild(el('p', 'aviso-prueba', 'Esto todavía no lo ve nadie más: se activa en el editor, en «Temas de las preguntas».'));
         if (!temas.length) { form.appendChild(el('p', 'grupo-desc', 'Ninguna pregunta tiene tema todavía.')); return; }
         var caja = el('fieldset', 'sim-temas'), leyenda = el('legend', null, 'Temas'); caja.appendChild(leyenda);
@@ -88,9 +105,8 @@
         if (!l.length) return sinDatos('No se han podido leer los supuestos. Comprueba tu conexión y recarga la página.');
         var todas = P.sinRepetir(P.preguntas(l)); simulacro(P.preguntas(l));
         try { indexar(todas); } catch (e) { return sinDatos('Tu navegador es demasiado antiguo para buscar por artículo.'); }
-        var normas = Object.keys(indice).sort(function (a, b) { return Object.keys(indice[b]).length - Object.keys(indice[a]).length; });
-        vaciar(norma); normas.forEach(function (b) { var o = el('option', null, P.nombreNorma(b)); o.value = b; norma.appendChild(o); });
-        norma.disabled = num.disabled = false; pintarLista();
+        normas = Object.keys(indice).sort(function (a, b) { return Object.keys(indice[b]).length - Object.keys(indice[a]).length; });
+        llenarNormas(); norma.disabled = num.disabled = false;
         if (location.hash) { var s = document.querySelector(location.hash.replace(/[^#\w-]/g, '')); if (s && !s.hidden) s.scrollIntoView(); }      // lo de arriba ya tiene su altura
     });
     norma.addEventListener('change', function () { elegido = ''; num.value = ''; pintarLista(); pintarResultado(); });
