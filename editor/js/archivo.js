@@ -47,6 +47,10 @@ alCambiar(() => { clearTimeout(esperaSolo); if (doc.sucio && seGuardaSolo()) esp
 export const cuandoSale = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\.(?=,)/, '');
 /* ───────── lista de supuestos (al entrar y en «Abrir») ───────── */
 /* Enseñarlo u ocultarlo en la portada de la web, sin pasar por «Menú de inicio» */
+/* El que está abierto: que no salga en el menú de la web, aunque se publique */
+export async function ocultarAbierto(si) {
+    try { await ensenarEnLaWeb({ archivo: nombreDe(doc.ruta), titulo: doc.datos.config.titulo || nombreDe(doc.ruta) }, !si); doc.oculto = si; avisarDoc('estado'); return true; } catch (e) { fallo('No se ha podido cambiar', e); return false; }
+}
 async function ensenarEnLaWeb(x, si) {
     const r = await py.llamar('menu_ocultar', { archivo: x.archivo, oculto: !si }); await proyecto.recoger(r.cambios); x.oculto = !si; avisarDoc('estado');
     estado('«' + x.titulo + '» ' + (si ? 'saldrá' : 'dejará de salir') + ' en el menú de la web. ' + proyecto.comoSale());

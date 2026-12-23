@@ -6,7 +6,7 @@ import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import { doc, avisar as avisarDoc } from './documento.js';
 import * as api from './api.js';
-import { guardar, nombreDe, abrir, cuandoSale } from './archivo.js';
+import { guardar, nombreDe, abrir, cuandoSale, ocultarAbierto } from './archivo.js';
 import { rapido } from './aspecto.js';
 
 const DE_SUPUESTO = /^supuestos\/[^/]+\.html$/, TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
@@ -58,12 +58,16 @@ async function cerrarTomados(rutas) {
     }
     prefs.poner('tomados', siguen); return cerrados;
 }
+/* ¿El abierto está en la web igual de visible u oculto que aquí? Si no, el menú tiene que ir con él */
+async function comoEnLaWeb(destino) {
+    const m = destino.archivos[proyecto.MENU], linea = m && (await proyecto.textoDe(m[0])).split('\n').find(x => x.includes('"archivo": "' + nombreDe(doc.ruta) + '"')); return !linea || /"oculto":\s*true/.test(linea) === !!doc.oculto;
+}
 async function aLaWeb(todo, repetido, solo) {
     cerrarNoticia(); if (!proyecto.p.locales.size) return estado('No hay nada que publicar: está todo publicado.');
     const r = await ocupado('Publicando…', async decir => {
         const destino = await proyecto.mirar(proyecto.p.principal), filas = proyecto.pendientes(destino).filter(f => !f.ya), mias = filas.filter(f => proyecto.estadoDe(f.ruta) === 'pendiente' && (!solo || solo.includes(f.ruta))); if (!mias.length) return { elegir: true };
         const este = !todo && mias.find(f => f.ruta === doc.ruta), va = f => rutas.includes(f.ruta); let rutas = proyecto.conImagenes(mias.map(f => f.ruta).filter(x => !este || x === doc.ruta || !/^supuestos\//.test(x)), filas);
-        const menuDeOtro = () => rutas.includes(proyecto.MENU) && filas.some(f => DE_SUPUESTO.test(f.ruta) && f.tipo !== 'modificado' && !va(f)); if (este && este.tipo === 'modificado' && menuDeOtro()) rutas = rutas.filter(x => x !== proyecto.MENU);
+        const menuDeOtro = () => rutas.includes(proyecto.MENU) && filas.some(f => DE_SUPUESTO.test(f.ruta) && f.tipo !== 'modificado' && !va(f)); if (este && este.tipo === 'modificado' && menuDeOtro() && await comoEnLaWeb(destino)) rutas = rutas.filter(x => x !== proyecto.MENU);
         if (filas.some(f => f.choca && va(f)) || menuDeOtro()) return { elegir: true };
         const malos = await gravesDe(rutas); if (malos.length) return { malos };
         const l = filas.filter(va); try { return { rutas, hecho: await proyecto.publicar({ destino, rutas, mensaje: sugerir(l), subirVersion: prefs.leer('subirVersion', true), avance: decir }) }; } catch (e) { if (e.codigo === 'ha_cambiado' && !repetido) return { otraVez: true }; throw e; }
@@ -84,7 +88,7 @@ export async function elegirYPublicar() {
     const version = casilla('Subir el número de versión (quien tenga la web instalada verá el aviso de «Actualizar»)', prefs.leer('subirVersion', true), v => prefs.poner('subirVersion', v));
     const radios = h('div.opciones', { role: 'radiogroup', 'aria-label': 'Dónde' }, destinos.map(d => h('label.casilla.dos-lineas', h('input', { type: 'radio', name: 'destino', checked: d.clave === clave, disabled: !!d.apagado, onchange: () => { clave = d.clave; rotular(); mirar(); } }), h('span', h('b', TEXTO[d.clave](d.rama)[0]), h('small', TEXTO[d.clave](d.rama)[1])))));
     const bPublicar = boton('', () => subir(), { clase: 'principal' }), rotular = () => { bPublicar.textContent = manda ? VERBO : clave === 'principal' ? 'Publicar en la web' : clave === 'hora' ? 'Programar' : 'Dejar para revisar'; cuando.hidden = clave !== 'hora'; }; rotular();
-    const v = ventana({ titulo: VERBO, ancho: 'ancha', cuerpo: [h('h3', manda ? '¿A quién?' : '¿Dónde?'), radios, cuando, h('h3', 'Archivos'), lista, aviso, manda ? campo({ titulo: 'Mensaje (qué has cambiado)', control: mensaje }) : h('details', h('summary', 'Más opciones'), h('div.parte', campo({ titulo: 'Qué has cambiado (queda en el historial)', control: mensaje }), version))], botones: [{ texto: 'Cerrar', valor: null }, bPublicar] });
+    const v = ventana({ titulo: VERBO, ancho: 'ancha', cuerpo: [h('h3', manda ? '¿A quién?' : '¿Dónde?'), radios, cuando, doc.ruta && doc.oculto !== null && casilla(h('span', h('b', 'Dejarlo oculto'), h('small', ' «' + (doc.datos.config.titulo || nombreDe(doc.ruta)) + '» no saldrá en el menú de la web. Se abre con su enlace.')), doc.oculto, async (si, el) => { if (!await ocultarAbierto(si)) el.checked = !si; await mirar(); }), h('h3', 'Archivos'), lista, aviso, manda ? campo({ titulo: 'Mensaje (qué has cambiado)', control: mensaje }) : h('details', h('summary', 'Más opciones'), h('div.parte', campo({ titulo: 'Qué has cambiado (queda en el historial)', control: mensaje }), version))], botones: [{ texto: 'Cerrar', valor: null }, bPublicar] });
 
     async function mirar() {
         const yo = ++turno; bPublicar.disabled = true; aviso.textContent = manda ? 'Mirando qué has enviado ya…' : 'Mirando si ha cambiado algo…'; aviso.className = 'menudo';
@@ -145,6 +149,6 @@ function hecho(r, clave, rutas, cerrados = []) {
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const n = r.version ? ' Versión ' + r.version.despues + '.' : ''; if (clave !== 'principal') return noticia('Guardado para revisar en la rama «' + r.rama + '».' + n + ' ' + luego(), [h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub')]);
     const l = rutas.filter(x => DE_SUPUESTO.test(x)), que = l.length === 1 ? '«' + (l[0] === doc.ruta ? doc.datos.config.titulo || nombre(l[0]) : nombre(l[0])) + '»' : l.length ? l.length + ' supuestos' : nombre(rutas[0]), quedan = cuantos();
-    noticia([h('b', 'Publicado: ' + que + '.'), ' Se ve en la web en uno o dos minutos.' + n + (cerrados.length ? ' Lo de ' + cerrados.join(' y ') + ' ya no sale en «Editores».' : '')], [boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
+    noticia([h('b', 'Publicado: ' + que + '.'), (l.length === 1 && l[0] === doc.ruta && doc.oculto ? ' Está oculto: no sale en el menú de la web, solo se abre con su enlace.' : ' Se ve en la web en uno o dos minutos.') + n + (cerrados.length ? ' Lo de ' + cerrados.join(' y ') + ' ya no sale en «Editores».' : '')], [boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
         rapido() && boton('Cerrar y volver a la web', () => close(), { clase: 'principal' })]);      // venía de la web a arreglar una pregunta: se vuelve allí
 }
