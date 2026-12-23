@@ -1007,6 +1007,26 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertFalse(estilo._cierre("Los párrafos a), b) y 305.2.b) LGSS (art. 172.a) LGSS). «Sí» ¿no?"))
         self.assertTrue(estilo._cierre("La empresa «Uno S.L"))
 
+    def test_titulos_en_mayusculas(self):
+        import estilo
+        titulo, bloque = "PARTE II. LA IT DE CRISTINA Y LA SEGURIDAD SOCIAL", self.d["bloques"][0]["titulo"]
+        self.d["config"]["titulo"] = titulo
+        self.d["preguntas"][0]["q"] = "¿Qué cobra la trabajadora, Cristina, segun la ley?"
+        mia = lambda: [x for x in llamar("repaso_estilo", datos=self.d)["hallazgos"] if x["regla"] == "mayusculas" and x["ruta"] == ["config", "titulo"]]   # noqa: E731
+        self.assertEqual([(x["antes"], x["despues"]) for x in mia()], [(titulo, "Parte II. La IT de Cristina y la Seguridad Social")])
+        self.op("corregir_estilo", solo=[[["preguntas", 0, "q"], "tildes"]])
+        self.assertEqual(self.d["config"]["titulo"], titulo)            # sin aceptarlo no se toca
+        self.op("corregir_estilo", solo=[[["config", "titulo"], "mayusculas"]])
+        self.assertEqual((self.d["config"]["titulo"], self.d["bloques"][0]["titulo"]), ("Parte II. La IT de Cristina y la Seguridad Social", bloque))
+        self.assertEqual(mia(), [])
+        self.assertEqual(estilo._normal("TEMA 3 INICIAL A · ALTAS Y BAJAS. EL RD 84/1996", {}), "Tema 3 inicial A · Altas y bajas. El RD 84/1996")
+        self.assertFalse(estilo._en_mayusculas("SUPUESTO 1 Inicial") or estilo._en_mayusculas("IT 1"))
+
+    def test_lista_con_preguntas_y_fecha(self):
+        l = {s["archivo"]: s for s in llamar("supuestos")}
+        self.assertTrue(all(isinstance(s["preguntas"], str) and isinstance(s["publicado"], str) for s in l.values()))
+        self.assertEqual((l["supuesto_1"]["preguntas"], l["supuesto_1"]["publicado"], l["supuesto_tema7"]["publicado"]), ("15", "", "2026-12-16"))
+
     def test_repartir_correctas(self):
         for q in self.d["preguntas"]:
             q.update(correctas=[0], c=0, multiple=False, law="Art. 5 LGSS", tip="")

@@ -4,10 +4,11 @@ REPASO DE ESTILO  (sin ventana)
 ═══════════════════════════════
 Lo que se escapa al escribir y no es un error de datos: espacios de más, comillas de tres clases, tildes que
 faltan, palabras repetidas, respuestas con punto y sin punto, signos sin cerrar y la correcta que se adivina
-por ser mucho más larga. Lo usa el editor de la web (puente_herramientas.py).
+por ser mucho más larga; y los títulos escritos todo en mayúsculas. Lo usa el editor de la web (puente_herramientas.py).
 
     revisar(datos)         →  [{ruta, donde, regla, antes, despues}]     «despues» es None si hay que arreglarlo a mano
     corregir(datos, solo)  →  cuántos textos ha cambiado                 solo: [[ruta, regla]…] o None (todo)
+    Los títulos en mayúsculas los propone, pero el editor no los marca: hay que mirar que los nombres queden bien.
 
 Solo se toca el texto que se lee: las etiquetas HTML se quedan como están.
 """
@@ -17,7 +18,7 @@ from herramientas_datos import RE_TAG, poner_en, sitios
 
 REGLAS = {"espacios": "Espacios de más", "comillas": "Comillas «españolas»", "tildes": "Tildes que faltan",
           "repetidas": "Palabras repetidas", "punto": "Unas respuestas con punto final y otras sin él",
-          "cierre": "Signos sin abrir o sin cerrar", "larga": "La correcta se adivina: es mucho más larga"}
+          "mayusculas": "Títulos todo en mayúsculas", "cierre": "Signos sin abrir o sin cerrar", "larga": "La correcta se adivina: es mucho más larga"}
 A_MANO = ("cierre", "larga")
 
 _TILDES = {}
@@ -124,6 +125,62 @@ def _puntos(datos):
     return res
 
 
+# ── títulos todo en mayúsculas ──
+# Lo que sigue en mayúsculas: siglas que se leen como una palabra, números romanos, lo que no tiene vocales (LGSS, RD…) y una
+# letra suelta al final («Parte B»). Lo demás se escribe como en el resto del supuesto: «Alcántara», «Seguridad Social».
+_SIGLAS = set("IT IP IPA IPT IPP GI IMV BOE SEPE INSS TGSS ITSS IMSERSO ISM TRLGSS LGSS LISOS LEC LECO LPAC LRJS ET EBEP TREBEP CE RETA REA "
+              "SETA AT EP ERE ERTE FOGASA MEI SMI IPREM IPC IRPF IVA CNAE CCC NAF DNI NIE NIF UE EEE ETT MUFACE ISFAS MUGEJU SOVI TS TC".split())
+
+
+def _en_mayusculas(html):
+    letras = [c for c in RE_TAG.sub("", html) if c.isalpha()]
+    return len(letras) > 3 and all(c.isupper() for c in letras)
+
+
+def _como_se_escribe(datos):
+    """{palabra en minúsculas: «Alcántara»} con las que, en mitad de una frase, van siempre con mayúscula."""
+    propias, corrientes = {}, set()
+    for _ruta, _donde, t in sitios(datos):
+        t = RE_TAG.sub("", t or "")
+        if _en_mayusculas(t):
+            continue
+        for m in _PALABRA.finditer(t):
+            p = m.group(0)
+            if p[0].islower():
+                corrientes.add(p)
+            elif re.search(r"[\w,;] $", t[max(0, m.start() - 2):m.start()]):
+                propias.setdefault(p.lower(), p)
+    return {k: v for k, v in propias.items() if k not in corrientes and len(k) > 1}
+
+
+def _normal(html, propias):
+    empieza = True
+
+    def palabra(m):
+        nonlocal empieza
+        p, min_, antes, sigue = m.group(0), m.group(0).lower(), m.string[:m.start()].rstrip(), m.string[m.end():]
+        inicio = empieza or antes[-1:] in (".", "·", "?", "!", "|", "—")
+        empieza = False
+        if len(p) == 1 and min_ in "aeouy" and re.match(r"\s+\w", sigue):
+            q = min_
+        elif len(p) == 1 or p in _SIGLAS or re.fullmatch(r"[IVX]+", p) or not re.search(r"[AEIOUÁÉÍÓÚÜY]", p):
+            return p
+        else:
+            q = propias.get(min_, min_)
+        # «seguridad social» es corriente en «altas a la Seguridad Social»: se mira la pareja
+        if min_ == "seguridad" and re.match(r"\s+SOCIAL\b", sigue) or min_ == "social" and antes.endswith("SEGURIDAD"):
+            q = min_.capitalize()
+        return q[0].upper() + q[1:] if inicio else q
+    return _en_lo_visible(html, lambda t: _PALABRA.sub(palabra, t))
+
+
+def _mayusculas(datos):
+    """{ruta del título: cómo queda} de los que están escritos todo en mayúsculas."""
+    l = [(ruta, t) for ruta, _donde, t in sitios(datos) if t and ruta[-1] in ("titulo", "title") and _en_mayusculas(t)]
+    propias = _como_se_escribe(datos) if l else {}
+    return {ruta: n for ruta, t in l for n in [_normal(t, propias)] if n != t}
+
+
 _LETRA = re.compile(r"(?:^|[\s.,;:«“/(-])\w{1,3}[.ºª]{0,2}\)")         # «a)», «1.º)», «147.2.c)»: puede cerrar un paréntesis o no
 
 
@@ -154,7 +211,7 @@ def _trozo(antes, despues):
 
 def revisar(datos):
     res = []
-    puntos = _puntos(datos)
+    puntos, titulos = _puntos(datos), _mayusculas(datos)
     for ruta, donde, texto in sitios(datos):
         if not texto or ruta[-1] in ("date", "ref"):
             continue
@@ -167,6 +224,8 @@ def revisar(datos):
             plano = RE_TAG.sub("", texto).rstrip()
             res.append({"ruta": list(ruta), "donde": donde, "regla": "punto", "antes": "…" + plano[-40:],
                         "despues": "…" + RE_TAG.sub("", puntos[ruta]).rstrip()[-41:]})
+        if ruta in titulos:
+            res.append({"ruta": list(ruta), "donde": donde, "regla": "mayusculas", "antes": RE_TAG.sub("", texto), "despues": RE_TAG.sub("", titulos[ruta])})
         if _cierre(texto):
             res.append({"ruta": list(ruta), "donde": donde, "regla": "cierre", "antes": RE_TAG.sub("", texto)[:140], "despues": None})
     for n, q in enumerate(datos["preguntas"]):
@@ -192,8 +251,9 @@ def corregir(datos, solo=None):
         if nuevo != texto:
             poner_en(datos, ruta, nuevo)
             n += 1
-    for ruta, nuevo in _puntos(datos).items():
-        if vale(ruta, "punto"):
-            poner_en(datos, ruta, nuevo)
-            n += 1
+    for regla, arreglo in (("punto", _puntos), ("mayusculas", _mayusculas)):
+        for ruta, nuevo in arreglo(datos).items():
+            if vale(ruta, regla):
+                poner_en(datos, ruta, nuevo)
+                n += 1
     return n

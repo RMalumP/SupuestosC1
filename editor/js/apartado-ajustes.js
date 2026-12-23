@@ -97,5 +97,5 @@ export function pintar() {
     const esta = partes[doc.sel.ajustes] ? doc.sel.ajustes : 'opciones', otros = cambiados(); doc.sel.ajustes = esta;
     const caja = h('div.lista.sin-marco', { role: 'listbox', 'aria-label': 'Ajustes', tabindex: '0' }, PARTES.map(([k, t]) => filaDe({ elegida: k === esta, al: () => { irA(k); avisar('todo'); }, hijos: [h('span.crece.entero', t), otros[k] && h('span.menudo', 'cambiado')] })));
     caja.addEventListener('keydown', ev => { if ((ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') || ev.altKey) return; ev.preventDefault(); const f = paso(ev.key === 'ArrowDown' ? 1 : -1); if (f) f(); });
-    return { lista: [h('p.menudo', 'Vienen puestos de la plantilla: normalmente no hace falta tocar nada.'), caja], ficha: [h('h2.titulo-ficha', PARTES.find(p => p[0] === esta)[1]), partes[esta]()] };
+    return { lista: [h('p.menudo', 'Vienen puestos de la plantilla: normalmente no hace falta tocar nada.'), caja], ficha: [h('div.cab-ficha', h('h2.titulo-ficha', PARTES.find(p => p[0] === esta)[1])), partes[esta]()] };
 }

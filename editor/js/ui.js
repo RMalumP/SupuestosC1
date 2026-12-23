@@ -136,7 +136,7 @@ export function menu(b, filas, opciones) {
     if (opciones && opciones.sinFoco) el.addEventListener('pointerdown', e => e.preventDefault());
     (b.closest('dialog') || document.body).append(el);
     function colocar() {
-        const r = b.getBoundingClientRect(), w = el.offsetWidth, a = el.offsetHeight;
+        el.style.left = 0; const r = b.getBoundingClientRect(), w = el.offsetWidth, a = el.offsetHeight;
         el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
         el.style.top = (r.bottom + a + 8 > innerHeight && r.top > a + 8 ? r.top - a - 4 : Math.min(r.bottom + 4, Math.max(8, innerHeight - a - 8))) + 'px';
     }

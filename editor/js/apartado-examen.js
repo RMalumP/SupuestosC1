@@ -43,7 +43,7 @@ function delExamen() {
         return campo({ titulo, tecnico, html, ayuda, control, clase: ['minutos', 'aptoPorcentaje'].includes(clave) ? 'medio' : '' });
     });
     const de = k => campos[def.camposConfig.findIndex(x => x[0] === k)], cabecera = ['logo', 'logoAlt', 'organismo'];
-    return [h('h2.titulo-ficha', 'Datos del examen'),
+    return [h('div.cab-ficha', h('h2.titulo-ficha', 'Datos del examen')),
         grupo('Título y corrección', h('div.rejilla', def.camposConfig.map(x => x[0]).filter(k => !cabecera.includes(k)).map(de),
             campo({
                 titulo: 'Respuestas que salen en cada pregunta', tecnico: 'config.respuestas', html: 'nº de <div class="option">',

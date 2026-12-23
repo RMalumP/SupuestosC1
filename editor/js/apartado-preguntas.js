@@ -224,15 +224,19 @@ export function pintar() {
     }
     const cajaL = new Caja({ valor: p.law, etiqueta: 'Motivación legal', vacio: 'Artículo y motivo por el que es la correcta', campo: 'law', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.law = v; tocar(); clearTimeout(esperaBoe); esperaBoe = setTimeout(mirarBoe, 700); } });
     const cajaT = new Caja({ valor: p.tip, etiqueta: 'Consejo o matiz práctico', vacio: 'Sale en un recuadro verde con 💡, debajo de la motivación', campo: 'tip', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.tip = v; tocar(); } });
-    const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), bConsejo = boton('＋ Consejo', () => { consejo.hidden = false; bConsejo.hidden = true; cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
+    const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), abrirConsejo = () => { consejo.hidden = false; bConsejo.hidden = true; }, bConsejo = boton('＋ Consejo', () => { abrirConsejo(); cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
 
+    /* Siempre a la vista: lleva a cada parte y, en el ordenador, deja el cursor en su casilla (en el móvil saldría el teclado) */
+    const aParte = (el, caja) => { if (el === consejo) abrirConsejo(); el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (!matchMedia('(max-width: 859px)').matches) (caja || el.querySelector('.caja').caja).enfocar(true); };
+    const motivacion = h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, panelBoe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })));
+    const indice = h('nav.indice', { 'aria-label': 'Partes de la pregunta' }, [['Pregunta', cajaQ.nodo, cajaQ], ['Respuestas', filas], ['Motivación', motivacion, cajaL], ['Consejo', consejo, cajaT]].map(([t, el, caja]) => boton(t, () => aParte(el, caja))));
     const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Versiones de esta pregunta…', apagado: !doc.ruta, al: () => historia(i) }, { texto: 'Guardar como plantilla…', al: () => guardarPlantilla('pregunta', i) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
     const ficha = [
         h('div.cab-ficha', h('h2.titulo-ficha', 'Pregunta ' + (i + 1), h('small', ' de ' + total())), barra(), h('div.botones', boton('‹', () => paso(-1), { clase: 'b-icono solo-ancho', disabled: i === 0, 'aria-label': 'Anterior', title: 'Anterior  ·  Alt+RePág', 'data-foco': 'anterior' }), boton('›', () => paso(1), { clase: 'b-icono solo-ancho', disabled: i === total() - 1, 'aria-label': 'Siguiente', title: 'Siguiente  ·  Ctrl+Intro', 'data-foco': 'siguiente' }), masDe)),
-        problemas, avisosDe, caso, fichitas, panel,
+        indice, problemas, avisosDe, caso, fichitas, panel,
         h('section.grupo.hoja', cajaQ.nodo, fotosQ, filas, correcta, aciertos,
             h('div.fila.bajo-respuestas', mas, boton('＋ Imagen', () => fotosQ.elegir(), { clase: 'enlace' }), casilla('Varias correctas', p.multiple, v => { p.multiple = v; if (!v) ponerCorrectas(p.correctas.slice(0, 1)); pintarRespuestas(); tocar(); }, { title: 'Respuesta múltiple: hay que marcar todas las que procedan, y solo cuenta si se aciertan todas' }), cuantasSalen, aviso)),
-        h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, panelBoe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })))
+        motivacion
     ];
     if (alCargar) { const f = alCargar; alCargar = null; requestAnimationFrame(() => requestAnimationFrame(f)); }
     return { lista: izq, ficha };
