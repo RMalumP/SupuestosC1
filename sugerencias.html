@@ -278,9 +278,11 @@
         var t = texto.value.trim(); if (!t) { decir('Escribe algo antes de enviar.', true); texto.focus(); return; }
         if (!acepto.checked) { decir('Tienes que aceptar la política de privacidad.', true); acepto.focus(); return; }
         var f = new URLSearchParams(); f.append(c.nombre, nombre.value.trim() || anon); f.append(c.texto, t);
+        var id = 'S' + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+        if (c.id) f.append(c.id, id); if (c.privacidad) f.append(c.privacidad, C.valorPrivacidad || 'Si');
         boton.disabled = true; decir('Enviando…');
         fetch(C.formUrl, { method: 'POST', mode: 'no-cors', body: f })
-            .then(function () { texto.value = ''; decir('¡Enviado! Gracias.'); })
+            .then(function () { texto.value = ''; decir('¡Enviado! Gracias. Tu número de identificación es ' + id + ': guárdalo si quieres preguntar por ella.'); })
             .catch(function () { decir('No se ha podido enviar. Mira la conexión y vuelve a probar.', true); })
             .then(function () { boton.disabled = false; });
     });

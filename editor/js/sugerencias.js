@@ -15,8 +15,8 @@ function leerHoja() {        // gviz por JSONP: la hoja es pública para lectura
         const t = setTimeout(() => { fin(); mal(new Error('La hoja no contesta.')); }, 20000);
         window[cb] = r => { clearTimeout(t); fin(); if (!r || r.status !== 'ok') return mal(new Error('No se puede leer la pestaña «' + HOJA.nombre + '».'));
             const c = r.table.cols.map(x => (x.label || '').toLowerCase()), i = k => c.findIndex(x => x.includes(k)), v = (f, j) => j < 0 || !f.c || !f.c[j] ? '' : String(f.c[j].f || f.c[j].v || '');
-            const [fe, no, te] = [i('marca'), i('nombre'), i('sugerencia')];
-            bien(r.table.rows.map(f => { const x = { fecha: v(f, fe), nombre: v(f, no) || 'Anónimo', texto: v(f, te) }; x.clave = huella(x.fecha + '|' + x.texto); return x; }).filter(x => x.texto).reverse()); };
+            const [fe, no, te, ide] = [i('marca'), i('nombre'), i('sugerencia'), i('numero')];
+            bien(r.table.rows.map(f => { const x = { fecha: v(f, fe), nombre: v(f, no) || 'Anónimo', texto: v(f, te), id: v(f, ide) }; x.clave = huella(x.fecha + '|' + x.texto); return x; }).filter(x => x.texto).reverse()); };
         s.onerror = () => { clearTimeout(t); fin(); mal(new Error('Sin conexión con Google.')); };
         s.src = 'https://docs.google.com/spreadsheets/d/' + HOJA.id + '/gviz/tq?sheet=' + encodeURIComponent(HOJA.nombre) + '&headers=1&tqx=responseHandler:' + cb;
         document.head.appendChild(s);
@@ -38,7 +38,7 @@ export async function sugerencias() {
     }
     function ficha() {
         const x = elegida; if (!x) return vaciar(der, h('p.vacio', 'Nada que enseñar.')); const e = de(x), nota = (estados()[x.clave] || {}).nota;
-        vaciar(der, h('div.fila', h('span.chip', { clase: e === 'hecha' ? 'subido' : e === 'nueva' ? 'pendiente' : '' }, e), h('span.menudo', x.fecha + '  ·  ' + x.nombre)),
+        vaciar(der, h('div.fila', h('span.chip', { clase: e === 'hecha' ? 'subido' : e === 'nueva' ? 'pendiente' : '' }, e), h('span.menudo', x.fecha + '  ·  ' + x.nombre + (x.id ? '  ·  n.º ' + x.id : ''))),
             h('p', { style: 'white-space: pre-wrap' }, x.texto), nota && h('div', h('span.titulo-campo.menudo', 'Nota'), h('p', nota)),
             h('div.botones', ESTADOS.map(k => boton(MARCA[k] + ' ' + k[0].toUpperCase() + k.slice(1), () => poner({ estado: k }), { clase: k === e ? 'puesto' : '', 'aria-pressed': String(k === e) })),
                 boton(nota ? 'Cambiar nota…' : 'Poner nota…', async () => { const t = await pedir('Nota', 'Solo se guarda en este navegador.', nota || ''); if (t !== null) poner({ nota: t }); })));
