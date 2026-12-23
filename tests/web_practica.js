@@ -117,6 +117,23 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
         return (chip === '3 nuevas' && t.length === 3 && partes === 'que citan los supuestos' && !t.some(x => /sin citar|otra parte/.test(x)) && !/LIRPF/.test(de) && /Pendiente de consolidar/.test(de)) || { chip, t };
     });
 
+    await caso('novedades: «desde el día» junta las de antes, se busca, y el antes y el ahora de un artículo sale marcado', async () => {
+        const c = await contexto(), L = 'BOE-A-2015-11724', una = (titulo, fecha) => ({ titulo, fecha, vigor: fecha, cambia: [{ norma: L, sigla: 'CE', dice: 'Se modifica el art. 69.3', arts: [['a69', 'Artículo 69', fecha, '69', 0]] }] });
+        const pon = (archivo, nombre, x) => c.route('**/datos/' + archivo + '.js', r => { r.fulfill({ contentType: 'text/javascript', body: 'self.' + nombre + ' = ' + JSON.stringify(x) + ';' }); });
+        await pon('boe-datos', 'SUPC1_BOE', { mirado: '2026-12-01', desde: '20260601', citadas: {}, novedades: { 'BOE-A-2026-9': una('De junio', '20260610') } });
+        await pon('boe-anteriores', 'SUPC1_BOE_ANTES', { novedades: { 'BOE-A-2026-1': una('Senado', '20260520'), 'BOE-A-2025-1': una('Vieja', '20250301') } });
+        const v = (pub, txt) => '<version id_norma="' + L + '" fecha_publicacion="' + pub + '" fecha_vigencia="' + pub + '"><p class="parrafo">' + txt + '</p></version>';
+        await c.route('https://www.boe.es/datosabiertos/**', r => r.fulfill({ contentType: 'application/xml', headers: { 'Access-Control-Allow-Origin': '*' }, body: '<response><data><bloque id="a69">' + v('19781229', 'Uno a Ibiza-Formentera.') + v('20260520', 'Uno a Ibiza, uno a Formentera.') + v('20260610', 'Uno a Ibiza, uno a Formentera y Cabrera.<script>alert(1)</script>') + '</bloque></data></response>' }));
+        const p = await nueva('novedades.html', c); await p.waitForSelector('.nov'); const ver = () => p.$$eval('.nov h3', l => l.map(x => x.textContent).join());
+        await p.fill('#nov-desde', '2026-05-01'); await p.dispatchEvent('#nov-desde', 'change'); const desde = await ver();
+        await p.fill('#nov-buscar', 'senado'); await p.waitForTimeout(300); const buscada = await ver(); await p.fill('#nov-buscar', ''); await p.waitForTimeout(300);
+        await p.locator('.nov', { hasText: 'Senado' }).locator('.nov-ver').click(); await p.waitForSelector('.nov-diff ins'); const conDesde = await p.$eval('.nov-diff-texto', e => e.innerHTML);
+        await p.click('.nov-quitar'); await p.click('.nov-epoca >> text=Antes, en 2026'); await p.click('.nov-ver'); await p.waitForSelector('.nov-diff del'); const sola = await p.$eval('.nov-diff-texto', e => e.innerHTML); await c.close();
+        const g = await (async () => { const c2 = await contexto(); await c2.route('**/datos/boe-datos.js', r => r.fulfill({ contentType: 'text/javascript', body: 'self.SUPC1_BOE = ' + JSON.stringify({ mirado: '2026-12-01', desde: '20260601', partes: 'especifica', fuera: ['BOE-A-1978-31229'], citadas: {}, novedades: { 'BOE-A-2026-8': { titulo: 'De la CE', fecha: '20260611', cambia: [{ norma: 'BOE-A-1978-31229', sigla: 'CE', arts: [] }] }, 'BOE-A-2026-9': una('De la LGSS', '20260610') } }) + ';' }));
+            const q = await nueva('novedades.html', c2); await q.waitForSelector('.nov'); const ve = () => q.$$eval('.nov h3', l => l.map(x => x.textContent).join()), esp = await ve(); await q.click('.nov-parte-b >> text=General'); const gen = await ve(); await q.click('.nov-parte-b >> text=Las dos'); const dos = await ve(); await c2.close(); return esp + '|' + gen + '|' + dos; })();
+        return (g === 'De la LGSS|De la CE|De la CE,De la LGSS' && desde === 'De junio,Senado' && buscada === 'Senado' && /<del>/.test(conDesde) && /Cabrera/.test(conDesde) && !/script/.test(conDesde) && /<del>/.test(sola) && !/Cabrera/.test(sola)) || { g, desde, buscada, conDesde, sola };
+    });
+
     /* ── la ley ha cambiado después de la fecha del supuesto ── */
     await caso('ley cambiada: una línea al corregir, no antes; sin lo que aún no vale ni lo revisado', async () => {
         const c = await contexto(), L = 'BOE-A-2015-11724', a = (n, desde) => ['a' + n, 'Artículo ' + n, desde, String(n), 1];
