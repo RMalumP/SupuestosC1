@@ -46,7 +46,16 @@ alCambiar(() => { clearTimeout(esperaSolo); if (doc.sucio && seGuardaSolo()) esp
 
 export const cuandoSale = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\.(?=,)/, '');
 /* ───────── lista de supuestos (al entrar y en «Abrir») ───────── */
+/* Lo de su tarjeta del menú. Las preguntas se cuentan de verdad en cuanto «Pendiente» ha mirado todos los supuestos */
+function datosDe(x) {
+    const y = pendiente.de(x.ruta), n = y ? y.preguntas : +x.preguntas, d = /^\d{4}-\d\d-\d\d$/.test(x.publicado) && new Date(x.publicado + 'T12:00');
+    return [x.ref, n && n + (n === 1 ? ' pregunta' : ' preguntas'), d && 'publicado el ' + d.toLocaleDateString('es-ES', Object.assign({ day: 'numeric', month: 'short' }, d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }))].filter(Boolean).join(' · ');
+}
 /* Enseñarlo u ocultarlo en la portada de la web, sin pasar por «Menú de inicio» */
+/* El que está abierto: que no salga en el menú de la web, aunque se publique */
+export async function ocultarAbierto(si) {
+    try { await ensenarEnLaWeb({ archivo: nombreDe(doc.ruta), titulo: doc.datos.config.titulo || nombreDe(doc.ruta) }, !si); doc.oculto = si; avisarDoc('estado'); return true; } catch (e) { fallo('No se ha podido cambiar', e); return false; }
+}
 async function ensenarEnLaWeb(x, si) {
     const r = await py.llamar('menu_ocultar', { archivo: x.archivo, oculto: !si }); await proyecto.recoger(r.cambios); x.oculto = !si; avisarDoc('estado');
     estado('«' + x.titulo + '» ' + (si ? 'saldrá' : 'dejará de salir') + ' en el menú de la web. ' + proyecto.comoSale());
@@ -66,14 +75,14 @@ export async function lista(alElegir, alBuscar) {
         vaciar(sitio, nuevo && !t.length && h('section', h('h3', 'Sin guardar'), h('button.tarjeta', { type: 'button', onclick: () => alElegir(null, nuevo) }, h('b', nuevo.datos.config.titulo || 'Supuesto nuevo'), h('span.menudo', 'Borrador del ' + cuando(nuevo.t)))),
             [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
                 const e = proyecto.estadoDe(x.ruta);
-                return h('div.con-fijar', h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), x.ref && h('span.menudo', x.ref),
+                return h('div.con-fijar', h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), h('span.menudo', datosDe(x)),
                     h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), e === 'programado' && h('span.chip.subido', 'sale el ' + cuandoSale(proyecto.programadoDe(x.ruta).cuando)), pendiente.etiquetas(x.ruta))),
-                    alBuscar && x.enMenu && boton(x.oculto ? 'Mostrar' : 'Ocultar', () => cambiarVista(x), { clase: 'ver-ocultar', 'data-ocultar': x.ruta, 'aria-label': (x.oculto ? 'Mostrar en la web «' : 'Ocultar en la web «') + x.titulo + '»', title: x.oculto ? 'Que salga en el menú de la web' : 'Que no salga en el menú de la web (se sigue abriendo con su enlace)' }),
+                    alBuscar && x.enMenu && boton(x.oculto ? 'Mostrar' : 'Ocultar', () => cambiarVista(x), { clase: 'ver-ocultar' + (x.oculto ? ' mostrar' : ''), 'data-ocultar': x.ruta, 'aria-label': (x.oculto ? 'Mostrar en la web «' : 'Ocultar en la web «') + x.titulo + '»', title: x.oculto ? 'Que salga en el menú de la web' : 'Que no salga en el menú de la web (se sigue abriendo con su enlace)' }),
                     boton(fijos.includes(x.ruta) ? '★' : '☆', () => fijar(x), { clase: 'fijar', 'data-fijar': x.ruta, 'aria-pressed': String(fijos.includes(x.ruta)), 'aria-label': (fijos.includes(x.ruta) ? 'Quitar de arriba «' : 'Fijar arriba «') + x.titulo + '»', title: fijos.includes(x.ruta) ? 'Quitar de arriba' : 'Fijar arriba' }));
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
     pintar('');
-    return Object.assign(h('div', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador' }), filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
+    return Object.assign(h('div.lista-supuestos', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador' }), filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
 }
 export async function ventanaAbrir() {
     if (!await soltar()) return;

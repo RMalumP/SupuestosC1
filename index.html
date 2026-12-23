@@ -239,7 +239,7 @@
     </style>
     <link rel="stylesheet" href="css/tema-menu.css">
 </head>
-<body data-instalar>
+<body data-instalar data-pagina="portada">
 
 <div class="hero">
     <div class="hero-inner">
@@ -256,7 +256,7 @@
 <div class="container">
 
     <!-- Guía plegable: el menú se genera desde supuestos-datos.js, pero este bloque es fijo y el editor no lo toca. -->
-    <details class="guia" id="guia-menu" open>
+    <details data-apartado="portada:guia" class="guia" id="guia-menu" open>
         <summary>💡 Cómo funciona esta app</summary>
         <ul>
             <li><strong>Mi estudio:</strong> reúne tus estadísticas, las preguntas falladas y marcadas y tus notas, para practicar solo lo que te falta.</li>
@@ -267,7 +267,7 @@
     </details>
 
     <!-- Preguntas falladas que tocan hoy (sale solo si hay alguna: app-menu.js) -->
-    <div class="repaso-hoy menu-hoy" id="menu-hoy" hidden>
+    <div data-apartado="portada:hoy" class="repaso-hoy menu-hoy" id="menu-hoy" hidden>
         <div><strong></strong><span>De las que has fallado en todos los supuestos.</span></div>
         <a class="btn-practicar" href="repaso.html?hoy">Repasar</a>
     </div>
@@ -296,9 +296,9 @@
         <span class="linea"></span>
     </div>
 
-    <div class="supuestos-grid">
+    <div class="supuestos-grid" data-sitio="portada:resultados-y-estudio">
 
-        <a class="supuesto-card" href="practicar.html">
+        <a data-apartado="portada:practicar" class="supuesto-card" href="practicar.html">
             <div class="exp-number">🎯</div>
             <h2>Practicar</h2>
             <span class="ref">REF: PRACTICAR</span>
@@ -306,7 +306,7 @@
             <div class="go">Ver →</div>
         </a>
 
-        <a class="supuesto-card" href="mi-estudio.html">
+        <a data-apartado="portada:estudio" class="supuesto-card" href="mi-estudio.html">
             <div class="exp-number">📈</div>
             <h2>Mi estudio</h2>
             <span class="ref">REF: MI-ESTUDIO</span>
@@ -314,7 +314,7 @@
             <div class="go">Ver →</div>
         </a>
 
-        <a class="supuesto-card" href="resultados/resultados.html">
+        <a data-apartado="portada:resultados" class="supuesto-card" href="resultados/resultados.html">
             <div class="exp-number">★</div>
             <h2>Ver resultados</h2>
             <span class="ref">REF: RESULTADOS</span>
@@ -322,11 +322,19 @@
             <div class="go">Ver →</div>
         </a>
 
-        <a class="supuesto-card" href="impugnaciones/impugnaciones.html">
+        <a data-apartado="portada:impugnaciones" class="supuesto-card" href="impugnaciones/impugnaciones.html">
             <div class="exp-number">⚑</div>
             <h2>Impugnaciones y foro</h2>
             <span class="ref">REF: IMPUGNACIONES</span>
             <div class="desc">Impugnaciones resueltas y un foro para comentarlas.</div>
+            <div class="go">Ver →</div>
+        </a>
+
+        <a data-apartado="portada:novedades" class="supuesto-card" href="novedades.html" id="tarjeta-novedades">
+            <div class="exp-number">§</div>
+            <h2>Novedades legislativas</h2>
+            <span class="ref">REF: NOVEDADES</span>
+            <div class="desc">Qué artículos han cambiado en el BOE de las leyes que se estudian.</div>
             <div class="go">Ver →</div>
         </a>
 
@@ -337,9 +345,9 @@
         <span class="linea"></span>
     </div>
 
-    <div class="supuestos-grid">
+    <div class="supuestos-grid" data-sitio="portada:otras-herramientas">
 
-        <a class="supuesto-card" href="https://rmalump.github.io/Calculadora-EXamen/basica/" target="_blank">
+        <a data-apartado="portada:calculadora" class="supuesto-card" href="https://rmalump.github.io/Calculadora-EXamen/basica/" target="_blank">
     <div class="exp-number">★</div>
     <h2>Calculadora básica</h2>
     <span class="ref">REF: CALCULADORA</span>
@@ -347,7 +355,7 @@
     <div class="go">Ver →</div>
 </a>
 
-        <a class="supuesto-card" href="calculadora/plazos/" target="_blank">
+        <a data-apartado="portada:plazos" class="supuesto-card" href="calculadora/plazos/" target="_blank">
     <div class="exp-number">★</div>
     <h2>Calculadora de plazos</h2>
     <span class="ref">REF: PLAZOS</span>
@@ -358,7 +366,7 @@
     </div>
     
     <footer>REALIZADO DESDE LA COMUNIDAD DE ECAP · NO RELACIONADO CON LA PLATAFORMA OFICIAL</footer>
-    <p class="enlace-privacidad"><a href="privacidad.html">Política de privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a> · <button type="button" class="btn-info" id="btn-info" aria-haspopup="dialog">Información</button><span id="instalar-item" hidden> · <button type="button" class="btn-info" id="btn-instalar">Instalar app</button></span></p>
+    <p class="enlace-privacidad"><a href="privacidad.html">Política de privacidad</a> · <a href="condiciones.html">Condiciones del servicio</a> · <span data-apartado="portada:novedades"><a href="novedades.html">Novedades legislativas</a> · </span><button type="button" class="btn-info" id="btn-info" aria-haspopup="dialog">Información</button><span id="instalar-item" hidden> · <button type="button" class="btn-info" id="btn-instalar">Instalar app</button></span></p>
 
     <div class="creditos-fondo" id="creditos" role="dialog" aria-modal="true" aria-labelledby="creditos-titulo" hidden>
         <div class="creditos-caja">
@@ -376,6 +384,7 @@
 </div>
 
 <script src="datos/supuestos-datos.js"></script>
+<script src="js/apartados.js"></script>
 <script src="config/version.js"></script>
 <script>(function () {
     var v = document.getElementById("version-app"), f = document.getElementById("creditos"), b = document.getElementById("btn-info");

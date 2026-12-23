@@ -12,6 +12,8 @@
        Igual que «_citados» de Py/puente_herramientas.py (la prueba compara los dos): si se cambia uno, el otro también. */
     var SUFIJO = '(?:\\s*(?:bis|ter|qu[aá]ter|quinquies|sexies|septies|octies))?', L = 'A-Za-zÀ-ÖØ-öø-ÿ0-9_';
     var limpia = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    // «sin_marcas» de Py/normas_enlaces.py: una cita con la numeración de la LGSS de 1994 cuenta como la del artículo de hoy
+    var deHoy = function (_, n) { return 'artículo' + (n.indexOf('-') < 0 ? '' : 's') + ' ' + n.replace(/-/g, ' y ') + ' LGSS'; };
     function buscador(normas) {
         var boe = {};
         (normas || []).forEach(function (n) { (n.siglas || []).forEach(function (s) { if (s && n.boe) boe[s] = n.boe; }); });
@@ -19,7 +21,7 @@
         var patron = siglas && new RegExp('(^|[^' + L + '])[Aa]rt(ículos?|s?\\.?)?\\.?\\s*(\\d(?:(?!(?<![' + L + '])art)[^;:]){0,45}?)(?<![' + L + '])(' + siglas + ')(?![' + L + '])', 'g');
         var articulo = new RegExp('(?:^|(,|(?<![' + L + '])(?:y|e|o|al?)(?![' + L + ']))\\s*)(\\d+)((?![' + L + '])' + SUFIJO + ')((?:\\.\\d+(?!\\d*\\/)|\\.?[a-zñ]\\)|\\.[a-zñ](?![' + L + ']))*)', 'gi');
         return function (texto) {
-            var res = [], vistos = {}, m, x, t = String(texto || '').replace(/<[^>]+>/g, '');
+            var res = [], vistos = {}, m, x, t = String(texto || '').replace(/<span class="lgss-(\d+(?:-\d+)*)">[\s\S]*?<\/span>/g, deHoy).replace(/<[^>]+>/g, '');
             if (!patron) return res;
             patron.lastIndex = 0;
             while ((m = patron.exec(t))) {
@@ -88,7 +90,22 @@
     P.temas = T.temas || [];
     P.temasActivos = T.activo === true;
     P.temasVisibles = P.temasActivos || S.get('ver-temas', false) === true;
-    P.nombreTema = function (id) { var t = P.temas.filter(function (x) { return x.id === id; })[0]; return t ? t.nombre : id; };
+    P.nombreTema = function (id) { var t = P.temas.filter(function (x) { return x.id === id; })[0]; return t ? P.numeroTema(id) + ' · ' + t.nombre : id; };
+    // «Tema 4», y «General 4» si es de la parte general: cada parte del programa empieza en el 1
+    P.temaGeneral = function (id) { return id.charAt(0) === 'G'; };
+    // Los temas del «Simulacro a medida»: de la parte específica, de la general o de las dos, según lo puesto en el editor
+    P.enSimulacro = function (id) { return T.simulacro === 'todas' || P.temaGeneral(id) === (T.simulacro === 'general'); };
+    P.numeroTema = function (id) { return (P.temaGeneral(id) ? 'General ' : 'Tema ') + id.slice(1); };
+    // Nivel de una pregunta: el del grupo del menú donde está su supuesto. Los exámenes oficiales no tienen
+    P.NIVELES = [['', 'Todos'], ['iniciales', 'Inicial'], ['avanzados', 'Avanzado']];
+    P.nivel = function (p) { var g = P.ficha(p.archivo).grupo; return g === 'iniciales' || g === 'avanzados' ? g : ''; };
+    P.deNivel = function (l, nivel) { return nivel ? l.filter(function (p) { return P.nivel(p) === nivel; }) : l; };
+    // Desplegable «Nivel»: → {l: etiqueta con el select dentro, s: el select}
+    P.elegirNivel = function (valor, al) {
+        var l = document.createElement('label'), s = document.createElement('select'); l.textContent = 'Nivel ';
+        P.NIVELES.forEach(function (n) { var o = document.createElement('option'); o.value = n[0]; o.textContent = n[1]; s.appendChild(o); });
+        s.value = valor; s.addEventListener('change', function () { al(s.value); }); l.appendChild(s); return { l: l, s: s };
+    };
     // Cómo ha ido la última vez con una pregunta: true, false o null si no se ha hecho
     var resp = {};
     P.ultima = function (p) {
@@ -113,7 +130,7 @@
             }
             var g = sid ? porClave[sid] : { teoria: teoria, l: [] }; if (!sid) grupos.push(g);
             var tag = P.plano(q.tag).replace(/^Pregunta\s+\d+\s*·?\s*/i, '');
-            g.l.push(Object.assign({}, q, { statementId: sid, bloqueId: op.porTipo && teoria ? 'T' : 'P', origen: p.archivo, numero: p.i + 1, titulo: d.config.titulo,
+            g.l.push(Object.assign({}, q, { statementId: sid, bloqueId: op.porTipo && teoria ? 'T' : 'P', origen: p.archivo, numero: p.i + 1, titulo: d.config.titulo, legislacion: d.config.ambito,
                 tag: (f.letra ? f.letra + ' · ' : '') + f.titulo + (tag && tag !== f.titulo ? ' · ' + tag : ''), imgs: img(q.imgs), imgsLaw: img(q.imgsLaw) }));
             segundos += 60 * (parseFloat(d.config.minutos) || 30) / Math.max(1, (d.preguntas || []).length);
         });

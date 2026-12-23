@@ -1063,6 +1063,11 @@
      caracteres, uno de los apodos. Los cambios se escriben al guardar la lista
      (el editor avisa al salir si quedan sin guardar). Si añades una norma, sube
      VERSION en config/version.js al publicar.
+     En los apodos cuentan las mayúsculas: «Ley 19/2021» y «ley 19/2021» son dos.
+     En el editor web, la misma ventana enseña abajo las que citan las preguntas por
+     su número y aún no están en la lista, para añadirlas de una en una o todas.
+     Los avisos dicen también si una cita parece mal escrita: «Orden PJC7297/2026»,
+     o un «RDL 1415/2004» que en realidad es un Real Decreto.
 
   TOTAL ABSOLUTO EN EL ENVÍO
      En la pestaña de envío hay un apartado «Enviar el TOTAL de todos los
@@ -1267,9 +1272,13 @@
      · Pulsar un aviso lleva a su pregunta.
      · El bloque, el enunciado, los hechos y la etiqueta de una pregunta están en una línea,
        encima; «Cambiar» los abre. «Leer» enseña el enunciado ahí mismo.
+     · «Pregunta · Respuestas · Motivación · Consejo», debajo del título, lleva a cada parte.
+     · Ctrl+K (Menú → «Buscar una orden…»): se escribe lo que se busca y sale, esté en el grupo
+       del menú que esté.
      · Al seleccionar un texto, los botones de formato salen al lado. En el móvil, abajo.
-     · En pantallas anchas, «Así se ve» enseña al lado la pregunta tal como quedará, y cambia
-       mientras se escribe. En las demás está el botón «Vista previa» («Vista», en el móvil).
+     · En pantallas anchas, «Así se ve» enseña al lado lo que se está editando tal como quedará
+       (la pregunta, el enunciado, la portada del examen o sus opciones), y cambia mientras se
+       escribe. El sol o la luna lo enseñan en claro o en oscuro: la web no cambia. En las demás está el botón «Vista previa» («Vista», en el móvil).
      · Al volver a la ventana mira si alguien ha publicado: si no tienes nada abierto lo trae
        solo, y si no, avisa.
      · Las versiones anteriores salen de GitHub (lo publicado), no de la carpeta .historial.
@@ -1308,14 +1317,17 @@
      · «Se aprueba sin leer», en Estadísticas y en «Pendiente» (en su filtro, sin sumar como
        tarea): los supuestos que se aprueban marcando siempre la respuesta más larga.
      · «Tema», en cada pregunta; y «Temas de las preguntas…» (menú y portada) para ponerlo a
-       muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida».
+        muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida» (de la parte
+        específica, de la general o de las dos). Si una no tiene tema, se propone el de las que
+        citan lo mismo, cuando está claro: se pone con un botón.
      · Los aciertos se cuentan por la respuesta que marcaron: si después se cambia el orden o la
        correcta, los exámenes de antes cuentan con lo de ahora.
      · Tema oscuro, en el menú. Y, en «Letra y espacio…», el tamaño de la letra y menos espacio
        entre líneas para que quepa más.
      · «Repaso de estilo…» (Menú → Herramientas): comillas, espacios de más, tildes, palabras
        repetidas, respuestas con punto y sin punto, signos sin cerrar y correctas que se adivinan
-       por largas. Enseña el antes y el después, y corrige de una vez lo que dejes marcado.
+       por largas. Enseña el antes y el después, y corrige de una vez lo que dejes marcado. Los
+       títulos escritos todo en mayúsculas los propone en letra normal, pero hay que marcarlos.
      · «Repartirlas mejor», en Estadísticas: cambia de sitio las respuestas de las menos preguntas
        posibles para que la correcta no caiga siempre en la misma letra. No toca las que tienen
        una respuesta o una motivación que nombra a las otras («la opción B», «ninguna de las
@@ -1333,6 +1345,21 @@
      · «Ha cambiado una ley…» (menú y portada): los artículos citados que han cambiado en el BOE
        después de la fecha de su supuesto, con las preguntas que los citan; y un buscador para ver
        qué preguntas citan un artículo cualquiera.
+     · En «Pendiente», «Con la ley cambiada»: esas mismas preguntas, sin esperar al BOE (usa lo que
+       encontró el robot). «Ver qué cambió» enseña el antes y el ahora. Mientras no se marque
+       «Revisada, sigue bien», quien estudia ve al corregir que ese artículo ha cambiado. La marca es la
+       misma que «Mirado: siguen bien» y sale en la web al publicar. Los supuestos que no dicen su
+       fecha en «Ámbito» («Legislación a 5 de septiembre de 2026») salen una vez, para ponerla.
+     · «Novedades legislativas» (menú y portada): lo que sale en novedades.html. Lo busca en el BOE un
+       trabajo de GitHub (Actions → «Novedades legislativas») una vez al día: mira las leyes de «Normas»
+       y las que citan las preguntas con su número. La página abre con lo publicado desde junio de
+       2026 y tiene botones para ver lo de antes, por años, hasta enero de 2024. Aquí se añade otra pegando su dirección de boe.es
+       (el título, la fecha y a qué leyes cambia se rellenan solos unos minutos después de publicar), se
+       comenta o se oculta. En «Leyes que salen» se elige si se ven, ahí y en la web, las de la
+       parte específica del temario (así viene), las de la general o las de las dos; de qué parte es
+       cada ley se cambia en «Normas», que también se filtra. En «Avisar menos de algunas leyes» se
+       marca de cuáles interesa solo lo que citan las preguntas. Lo recién publicado que cambia una ley y el BOE aún no ha llevado a su
+       texto sale como «pendiente de consolidar», y deja de decirlo solo. No pasa por el servidor de Cloudflare y es gratis.
      · «Papelera…» (Menú → Herramientas, y en la portada): las preguntas y los supuestos que borras
        en este navegador se quedan 60 días. Vuelven a su sitio, o se traen al supuesto abierto.
      · «Versiones de esta pregunta…» (en una pregunta, «Opciones»): cómo ha ido cambiando desde que
@@ -1359,9 +1386,13 @@
        Las ven todos los editores; cada uno quita las suyas y la cuenta maestra, cualquiera.
      · «Que salga solo a una hora», al publicar: sale aunque no haya nadie con el editor abierto.
        Si entretanto ha cambiado en la web lo mismo, no se pisa: no sale, y la portada lo avisa.
+     · «Todos a la vez» (Examen): todos los bloques abiertos en la misma pantalla. Nombre, tipo, color,
+       puntos y opciones se cambian ahí, y también cuántas preguntas lleva cada uno.
+     · «Oculto en la web» (menú de un supuesto abierto, y «Dejarlo oculto» en la ventana de publicar):
+       se guarda y se publica, pero no sale en el menú de la web. Se abre con su enlace.
      · «Direcciones de prueba» (portada y menú, solo la cuenta maestra): supuestosc1.com/prueba1 a
-       /prueba5, con PIN o sin él, para ver la web con otra versión, con supuestos ocultos o con lo que
-       tienes sin publicar. Se apagan solas en la fecha que elijas. Está explicado en
+       /prueba5, con PIN o sin él, para ver la web con otra versión, con supuestos ocultos, con los
+       temas encendidos o con lo que tienes sin publicar. Se apagan solas en la fecha que elijas. Está explicado en
        servidor/LEEME-EDITOR.md.
      · «Calendario» (menú y portada): lo publicado cada día y lo que saldrá solo, donde se cambia de
        hora o se quita.

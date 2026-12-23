@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3d2a20">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Supuestos C1">
+    <meta name="description" content="Qué ha cambiado en el BOE de las leyes que se estudian para el Cuerpo de Administrativos de la Seguridad Social.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <script src="js/prefs.js"></script>
+    <script src="js/pwa.js" defer></script>
+    <title>Novedades legislativas | Comunidad ECAP ASS C1</title>
+    <link rel="stylesheet" href="fuentes/fuentes.css">
+    <link rel="stylesheet" href="css/pagina-estudio.css">
+    <link rel="stylesheet" href="css/tema-menu.css">
+    <link rel="stylesheet" href="css/pagina-novedades.css">
+</head>
+<body>
+
+<div class="hero">
+    <div class="hero-inner">
+        <h1>Novedades legislativas<strong>qué ha cambiado</strong></h1>
+        <p>Los artículos que han cambiado en el BOE de las leyes <span id="nov-partes">de la parte específica</span>, desde junio de 2026. También están los de 2025 y 2024.</p>
+    </div>
+</div>
+
+<div class="container">
+    <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
+
+    <p class="nov-parado" id="nov-parado" role="status" hidden></p>
+    <div class="nov-epocas" id="nov-epocas" role="group" aria-label="De cuándo" hidden></div>
+    <p class="nov-filtro" id="nov-filtro" hidden><label for="nov-norma">Ver los cambios de</label> <select id="nov-norma"><option value="">todas las leyes</option></select> <label class="nov-citadas"><input type="checkbox" id="nov-citadas"> Solo artículos que salen en las preguntas</label></p>
+    <div id="novedades"></div>
+    <noscript><p class="grupo-desc">Activa JavaScript para ver las novedades.</p></noscript>
+
+    <details class="nov-como">
+        <summary>De dónde sale esto</summary>
+        <p>Una vez al día se mira en el BOE si ha cambiado alguna de las leyes que citan los supuestos: <span id="nov-normas"></span>. El BOE tarda a veces unos días en poner al día el texto de una ley, así que un cambio recién publicado puede no estar todavía.</p>
+        <p>Fuente: Agencia Estatal Boletín Oficial del Estado. Esta página es una ayuda para estudiar y no tiene valor oficial: lo que vale es lo publicado en <a href="https://www.boe.es" target="_blank" rel="noopener">boe.es</a>. Si una pregunta se ha quedado antigua, impúgnala desde su supuesto.</p>
+    </details>
+
+    <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
+
+    <footer>REALIZADO DESDE LA COMUNIDAD DE ECAP · NO RELACIONADO CON LA PLATAFORMA OFICIAL</footer>
+</div>
+
+<script src="datos/normas-datos.js"></script>
+<script src="datos/boe-datos.js"></script>
+<script src="datos/boe-anteriores.js"></script>
+<script src="js/app-menu.js" defer></script>
+<script src="js/app-novedades.js" defer></script>
+</body>
+</html>

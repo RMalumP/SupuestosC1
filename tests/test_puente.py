@@ -267,6 +267,24 @@ class Estructura(unittest.TestCase):
         r = llamar("operar", datos=d, operacion=op, **a)
         return r["datos"], r["ir"]
 
+    def test_repartir_preguntas_entre_bloques(self):
+        d = llamar("abrir", ruta="supuestos/supuesto_T2.html")["datos"]
+        cuantas = lambda x: [sum(q["bloqueId"] == b["id"] for q in x["preguntas"]) for b in x["bloques"]]
+        orden = [q["q"] for q in d["preguntas"]]
+        self.assertEqual(cuantas(d), [7, 4, 4])
+        for i, n, queda in ((0, 9, [9, 2, 4]), (0, 7, [7, 4, 4]), (2, 6, [7, 2, 6]), (2, 0, [7, 8, 0]), (2, 4, [7, 4, 4])):
+            d, _ir = self.operar(d, "bloque_cuantas", i=i, n=n)
+            self.assertEqual((cuantas(d), [q["q"] for q in d["preguntas"]]), (queda, orden))
+        with self.assertRaises(Exception):
+            self.operar(d, "bloque_cuantas", i=0, n=12)
+        d["bloques"][1]["tipo"] = "test"
+        with self.assertRaises(Exception):
+            self.operar(d, "bloque_cuantas", i=0, n=8)
+        d["bloques"][0].update(acierto=2.0, fallo=0.5, modo="cadena", reserva=True)
+        d, _ir = self.operar(d, "bloque_a_todos", i=0)
+        self.assertEqual([(b["acierto"], b["fallo"], b["modo"], "reserva" in b) for b in d["bloques"]],
+                         [(2.0, 0.5, "cadena", True), (2.0, 0.5, "cadena", False), (2.0, 0.5, "cadena", False)])
+
     def test_bloques(self):
         d = self.datos()
         self.assertEqual([b["id"] for b in d["bloques"]], ["B1", "B2", "B3"])
@@ -422,6 +440,141 @@ class Normas(unittest.TestCase):
             self.assertIn("BOE-A", fallo("norma_poner", i=n, siglas="ley x", boe="nada"))
             llamar("norma_quitar", i=n)
             self.assertEqual(ruta.read_bytes(), antes)
+        finally:
+            ruta.write_bytes(antes)
+
+    def test_las_citadas_que_faltan(self):
+        ruta = COPIA / "datos" / "normas-datos.js"
+        antes = ruta.read_bytes()
+        try:
+            ya = llamar("normas_citadas")
+            self.assertEqual(ya, sorted(ya, key=lambda x: not x["boe"]))                # las que no tienen código, al final
+            for boe in ("BOE-A-2014-7684", "BOE-A-2021-21007"):
+                llamar("norma_quitar", i=next(i for i, n in enumerate(llamar("normas_leer")) if n["boe"] == boe))
+            faltan = [x for x in llamar("normas_citadas") if x not in ya]
+            self.assertEqual({x["cita"]: x["siglas"] for x in faltan}, {"RD 625/2014": ["RD 625/2014", "Real Decreto 625/2014"], "Ley 19/2021": ["Ley 19/2021"]})
+            self.assertGreater(faltan[0]["preguntas"], 5)
+            n = len(llamar("normas_leer"))
+            self.assertIn("ya los usa", fallo("normas_anadir", nuevas=[{"siglas": x["siglas"], "boe": x["boe"]} for x in faltan] + [{"siglas": ["LGSS"], "boe": "BOE-A-2020-1"}]))
+            self.assertEqual(len(llamar("normas_leer")), n)                             # o todas o ninguna
+            r = llamar("normas_anadir", nuevas=[{"siglas": x["siglas"], "boe": x["boe"]} for x in faltan])
+            self.assertEqual((len(r["normas"]), r["i"], list(r["cambios"])), (n + 2, None, ["datos/normas-datos.js"]))
+            self.assertEqual(llamar("normas_citadas"), ya)
+        finally:
+            ruta.write_bytes(antes)
+
+    def test_avisa_de_las_citas_mal_escritas(self):
+        d = llamar("abrir", ruta="supuestos/supuesto_1.html")["datos"]
+        d["preguntas"][0]["law"] = "Art 5. Orden PJC7297/2026. Lo demás, en el art. 80 del RDL 1415/2004."
+        for r in (llamar("lista_preguntas", datos=d), llamar("comprobar", datos=d)):
+            suyos = [h["texto"] for h in r["hallazgos"] if h["pregunta"] == 0 and "cita" in h["texto"]]
+            self.assertEqual(suyos, ["Pregunta 1: la cita «Orden PJC7297/2026» parece mal escrita. ¿Es «Orden PJC/297/2026»?",
+                                     "Pregunta 1: la cita «RDL 1415/2004» parece mal escrita. ¿Es «Real Decreto 1415/2004»?"])
+
+
+class Novedades(unittest.TestCase):
+    def test_anadir_comentar_ocultar_y_quitar(self):
+        ruta = COPIA / "datos" / "normas-datos.js"
+        antes = ruta.read_bytes()
+        de = lambda r, c: next((x for x in r["lista"] if x["codigo"] == c), None)   # noqa: E731
+        try:
+            c = "BOE-A-2099-123"
+            r = llamar("novedad_cambiar", codigo="https://www.boe.es/buscar/doc.php?id=boe-a-2099-123#a1", puesta=True)
+            self.assertEqual((r["codigo"], list(r["cambios"]), de(r, c)["buscada"], r["lista"][0]["codigo"]), (c, ["datos/normas-datos.js"], False, c))
+            self.assertIn("BOE-A", fallo("novedad_cambiar", codigo="nada", puesta=True))
+            r = llamar("novedad_cambiar", codigo=c, texto="  Cambia el plazo  ", oculta=True)
+            self.assertEqual((de(r, c)["texto"], de(r, c)["oculta"]), ("Cambia el plazo", True))
+            n = len(llamar("normas_leer"))
+            llamar("norma_poner", i=None, siglas="LEY X", boe="BOE-A-2020-123")
+            llamar("norma_quitar", i=n)
+            self.assertTrue(de(llamar("novedades_leer"), c)["oculta"])                  # tocar «Normas» no se lleva las novedades
+            llamar("novedad_cambiar", codigo=c, puesta=False, texto="", oculta=False)
+            self.assertEqual(ruta.read_bytes(), antes)
+        finally:
+            ruta.write_bytes(antes)
+
+    def test_se_juntan_con_las_normas(self):
+        base = (RAIZ / "datos" / "normas-datos.js").read_text(encoding="utf-8")
+        import normas_enlaces as ne
+        import novedades_datos as nd
+        cab, normas = ne.leer_texto(base)
+        uno, dos = {"BOE-A-2099-1": {"puesta": True}}, {"BOE-A-2099-2": {"texto": "x"}}
+        r = llamar("juntar", ruta="datos/normas-datos.js", base=base, suyo=ne.componer(normas, cab, uno), mio=ne.componer(normas[1:], cab, dos))
+        self.assertEqual((nd.leer_a_mano(r["texto"]), len(ne.leer_texto(r["texto"])[1]), r["choques"]), ({**uno, **dos}, len(normas) - 1, []))
+
+    def test_las_revisadas_de_dos_editores_se_juntan_una_a_una(self):
+        import normas_enlaces as ne
+        import novedades_datos as nd
+        L, T = "BOE-A-2015-11724", "BOE-A-2015-11430"
+        base, suyo, mio = ({L: {"revisadas": {"a5": {"x:1": "20260101", "x:9": "20260101"}}}},
+                           {L: {"solo": True, "revisadas": {"a5": {"x:1": "20260101", "x:2": "20260101", "x:3": "20260301"}}}},
+                           {L: {"revisadas": {"a5": {"x:1": "20260201", "x:9": "20260101", "x:3": "20260201"}, "a6": {"x:1": "20260101"}}}, T: {"revisadas": {"a1": {"y:1": "20260101"}}}})
+        r = llamar("juntar", ruta="datos/normas-datos.js", **{k: ne.componer([], novedades=v) for k, v in (("base", base), ("suyo", suyo), ("mio", mio))})
+        self.assertEqual((nd.leer_a_mano(r["texto"]), r["choques"]), ({
+            L: {"solo": True, "revisadas": {"a5": {"x:1": "20260201", "x:2": "20260101", "x:3": "20260301"}, "a6": {"x:1": "20260101"}}}, T: {"revisadas": {"a1": {"y:1": "20260101"}}}}, []))
+
+    def test_preguntas_con_la_ley_cambiada(self):
+        """Pendiente: solo lo cambiado después de la fecha del supuesto, hasta que alguien dice que sigue bien."""
+        ph = sys.modules["puente_herramientas"]
+        import novedades_datos as nd
+        L = "BOE-A-2015-11724"
+        normas, boe = COPIA / "datos" / "normas-datos.js", COPIA / nd.AUTOMATICO
+        antes = normas.read_bytes(), boe.read_bytes()
+        import normas_enlaces as ne
+        ne.escribir(ne.leer(normas)[1], ruta=normas, novedades={"BOE-A-2006-20764": {"solo": True}})      # sin lo ya revisado de verdad
+        citan = [(p["ruta"], p["n"]) for p in llamar("citas_de_todos")["preguntas"] if p["fecha"] and any((c["norma"], c["n"]) == (L, "169") for c in p["citas"])]
+        self.assertTrue(citan)
+        hay = lambda **mas: [(r, y["n"]) for r, x in llamar("pendientes", **mas).items() for y in x["leyes"]]   # noqa: E731
+
+        def poner(fecha, vigor):
+            boe.write_text(nd.componer({"mirado": "2099-01-01", "citadas": {}, "novedades": {"BOE-A-2099-1": {"titulo": "x", "fecha": fecha, "vigor": vigor, "cambia": [
+                {"norma": L, "sigla": "LGSS", "arts": [["a169", "Artículo 169", vigor, "169", 1]]}]}}}), encoding="utf-8")
+        try:
+            poner("20200101", "20200102")
+            self.assertEqual(hay(), [])
+            poner("20200101", "20990102")                         # publicado antes, pero empieza después
+            self.assertEqual(hay(), citan)
+            todo = llamar("pendientes")
+            x = todo[citan[0][0]]["leyes"][0]
+            self.assertEqual((x["cambios"][0]["bloque"], x["cambios"][0]["fecha"], x["cambios"][0]["desde"], x["clave"].split(":")[0]), ("a169", "20200101", "20990102", Path(citan[0][0]).stem))
+            self.assertEqual([y["sinFecha"] for y in todo.values() if y["leyes"] and y["sinFecha"]], [])
+            self.assertEqual({r for r, y in todo.items() if y["sinFecha"]}, {ph._rel(f) for f, d in ph._todos() if not ph._al_dia(d["config"].get("ambito")) and any(ph._citas_de(p, puente._normas()) for p in d["preguntas"])})
+            # Lo que se dio por mirado cuando se guardaba en el servidor sigue valiendo
+            vieja = next(p for p in llamar("citas_de_todos")["preguntas"] if (p["ruta"], p["n"]) == citan[0])
+            self.assertEqual(vieja["huella"], x["clave"])
+            self.assertEqual(hay(estados={"ley:%s:a169:20200101:%s" % (L, vieja["clave"]): {"estado": "rechazada"}}), citan[1:])
+            r = llamar("preguntas_revisadas", marcas=[{"norma": L, "bloque": "a169", "fecha": "20200101", "clave": x["clave"]}])
+            self.assertEqual((list(r["cambios"]), hay()), (["datos/normas-datos.js"], citan[1:]))
+            self.assertEqual(llamar("citas_de_todos")["revisadas"], {L: {"a169": {x["clave"]: "20200101"}}})
+            llamar("novedades_de_ley", norma=L, solo=True)
+            self.assertTrue(next(y for y in llamar("novedades_leer")["leyes"] if y["boe"] == L)["solo"])
+            self.assertEqual(hay(), citan[1:])                       # el interruptor no se lleva lo revisado
+            self.assertIn("Falta", fallo("preguntas_revisadas", marcas=[{"norma": L, "bloque": "", "fecha": "20200101", "clave": "x"}]))
+            poner("20980101", "20980101")                         # vuelve a cambiar: hay que mirarla otra vez
+            self.assertEqual(hay(), citan)
+        finally:
+            normas.write_bytes(antes[0])
+            boe.write_bytes(antes[1])
+
+
+class Apartados(unittest.TestCase):
+    def test_ocultar_anadir_y_dejarlo_como_estaba(self):
+        ruta = COPIA / "datos" / "supuestos-datos.js"
+        antes = ruta.read_bytes()
+        try:
+            r = llamar("apartados_cambiar", operacion="ocultar", ident="estudio:copia", oculto=True)
+            self.assertEqual(list(r["cambios"]), ["datos/supuestos-datos.js"])
+            campos = {"sitio": "practicar:final", "titulo": "Trucos", "texto": "Uno", "enlace": "", "boton": "", "letra": "", "seccion": ""}
+            self.assertIn("https://", fallo("apartados_cambiar", operacion="poner", campos=dict(campos, enlace="javascript:x"), ident=None))
+            r = llamar("apartados_cambiar", operacion="poner", campos=campos, ident=None)
+            self.assertEqual((r["id"], r["paginas"][2]["propios"][0]["donde"]), ("trucos", "al final"))
+            llamar("menu_ocultar", archivo="supuesto_1", oculto=True)
+            llamar("menu_ocultar", archivo="supuesto_1", oculto=False)
+            self.assertEqual([x["id"] for x in llamar("apartados_leer")["paginas"][1]["fijos"] if x["oculto"]], ["estudio:copia"])
+            self.assertIn("mover más", fallo("apartados_cambiar", operacion="mover", ident="trucos", paso=1))
+            llamar("apartados_cambiar", operacion="quitar", ident="trucos")
+            llamar("apartados_cambiar", operacion="ocultar", ident="estudio:copia", oculto=False)
+            self.assertNotIn("APARTADOS", ruta.read_text(encoding="utf-8"))
         finally:
             ruta.write_bytes(antes)
 
@@ -954,6 +1107,26 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertFalse(estilo._cierre("Los párrafos a), b) y 305.2.b) LGSS (art. 172.a) LGSS). «Sí» ¿no?"))
         self.assertTrue(estilo._cierre("La empresa «Uno S.L"))
 
+    def test_titulos_en_mayusculas(self):
+        import estilo
+        titulo, bloque = "PARTE II. LA IT DE CRISTINA Y LA SEGURIDAD SOCIAL", self.d["bloques"][0]["titulo"]
+        self.d["config"]["titulo"] = titulo
+        self.d["preguntas"][0]["q"] = "¿Qué cobra la trabajadora, Cristina, segun la ley?"
+        mia = lambda: [x for x in llamar("repaso_estilo", datos=self.d)["hallazgos"] if x["regla"] == "mayusculas" and x["ruta"] == ["config", "titulo"]]   # noqa: E731
+        self.assertEqual([(x["antes"], x["despues"]) for x in mia()], [(titulo, "Parte II. La IT de Cristina y la Seguridad Social")])
+        self.op("corregir_estilo", solo=[[["preguntas", 0, "q"], "tildes"]])
+        self.assertEqual(self.d["config"]["titulo"], titulo)            # sin aceptarlo no se toca
+        self.op("corregir_estilo", solo=[[["config", "titulo"], "mayusculas"]])
+        self.assertEqual((self.d["config"]["titulo"], self.d["bloques"][0]["titulo"]), ("Parte II. La IT de Cristina y la Seguridad Social", bloque))
+        self.assertEqual(mia(), [])
+        self.assertEqual(estilo._normal("TEMA 3 INICIAL A · ALTAS Y BAJAS. EL RD 84/1996", {}), "Tema 3 inicial A · Altas y bajas. El RD 84/1996")
+        self.assertFalse(estilo._en_mayusculas("SUPUESTO 1 Inicial") or estilo._en_mayusculas("IT 1"))
+
+    def test_lista_con_preguntas_y_fecha(self):
+        l = {s["archivo"]: s for s in llamar("supuestos")}
+        self.assertTrue(all(isinstance(s["preguntas"], str) and isinstance(s["publicado"], str) for s in l.values()))
+        self.assertEqual((l["supuesto_1"]["preguntas"], l["supuesto_1"]["publicado"], l["supuesto_tema7"]["publicado"]), ("15", "", "2026-12-16"))
+
     def test_repartir_correctas(self):
         for q in self.d["preguntas"]:
             q.update(correctas=[0], c=0, multiple=False, law="Art. 5 LGSS", tip="")
@@ -1091,24 +1264,82 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual(llamar("definiciones")["temas"], t["temas"])
         guardado = {r: (COPIA / r).read_bytes() for r in ("supuestos/supuesto_T8IT.html", "datos/temas-datos.js")}
         try:
-            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="S4")
+            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="G13")          # de este tema no hay ninguna
             self.assertEqual(list(r["cambios"]), ["supuestos/supuesto_T8IT.html"])
-            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "S4"]
+            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "G13"]
             self.assertEqual(con, [("supuestos/supuesto_T8IT.html", 0), ("supuestos/supuesto_T8IT.html", 3)])
             llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="")
+            self.assertEqual([x["n"] for x in llamar("temas_todos")["preguntas"] if not x["tema"]], [0, 3])
+            self.assertEqual({x["nivel"] for x in llamar("temas_todos")["preguntas"]}, {"inicial", "avanzado", ""})
+            llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="S8")
             self.assertEqual((COPIA / "supuestos/supuesto_T8IT.html").read_bytes(), guardado["supuestos/supuesto_T8IT.html"])
             self.assertEqual(list(llamar("temas_activar", activo=True)["cambios"]), ["datos/temas-datos.js"])
             self.assertTrue(llamar("temas_todos")["activo"])
+            self.assertEqual(llamar("temas_todos")["simulacro"], "especifica")
+            for parte in ("general", "todas"):
+                self.assertEqual(list(llamar("temas_simulacro", parte=parte)["cambios"]), ["datos/temas-datos.js"])
+                self.assertEqual((llamar("temas_todos")["simulacro"], llamar("temas_todos")["activo"]), (parte, True))
         finally:
             for r, b in guardado.items():
                 (COPIA / r).write_bytes(b)
         # en el supuesto abierto, con lo que todavía no se ha guardado
-        self.op("preguntas_cambiar", indices=[1, 2], tema="S3")
-        self.assertEqual([q.get("tema") for q in self.d["preguntas"][:4]], [None, "S3", "S3", None])
+        self.op("preguntas_cambiar", indices=[1, 2], tema="G13")
+        self.assertEqual([q.get("tema") == "G13" for q in self.d["preguntas"][:4]], [False, True, True, False])
         l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
-        self.assertEqual((len(l), sum(x["tema"] == "S3" for x in l)), (total, 2))
+        self.assertEqual((len(l), sum(x["tema"] == "G13" for x in l)), (total, 2))
         self.op("preguntas_cambiar", indices=[1], tema="")
         self.assertNotIn("tema", self.d["preguntas"][1])
+
+    def test_tema_propuesto(self):
+        for q in self.d["preguntas"]:
+            q.pop("tema", None)
+        q = self.d["preguntas"][0]
+        nada = {"law": "", "tag": "", "q": "¿Qué día es?"}
+        q.update(nada, law="Art. 169 LGSS")
+        r = llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA)
+        self.assertEqual(r["tema"], "S8")
+        self.assertRegex(r["por"], r"^otras \d+ preguntas de ese tema también citan el art\. 169 LGSS$")
+        q.update(nada)
+        self.assertIsNone(llamar("tema_propuesto", datos=self.d, i=0))                        # no cita nada, y las demás no tienen tema
+        for x in self.d["preguntas"][1:]:
+            x["tema"] = "S11"
+        self.assertEqual(llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA), {"tema": "S11", "por": "casi todas las de este supuesto son de ese tema"})
+        q["law"] = "Art. 169 LGSS"
+        self.assertIsNone(llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA))        # una cosa por la otra: no está claro
+        l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
+        self.assertEqual([(x["ruta"], x["n"], x["propuesto"]) for x in l if "propuesto" in x], [(self.RUTA, 0, None)])
+
+    def test_los_temas_propuestos_aciertan(self):
+        """Con todas las clasificadas: se quita cada una y su supuesto, y se mira si propone el que lleva."""
+        ph = sys.modules["puente_herramientas"]
+        con, bien, mal = ph._con_tema(), 0, 0
+        for ruta, n, arts, tema in con:
+            r = ph._proponer([x for x in con if x[0] != ruta], ruta, n, arts)
+            bien, mal = bien + bool(r and r["tema"] == tema), mal + bool(r and r["tema"] != tema)
+        self.assertGreater(bien, 200)
+        self.assertGreater(bien / (bien + mal), 0.9)
+
+    def test_la_web_avisa_de_los_mismos_cambios(self):
+        """js/app-cambios.js y el editor tienen que ver lo mismo: la fecha del supuesto y qué artículo ha cambiado después."""
+        from datetime import date
+        import novedades_datos as nd
+        ph = sys.modules["puente_herramientas"]
+        ambitos = [d["config"].get("ambito") or "" for _f, d in ph._todos()] + ["VIGENTE A 1.º DE MARZO", "a 31 de diciembre", "Vista de 3 de mayo", "a 5 de enero del 2024"]
+        L, art = "BOE-A-2015-11724", lambda b, v, n: [b, "x", v, n, 0]   # noqa: E731
+        robot = {"novedades": {"1": {"fecha": "20260901", "cambia": [{"norma": L, "arts": [art("a5", "20270101", "5"), art("a130quater", "20260101", "130 quáter"), art("dt1", "20270101", "")]}]},
+                               "2": {"fecha": "20261001", "cambia": [{"norma": L, "arts": [art("a5", "20261002", "5")]}]}}}
+        citas = [{"norma": L, "sigla": "LGSS", "n": n} for n in ("5", "130 quater", "7")]
+        guion = ("const w=require(process.argv[1]);let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{const {ambitos,robot,citas,fechas}=JSON.parse(s),b=w.porArticulo(robot);"
+                 "console.log(JSON.stringify([ambitos.map(a=>w.alDia(a,'20270301')),fechas.map(f=>w.cambiados(citas,f,b)),w.cambiados(citas,'20260905',b,'20261223')]))})")
+        fechas = ["20260101", "20260905", "20261101", "20270101"]
+        r = subprocess.run(["node", "-e", guion, str(RAIZ / "js" / "app-cambios.js")], input=json.dumps({"ambitos": ambitos, "robot": robot, "citas": citas, "fechas": fechas}),
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        dias, suyos, en_vigor = json.loads(r.stdout)
+        self.assertEqual(dias, [ph._al_dia(a, date(2027, 3, 1)) for a in ambitos])
+        self.assertEqual(suyos, [nd.cambiados(citas, f, nd.por_articulo(robot)) for f in fechas])
+        self.assertEqual([len(x) for x in suyos], [2, 1, 1, 0])
+        self.assertEqual([(x["bloque"], x["fecha"]) for x in en_vigor], [("a5", "20261001")])
 
     def test_las_citas_de_la_web_son_las_mismas(self):
         """«Por artículo» busca con js/practica-datos.js: tiene que encontrar lo mismo que el editor."""
@@ -1123,6 +1354,32 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), aqui)
         self.assertGreater(sum(bool(x) for x in aqui), 200)
+
+    def test_lo_que_cita_la_ley_de_1994_va_al_articulo_de_hoy(self):
+        """El examen oficial copia reglamentos con la numeración de la LGSS de 1994: el texto no cambia, el enlace sí."""
+        import re
+        ph = sys.modules["puente_herramientas"]
+        normas, d = puente._normas(), next(d for f, d in ph._todos() if f.stem == "supuesto_EX03E")
+        lgss = lambda i: [c["n"] for c in ph._citados(d["preguntas"][i - 1]["law"], normas) if c["norma"] == "BOE-A-2015-11724"]   # noqa: E731
+        self.assertEqual({i: lgss(i) for i in (42, 45, 60, 62, 78, 81)},
+                         {42: ["29"], 45: ["29"], 60: ["229"], 62: ["224"], 78: ["29", "33", "35"], 81: ["22", "29"]})
+        self.assertIn("artículo 26 del texto refundido de la Ley General de la Seguridad Social", re.sub(r"<[^>]+>", "", d["preguntas"][41]["law"]))
+        self.assertNotIn("BOE-A-1994-14960", [n["boe"] for n in normas] + [x["boe"] for x in llamar("normas_citadas")])
+
+    def test_los_enlaces_del_examen_son_los_mismos(self):
+        """Lo que js/app-uso.js convierte en enlace al corregir y lo que dice el editor (herramientas_datos.enlaces_boe)."""
+        import re
+        ph, herr = sys.modules["puente_herramientas"], sys.modules["herramientas_datos"]
+        normas = puente._normas()
+        textos = [re.sub(r"<[^>]+>", "", p.get("law") or "") for _f, d in ph._todos() for p in d["preguntas"]]
+        guion = ("const js=require('fs').readFileSync(process.argv[1],'utf8'),hacer=/reglas\\.re = (new RegExp\\(.*\\));/.exec(js)[1];let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{"
+                 "const {siglas,textos}=JSON.parse(s),alt=siglas.sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')).join('|'),re=eval(hacer);"
+                 "console.log(JSON.stringify(textos.map(t=>[...t.matchAll(re)].map(m=>[m[2],m[3]]))))})")
+        r = subprocess.run(["node", "-e", guion, str(RAIZ / "js" / "app-uso.js")], input=json.dumps({"siglas": [s for n in normas for s in n["siglas"]], "textos": textos}),
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        patron = herr._enlazador(normas)[0]
+        self.assertEqual(json.loads(r.stdout), [[[m[2], m[3]] for m in patron.finditer(t)] for t in textos])
 
     def test_las_notas_siguen_a_su_pregunta(self):
         import re

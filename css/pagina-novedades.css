@@ -1,0 +1,36 @@
+/* Novedades legislativas (lo demás está en pagina-estudio.css y tema-menu.css) */
+.nov { background: var(--t-surface); color: var(--t-ink); border-radius: 14px; box-shadow: 0 4px 18px rgba(61,42,32,.10); padding: 18px 20px; margin-bottom: 14px; scroll-margin-top: 12px; overflow-wrap: anywhere; }
+.nov p { line-height: 1.55; }
+.nov h3 { font-family: 'Public Sans', sans-serif; font-size: 1.02rem; line-height: 1.4; margin: 4px 0 10px; }
+.nov h3 a { color: inherit; text-decoration: none; }
+.nov h3 a:hover { text-decoration: underline; }
+.nov-fecha { font-size: .85rem; color: var(--t-soft); }
+.nov-texto { white-space: pre-line; border-left: 4px solid var(--blue); border-radius: 6px; background: rgba(143,196,217,.18); padding: 8px 12px; margin-bottom: 10px; }
+.nov-norma { border-top: 1px solid var(--t-line); padding: 10px 0 4px; }
+.nov-sigla { font-weight: 700; color: #2f6f93; }
+.nov-vigor { font-size: .85rem; color: var(--t-soft); }
+.nov-practicar { display: block; width: fit-content; font-size: .88rem; font-weight: 600; }
+.nov-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-weight: 600; }
+.nov-citadas { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; cursor: pointer; }
+.nov-citadas input { width: 20px; height: 20px; accent-color: #2f6f93; }
+.nov-filtro[hidden] { display: none; }
+.nov-filtro select { font: inherit; font-weight: 500; min-height: 42px; max-width: 100%; padding: 6px 10px; border: 1.5px solid var(--tan); border-radius: 10px; background: var(--t-surface); color: var(--t-ink); }
+.nov-vigor.futura { color: #8a4b00; font-weight: 600; }
+.nov-arts { list-style: none; margin: 6px 0 0; padding: 0; }
+.nov-arts li { padding: 5px 0; font-size: .95rem; line-height: 1.5; }
+.nov-arts a { color: #2f6f93; text-underline-offset: 3px; }
+.nov-parado { background: #fdebc2; color: #6b4600; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.nov-como { margin: 34px 0 20px; font-size: .92rem; color: var(--t-ink); }
+.nov-como summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.nov-como p { line-height: 1.6; margin-top: 8px; }
+.nov-como a { color: #2f6f93; }
+#novedades .seccion-head { margin: 30px 0 14px; }
+:root[data-tema="oscuro"] .nov-sigla, :root[data-tema="oscuro"] .nov-arts a, :root[data-tema="oscuro"] .nov-como a { color: #8fc4d9; }
+:root[data-tema="oscuro"] .nov-texto { background: rgba(255,255,255,.06); }
+:root[data-tema="oscuro"] .nov-vigor.futura { color: #f0c27a; }
+:root[data-tema="oscuro"] .nov-parado { background: #3a2a10; color: #f0c27a; }
+.nov-epocas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; } .nov-epocas[hidden] { display: none; }
+.nov-epoca { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--tan); border-radius: 999px; background: var(--t-surface); color: var(--t-ink); cursor: pointer; }
+.nov-epoca span { margin-left: 8px; font-size: .85em; font-weight: 500; opacity: .75; }
+.nov-epoca[aria-pressed="true"] { background: var(--brown-dark); border-color: var(--brown-dark); color: #fff; }
+:root[data-tema="oscuro"] .nov-epoca[aria-pressed="true"] { background: #8fc4d9; border-color: #8fc4d9; color: #1d1410; }

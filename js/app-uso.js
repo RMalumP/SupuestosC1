@@ -64,7 +64,8 @@
         if (!reglas.length) return;
         var alt = reglas.map(function (r) { return r.sig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); })
                         .sort(function (a, b) { return b.length - a.length; }).join('|');
-        reglas.re = new RegExp('\\b([Aa]rt(?:ículos?|s?\\.?)?\\.?\\s*(\\d+)[^;:]{0,45}?\\b(' + alt + ')(?![\\wÀ-ÿ]))', 'g');
+        // Sin pasar de una cita a otra («art. 82), remite al artículo 607 de la LEC»), salvo con una «y». Igual que «_enlazador» de Py/herramientas_datos.py
+        reglas.re = new RegExp('\\b([Aa]rt(?:ículos?|s?\\.?)?\\.?\\s*(\\d+)(?:\\by (?:(?:d|en )?el )?[Aa]rt|(?!\\b[Aa]rt)[^;:]){0,45}?\\b(' + alt + ')(?![\\wÀ-ÿ]))', 'g');
     }
     function enlazarNormas(raiz) {
         if (raiz.dataset.normas) return; raiz.dataset.normas = '1';
@@ -73,15 +74,15 @@
         var nodos = [], w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null);
         while (w.nextNode()) { if (!w.currentNode.parentNode.closest('a, button')) nodos.push(w.currentNode); }
         nodos.forEach(function (nodo) {
-            var t = nodo.nodeValue; reglas.re.lastIndex = 0;
+            var t = nodo.nodeValue, hoy = nodo.parentNode.closest('[class^="lgss-"]'); reglas.re.lastIndex = 0;      // lgss-29: cita la LGSS de 1994 y el artículo de hoy es el 29 (Py/normas_enlaces.py)
             var m, ult = 0, trozos = [];
             while ((m = reglas.re.exec(t))) {
                 var r = reglas.filter(function (x) { return x.sig === m[3]; })[0]; if (!r) continue;
                 trozos.push(document.createTextNode(t.slice(ult, m.index)));
-                var a = document.createElement('a');
-                a.href = 'https://www.boe.es/buscar/act.php?id=' + r.boe + '#a' + m[2];
+                var a = document.createElement('a'), n = hoy ? hoy.className.split('-')[1] : m[2];
+                a.href = 'https://www.boe.es/buscar/act.php?id=' + r.boe + '#a' + n;
                 a.target = '_blank'; a.rel = 'noopener'; a.className = 'enlace-norma';
-                a.title = 'Abrir el artículo ' + m[2] + ' en el BOE'; a.textContent = m[1];
+                a.title = 'Abrir el artículo ' + n + ' en el BOE' + (hoy ? ' (su número de hoy)' : ''); a.textContent = m[1];
                 trozos.push(a); ult = m.index + m[0].length;
             }
             if (!trozos.length) return;
@@ -233,15 +234,17 @@
         if ($('atajos-btn')) $('atajos-btn').addEventListener('click', ayuda);
     }
 
-    /* Cómo les ha ido a los demás: se trae al corregir la primera vez */
+    /* Cómo les ha ido a los demás y qué leyes han cambiado desde entonces: se trae al corregir la primera vez */
     var raiz = (document.querySelector('script[src$="js/app-uso.js"]') || { getAttribute: function () { return '../js/app-uso.js'; } }).getAttribute('src').replace(/js\/app-uso\.js$/, '');
-    function comparar() {
-        if (S.comparar) { S.comparar(); return; }
-        ['datos/comparar-datos.js', 'js/app-comparar.js'].forEach(function (ruta) {
+    function traer(rutas) {
+        rutas.forEach(function (ruta) {
             var s = document.createElement('script'); s.src = raiz + ruta; s.async = false; document.head.appendChild(s);
         });
     }
-    document.addEventListener('supc1:corregido', comparar);
+    document.addEventListener('supc1:corregido', function () {
+        if (S.comparar) S.comparar(); else traer(['datos/comparar-datos.js', 'js/app-comparar.js']);
+        if (S.cambios) S.cambios(); else traer(['datos/boe-datos.js'].concat(S.practica ? [] : 'js/practica-datos.js', 'js/app-cambios.js'));
+    });
 
     /* Anunciar el resultado al corregir (aviso del motor, sin vigilar con temporizador) */
     document.addEventListener('supc1:corregido', function () {

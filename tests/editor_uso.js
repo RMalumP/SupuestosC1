@@ -2,7 +2,7 @@
    En el móvil, arreglar una errata y publicarla en cinco toques, volver atrás, y botones que se aciertan con el dedo;
    en el ordenador, los avisos llevan a su sitio, el menú por grupos y el formato junto a lo seleccionado. */
 'use strict';
-const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
+const { montar, proyectoCon, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
 
 module.exports = async function ({ navegador, BASE, registrar }) {
     const a = ayudas('uso', registrar), { ver, probar, doc, abrir, pestana, menu, ventana } = a;
@@ -13,6 +13,10 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     const m = await montar(navegador, BASE, { contexto: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }), p = a.pg = await pagina(m.ctx, BASE), principal = m.gh.o.principal, S = r => datosDe(m.gh.leer(principal, r).toString());
     const antes = m.gh.leer(principal, S1).toString();
     await entrar(p);
+    await probar('móvil: el título y los botones en una fila, y enseguida el buscador', async () => {
+        const c = s => p.locator(s).first().boundingBox(), t = await c('.inicio-cab h1'), b = await c('.inicio-cab .principal'), m_ = await c('[aria-label="Otras formas de empezar"]'), q = await c('.inicio .buscador'), u = await c('.utiles .util'); if (Math.abs(t.y + t.height / 2 - b.y - b.height / 2) > 12 || Math.abs(b.y - m_.y) > 2 || m_.x + m_.width > 391 || q.y > 140 || q.y > u.y) return [t, b, m_, q, u];
+        if (!await p.isVisible('.ver-ocultar') || await p.$eval('.ver-ocultar', x => getComputedStyle(x).opacity) !== '1') return 'no se puede ocultar'; await p.click('[aria-label="Otras formas de empezar"]'); await p.waitForSelector('.menu >> text=Simulacro…'); await p.keyboard.press('Escape'); return !await p.$('.menu');
+    });
     await probar('móvil: una errata, publicada en cinco toques', async () => {
         if (!await p.isDisabled('.publicar')) return 'se puede publicar sin haber cambiado nada'; let n = 0; const toca = async s => { await p.click(s); n++; };
         await toca('[data-ruta="' + S1 + '"]'); await p.waitForSelector('.derecha'); if (!/Preguntas/.test(await p.textContent('.barra-movil .abrir-lado')) || !/1 de \d+/.test(await p.textContent('.barra-movil .abrir-lado small'))) return 'el botón de abajo no dice dónde está';
@@ -36,8 +40,21 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     ver('móvil: sin errores de JavaScript', limpios(p), p.errores); await m.ctx.close();
 
     /* ── ordenador ── */
-    const o = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(o.ctx, BASE); await entrar(pg); await abrir(pg, 'supuesto_1');
+    const o = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(o.ctx, BASE); await entrar(pg);
+    await probar('la portada dice las preguntas y la fecha, y «Ocultar» sale al pasar el ratón o con el teclado', async () => {
+        const T = '.con-fijar:has([data-ruta="supuestos/supuesto_tema6.html"])', t = await pg.textContent(T + ' .menudo'); if (!/15 preguntas · publicado el 7 dic/.test(t)) return t; const ve = async s => +await pg.$eval(s, x => getComputedStyle(x).opacity);
+        await pg.mouse.move(5, 5); if (await ve(T + ' .ver-ocultar') !== 0) return 'se ve siempre'; if (await ve('.ver-ocultar.mostrar') !== 1) return 'los ocultos no se pueden mostrar'; await pg.hover(T); await pg.waitForFunction(s => getComputedStyle(document.querySelector(s)).opacity === '1', T.replace(/ >> .*/, '') + ' .ver-ocultar', { timeout: 5000 }).catch(() => {}); if (await ve(T + ' .ver-ocultar') !== 1) return 'no sale con el ratón'; await pg.mouse.move(5, 5); await pg.focus(T + ' .tarjeta'); await pg.keyboard.press('Tab'); return await ve(T + ' .ver-ocultar') === 1 && await pg.evaluate(() => document.activeElement.matches('.ver-ocultar'));
+    });
+    await abrir(pg, 'supuesto_1');
+    await probar('todos los apartados empiezan a la misma altura, sin nada cortado', async () => {
+        const l = []; for (const k of ['examen', 'enunciados', 'ajustes', 'preguntas']) { await pestana(pg, k); l.push(await pg.evaluate(() => { const t = document.querySelector('.titulo-ficha').getBoundingClientRect(), c = document.querySelector('.cabecera').getBoundingClientRect(); return Math.round((t.top + t.bottom) / 2 - c.bottom); })); } return Math.max(...l) - Math.min(...l) <= 2 && l[0] > 20 || l;
+    });
+    await probar('las partes de la pregunta, siempre a la vista: llevan a cada una', async () => {
+        const dentro = () => pg.evaluate(() => { const c = document.querySelector('#cuerpo').getBoundingClientRect(), i = document.querySelector('.indice').getBoundingClientRect(), f = document.activeElement.closest('.caja').getBoundingClientRect(); return i.top >= c.top && f.top >= i.bottom && f.top < c.bottom; }), en = () => pg.evaluate(() => document.activeElement.closest('.caja').dataset.campo), l = [];
+        for (const t of ['Consejo', 'Pregunta', 'Motivación', 'Respuestas']) { await pg.click('.indice >> text=' + t); await pg.waitForTimeout(200); l.push(await en(), await dentro()); } return l.join() === 'tip,true,q,true,law,true,a0,true' || l;
+    });
     await probar('un aviso lleva a su pregunta', async () => {
+        await pg.evaluate(async () => { const { doc, tocar } = await import('/editor/js/documento.js'); doc.datos.preguntas[8].law = 'Art. 5 de la Ley Inventada.'; tocar(); });      // el supuesto ya no trae ninguno
         await pg.click('.b-avisos'); const f = pg.locator('dialog .hallazgo:has-text("Ir a la pregunta")').last(), n = +/Ir a la pregunta (\d+)/.exec(await f.textContent())[1]; await f.click(); await enPregunta(pg, n); return !await pg.$('dialog[open]') && n > 1 || n;
     });
     await probar('lo del bloque y el enunciado, en una línea; se cambia con «Cambiar»', async () => {
@@ -45,7 +62,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pg.click('.caso-datos >> text=Cambiar'); await pg.waitForSelector('.fichitas select'); await pg.click('.izquierda [data-n="0"]'); await enPregunta(pg, 1); if (!await pg.isVisible('.fichitas')) return 'se cierra al pasar de pregunta'; await pg.click('.caso-datos >> text=Cerrar'); return !await pg.isVisible('.fichitas');
     });
     await probar('el menú, por grupos: lo de cada día a la vista y lo demás se abre ahí mismo', async () => {
-        await pg.click('.b-menu'); const n = (await pg.$$('.menu button:visible')).length; if (await pg.isVisible('.menu >> text=Estadísticas…')) return 'está todo abierto'; await pg.click('.menu-grupo >> text=Herramientas'); await pg.waitForSelector('.menu >> text=Estadísticas…'); await pg.keyboard.press('Escape'); return !await pg.$('.menu') && n < 20 || n;
+        await pg.click('.b-menu'); const n = (await pg.$$('.menu button:visible')).length; if (await pg.isVisible('.menu >> text=Estadísticas…')) return 'está todo abierto'; await pg.click('.menu-grupo >> text=Herramientas'); await pg.waitForSelector('.menu >> text=Estadísticas…'); await pg.keyboard.press('Escape'); return !await pg.$('.menu') && n <= 14 || n;
     });
     await probar('el formato sale junto a lo seleccionado, y pone negrita', async () => {
         await pg.locator('.derecha .escribir').nth(1).dblclick(); await pg.waitForSelector('.burbuja:not([hidden])'); const b = await pg.locator('.burbuja').boundingBox(), s = await pg.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.x, y: r.y, b: r.bottom }; });
@@ -58,7 +75,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     ver('ordenador: sin errores de JavaScript', limpios(pg), pg.errores); await o.ctx.close();
 
     /* ── lo que hay que arreglar: dudosas, impugnaciones, notas y errores de todos los supuestos ── */
-    const z = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), s1 = datosDe(antes), plano = t => t.replace(/<[^>]*>/g, ''), csv = t => '"' + t.replace(/"/g, '""') + '"', q3 = s1.preguntas[2], mala = q3.a.findIndex((_, k) => !q3.correctas.includes(k));
+    const z = await montar(navegador, BASE, { gh: proyectoCon({}, true), contexto: { viewport: { width: 1366, height: 800 } } }), s1 = datosDe(antes), plano = t => t.replace(/<[^>]*>/g, ''), csv = t => '"' + t.replace(/"/g, '""') + '"', q3 = s1.preguntas[2], mala = q3.a.findIndex((_, k) => !q3.correctas.includes(k));
     z.gh.hoja = 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n1/2/2026 10:00:00,I-7,' + csv(s1.config.titulo) + ',' + csv('2. ' + plano(s1.preguntas[1].q)) + ',Debería ser la B\n';
     z.gh.detalle = 'Marca temporal,Nombre supuesto,Pregunta 1,Pregunta 3\n' + ('1/1/2026,' + csv(s1.config.titulo) + ',' + csv('Correcta: ' + plano(s1.preguntas[0].a[s1.preguntas[0].correctas[0]])) + ',' + csv('Incorrecta: ' + plano(q3.a[mala])) + '\n').repeat(9);
     const y = a.pg = await pagina(z.ctx, BASE); await entrar(y);
@@ -80,6 +97,14 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const R2 = 'supuestos/supuesto_2.html', R3 = 'supuestos/supuesto_3.html', t = r => datosDe(z.gh.leer(z.gh.o.principal, r).toString()).config.titulo; await abrir(y, 'supuesto_2'); await a.titulo(y, 'El dos nuevo'); await y.waitForFunction(() => /\(1\)|\(2\)/.test(document.querySelector('.publicar').textContent), null, { timeout: 15000 });
         await abrir(y, 'supuesto_3'); await a.titulo(y, 'El tres nuevo'); await y.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 }); await y.click('.publicar'); await y.waitForSelector('#noticia >> text=Publicado: «El tres nuevo»'); if (t(R3) !== 'El tres nuevo' || t(R2) === 'El dos nuevo') return [t(R2), t(R3)];
         await y.click('#noticia >> text=/Publicar lo demás/'); await y.waitForSelector('#noticia >> text=Publicado: «supuesto_2»'); await y.click('.cab-volver'); return t(R2) === 'El dos nuevo' && !/lo demás/.test(await y.textContent('#noticia'));
+    });
+    await probar('se edita, se deja oculto y se publica: lo cambiado está en la web y no sale en el menú; al publicar se puede volver a enseñar', async () => {
+        const linea = () => z.gh.leer(z.gh.o.principal, 'datos/supuestos-datos.js').toString().split('\n').find(x => x.includes('"archivo": "supuesto_3"')), chip = '.cab-linea >> text=oculto en la web', v = [];
+        await abrir(y, 'supuesto_3'); v.push(await y.isVisible(chip)); await a.menu(y, 'Oculto en la web'); await y.waitForSelector(chip); await a.titulo(y, 'El tres a escondidas'); await y.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 });
+        await y.click('.publicar'); await y.waitForSelector('#noticia >> text=Está oculto'); v.push(/"oculto": true/.test(linea()), /a escondidas/.test(linea()), datosDe(z.gh.leer(z.gh.o.principal, 'supuestos/supuesto_3.html').toString()).config.titulo);
+        await a.titulo(y, 'El tres nuevo'); await y.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 }); await y.click('.publicar-mas'); const c = y.locator('dialog[open] label:has-text("Dejarlo oculto") input'); await c.waitFor(); v.push(await c.isChecked()); await c.click(); await y.waitForSelector(chip, { state: 'hidden' });
+        await y.waitForFunction(() => { const b = document.querySelector('dialog[open] .v-pie .principal'); return b && !b.disabled; }); await y.check('dialog[open] label:has-text("Que salga en la web") input'); await y.waitForFunction(() => !document.querySelector('dialog[open] .v-pie .principal').disabled); await y.click('dialog[open] .v-pie .principal'); await y.waitForSelector('#noticia >> text=Se ve en la web'); v.push(/oculto/.test(linea())); await y.click('.cab-volver');
+        return v.join() === 'false,true,true,El tres a escondidas,true,false' || v;
     });
     await probar('«Pendiente» lo junta todo y lleva a la pregunta', async () => { await y.waitForSelector('.util >> text=Pendiente (2)', { timeout: 20000 }); await y.click('.util >> text=Pendiente'); if (await y.locator('.p-fila').count() !== 2) return await y.textContent('.pendiente'); await y.click('.p-fila >> text=/marcan/'); await enPregunta(y, 3); await y.waitForSelector('.problemas.dudosa >> text=/9 marcan la ' + 'ABCDEFG'[mala] + '/'); });
     await probar('cada pregunta dice cuántos la aciertan, y la lista se puede filtrar', async () => {

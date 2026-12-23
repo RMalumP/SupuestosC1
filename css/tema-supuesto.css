@@ -556,6 +556,8 @@ html, body { overscroll-behavior-x: none; }
 /* Un repaso no es un examen: no se dice si es apto */
 body.es-repaso .ml-veredicto, body.es-repaso .score-verdict { display: none; }
 
+/* La ley ha cambiado (app-cambios.js) */
+.ley-cambiada { margin-top: 12px; padding-left: 10px; border-left: 2px solid rgba(var(--gold-rgb), 0.8); font-size: 0.88rem; }
 /* Compararse con los demás (app-comparar.js) */
 .comparar { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(var(--gold-rgb), 0.45); font-size: 0.88rem; font-style: italic; }
 .comparar-nota { margin: 14px auto 0; max-width: 60ch; font-size: 0.9rem; line-height: 1.5; color: rgba(255,255,255,0.88); }

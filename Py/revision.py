@@ -22,6 +22,7 @@ import re
 from collections import Counter, namedtuple
 
 import imagenes
+import normas_enlaces
 
 MIN_OPCIONES = 2
 LETRAS = "ABCDEFG"
@@ -69,9 +70,10 @@ def casillas_repetidas(d):
     return [(c, u) for c, u in usos.items() if len(u) > 1]
 
 
-def revisar(d, normas=None, parecidas=False, carpeta=None):
+def revisar(d, normas=None, parecidas=False, carpeta=None, citadas=None):
     """Todos los problemas del supuesto, errores primero dentro de cada sitio.
-    normas: lista de normas_enlaces (para avisar de citas que no se enlazarán).
+    normas: lista de normas_enlaces (para avisar de citas que no se enlazarán o que están mal escritas).
+    citadas: {«RD 625/2014»: código del BOE}, otras normas que se sabe que existen (normas_enlaces.leer_citadas).
     parecidas: buscar también preguntas casi iguales (más lento).
     carpeta: la del .html, para comprobar que sus imágenes existen y no pesan demasiado."""
     res = []
@@ -248,7 +250,15 @@ def revisar(d, normas=None, parecidas=False, carpeta=None):
                 aviso("Pregunta %d se parece mucho a la %d (%d%%): ¿está repetida?" % (a, b, r * 100),
                       a - 1, "parecida a la %d" % b)
         if normas:
+            mal = {}
+            for a, escrita, suya in herr.citas_mal_escritas(d, normas, citadas):
+                mal.setdefault(a, []).append(escrita)
+                aviso("Pregunta %d: la cita «%s» parece mal escrita. %s" % (
+                    a, escrita, "¿Es «%s»?" % normas_enlaces.siglas_de(suya)[-1] if suya else "Las órdenes se citan con sus siglas, su número y su año, como «Orden TAS/2865/2003»."),
+                    a - 1, "cita mal escrita")
             for a, cita in herr.citas_sin_norma(d, normas):
+                if any(escrita in cita for escrita in mal.get(a, ())):
+                    continue                                    # al corregirla ya se enlazará
                 aviso("Pregunta %d: la cita «%s» no lleva ninguna norma conocida (pestaña 7): no se "
                       "enlazará al BOE." % (a, cita[:50]), a - 1, "cita sin norma")
 

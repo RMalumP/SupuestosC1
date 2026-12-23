@@ -46,6 +46,25 @@
         }
     }
 
+    /* Novedades legislativas (datos/boe-datos.js): código, título, fecha… de la más nueva a la más antigua.
+       anteriores: las de antes de junio de 2026 (datos/boe-anteriores.js, que solo carga novedades.html). De las leyes
+       marcadas en el editor («solo»), nada más que lo que citan las preguntas, y ninguna de la parte del temario que no se enseña («fuera»): igual que «que_se_ve» de Py/novedades_datos.py */
+    function queSeVe(n, solo, fuera) {
+        var queda = n.cambia.filter(function (c) { return fuera.indexOf(c.norma) === -1 && (solo.indexOf(c.norma) === -1 || c.nueva || c.arts.some(function (a) { return a[4]; })); });
+        return queda.length || !n.cambia.length ? queda : n.puesta || n.texto ? n.cambia : null;
+    }
+    S.novedades = function (anteriores) {
+        var B = window.SUPC1_BOE || {}, de = (anteriores ? window.SUPC1_BOE_ANTES || {} : B).novedades || {};
+        return Object.keys(de).map(function (k) { return Object.assign({ codigo: k }, de[k], { cambia: queSeVe(de[k], B.solo || [], B.fuera || []) }); })
+            .filter(function (n) { return n.cambia && !n.oculta; })
+            .sort(function (x, y) { return x.fecha === y.fecha ? 0 : x.fecha < y.fecha ? 1 : -1; });
+    };
+    /* Las que no se han visto en este navegador. Quien no ha entrado nunca solo ve como nuevas las del último mes */
+    S.novedadesSinVer = function () {
+        var vistas = S.get('novedades-vistas', null), mes = new Date(Date.now() - 30 * 86400000), desde = String(mes.getFullYear() * 10000 + (mes.getMonth() + 1) * 100 + mes.getDate());
+        return S.novedades().filter(function (n) { return vistas ? vistas.indexOf(n.codigo) === -1 : n.fecha >= desde; });
+    };
+
     if (!D || !$('menu-supuestos')) return;
 
     /* ── Estado de cada supuesto ── */
@@ -121,6 +140,17 @@
         var hoy = $('menu-hoy'); if (!hoy || !S.paraHoy) return;
         var n = S.paraHoy().length; if (!n) return;
         hoy.hidden = false; hoy.querySelector('strong').textContent = 'Hoy te ' + (n === 1 ? 'toca 1 pregunta' : 'tocan ' + n + ' preguntas');
+    })();
+
+    /* ── Novedades legislativas sin ver: se traen después, para no retrasar el menú ── */
+    (function () {
+        var t = $('tarjeta-novedades'); if (!t || !S.novedadesSinVer) return;
+        var s = document.createElement('script'); s.src = 'datos/boe-datos.js';
+        s.onload = function () {
+            var n = S.novedadesSinVer().length; if (!n) return;
+            var c = etiquetaNuevo(); c.textContent = n + (n === 1 ? ' nueva' : ' nuevas'); t.querySelector('h2').appendChild(c);
+        };
+        document.head.appendChild(s);
     })();
 
     /* ── Buscador y filtros ── */

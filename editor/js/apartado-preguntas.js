@@ -13,7 +13,7 @@ import { historia } from './historia.js';
 import { fichaArticulo } from './boe.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
 import { sePuede, cajaRespuesta } from './respuestas.js';
-import { opcionesDeTema } from './temas.js';
+import { opcionesDeTema, numeroDeTema } from './temas.js';
 
 let ley = null;      // el artículo que se está leyendo: {k: su pregunta, cita}
 let varias = false, verEntero = false, verDatos = prefs.leer('verDatos', false), verHechos = false, esperaBoe, esperaBuscar, alCargar = null, ganchos = {};      // ganchos: lo que se pinta fuera de aquí (principal.js)
@@ -152,19 +152,24 @@ export function pintar() {
     const esTeoria = tipoDe(p.bloqueId) === 'test', ei = d.enunciados.findIndex(e => e.id === p.statementId), enun = d.enunciados[ei], hechos = enun ? enun.factBlocks : [];
     const ficha_ = (rotulo, control, titulo) => h('label.fichita', { title: titulo || null }, h('span', rotulo), control);
     const bHechos = boton('', () => { verHechos = !verHechos; pintarHechos(); }, { clase: 'fichita', 'aria-expanded': 'false', title: 'De qué hechos depende: en el modo foco, la página enseña solo esos' }), panel = h('div.grupo.panel-hechos');
+    let eligeTema, propuesto = null; const ponerTema = v => { if (v) p.tema = v; else delete p.tema; pintarCaso(); tocar(); };
     const fichitas = h('div.fichitas',
         d.bloques.length > 1 || ei >= 0 || !d.enunciados.length ? ficha_('Bloque', desplegable(d.bloques.map(b => [b.id, resumen(b.titulo, 40)]), p.bloqueId, v => operar('pregunta_bloque', { i, bloque_id: v }), { 'data-foco': 'bloque', 'aria-label': 'Bloque' }), 'En qué sección sale y con qué baremo se corrige') : ficha_('Bloque', h('b', resumen(d.bloques[0].titulo, 40))),
         !esTeoria && ficha_('Enunciado', desplegable([[null, 'ninguno (suelta)']].concat(d.enunciados.map(e => [e.id, e.id + ' · ' + resumen(nombreEnunciado(e.title), 40)])), p.statementId || null, v => operar('pregunta_enunciado', { i, statement_id: v }), { 'data-foco': 'enunciado', 'aria-label': 'Enunciado (hechos)' }), 'Los hechos que se enseñan encima de la pregunta'),
         hechos.length > 0 && bHechos, ficha_('Etiqueta', entrada(p.tag, v => { p.tag = v.trim(); pintarCaso(); tocar(); }, { 'data-foco': 'etiqueta', placeholder: 'ninguna', 'aria-label': 'Etiqueta de materia' }), 'Línea pequeña en mayúsculas encima de la pregunta'),
-        ficha_('Tema', desplegable([['', 'sin poner']].concat(opcionesDeTema()), p.tema || '', v => { if (v) p.tema = v; else delete p.tema; pintarCaso(); tocar(); }, { 'data-foco': 'tema', 'aria-label': 'Tema del programa' }), 'Para «Cómo vas por temas» y los simulacros a medida de la web'));
+        ficha_('Tema', eligeTema = desplegable([['', 'sin poner']].concat(opcionesDeTema()), p.tema || '', v => { ponerTema(v); mirarTema(); }, { 'data-foco': 'tema', 'aria-label': 'Tema del programa' }), 'Para «Cómo vas por temas» y los simulacros a medida de la web'));
     /* ── de qué caso es: una línea con lo que tiene puesto; «Cambiar» enseña las casillas, y «Leer» el enunciado ── */
     const caso = h('section.caso'); function pintarCaso() {
-        const suyos = enun && p.factIds.length && !verEntero ? hechos.filter(x => p.factIds.includes(x.id)) : hechos, bl = d.bloques.find(b => b.id === p.bloqueId);
+        const nombrePropuesto = propuesto && opcionesDeTema().find(t => t[0] === propuesto.tema), suyos = enun && p.factIds.length && !verEntero ? hechos.filter(x => p.factIds.includes(x.id)) : hechos, bl = d.bloques.find(b => b.id === p.bloqueId);
         vaciar(caso, h('div.caso-cab', h('b', enun ? enun.id + ' · ' + resumen(nombreEnunciado(enun.title), 90) : esTeoria ? 'Pregunta de teoría' : 'Sin enunciado'), enun && h('span', boton(verEntero ? 'Recoger' : 'Leer', () => { verEntero = !verEntero; pintarCaso(); }, { clase: 'enlace', 'aria-expanded': String(verEntero), 'data-foco': 'caso', 'aria-label': verEntero ? 'Recoger el enunciado' : 'Leer el enunciado' }), boton('Editar', () => ganchos.aEnunciado(ei), { clase: 'enlace', 'aria-label': 'Editar el enunciado' }))),
-            h('div.caso-cab.caso-datos', h('span', [bl && resumen(bl.titulo, 40), enun && (p.factIds.length ? 'hechos ' + p.factIds.join(', ') : 'todos los hechos'), p.tag || 'sin etiqueta', p.tema && 'tema ' + p.tema].filter(Boolean).join('  ·  ')), boton(verDatos ? 'Cerrar' : 'Cambiar', () => { verDatos = !verDatos; prefs.poner('verDatos', verDatos); fichitas.hidden = !verDatos; pintarHechos(); }, { clase: 'enlace', 'aria-expanded': String(verDatos), 'data-foco': 'datos', 'aria-label': 'Cambiar el bloque, el enunciado, los hechos, la etiqueta o el tema' })),
+            h('div.caso-cab.caso-datos', h('span', [bl && resumen(bl.titulo, 40), enun && (p.factIds.length ? 'hechos ' + p.factIds.join(', ') : 'todos los hechos'), p.tag || 'sin etiqueta', p.tema && numeroDeTema(p.tema).toLowerCase()].filter(Boolean).join('  ·  ')), boton(verDatos ? 'Cerrar' : 'Cambiar', () => { verDatos = !verDatos; prefs.poner('verDatos', verDatos); fichitas.hidden = !verDatos; pintarHechos(); }, { clase: 'enlace', 'aria-expanded': String(verDatos), 'data-foco': 'datos', 'aria-label': 'Cambiar el bloque, el enunciado, los hechos, la etiqueta o el tema' })),
+            !p.tema && nombrePropuesto && h('p.menudo.tema-propuesto', 'Sin tema. ', boton('Poner ' + nombrePropuesto[1], () => { ponerTema(propuesto.tema); eligeTema.value = propuesto.tema; }, { clase: 'enlace', 'data-foco': 'propuesto' }), ' (' + propuesto.por + ')'),
             enun && verEntero && h('div.caso-entero', suyos.map(x => [h('p', h('b', x.id + (x.title ? ' · ' + x.title : ''))), x.paragraphs.map(t => h('p', resumen(t, 99999)))]), enun.timeline.length > 0 && h('ul', enun.timeline.map(t => h('li', h('b', t.date + ' '), resumen(t.text, 999))))));
     }
     fichitas.hidden = !verDatos;
+    /* Sin tema: el que llevan las preguntas que citan lo mismo, si está claro */
+    const mirarTema = async () => { if (p.tema) return; propuesto = await py.llamar('tema_propuesto', { datos: d, i, ruta: doc.ruta || null }).catch(() => null); if (propuesto && !p.tema && caso.isConnected) pintarCaso(); };
+    queueMicrotask(mirarTema);
     function pintarHechos() {
         bHechos.replaceChildren(h('span', 'Hechos'), h('b', p.factIds.length ? p.factIds.join(', ') : 'todos'), ' ▾'); bHechos.setAttribute('aria-expanded', String(verHechos)); panel.hidden = !verDatos || !verHechos || !hechos.length; pintarCaso(); if (panel.hidden) return;
         const poner = ids => { p.factIds = hechos.map(x => x.id).filter(id => ids.includes(id)); tocar(); pintarHechos(); };
@@ -224,15 +229,19 @@ export function pintar() {
     }
     const cajaL = new Caja({ valor: p.law, etiqueta: 'Motivación legal', vacio: 'Artículo y motivo por el que es la correcta', campo: 'law', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.law = v; tocar(); clearTimeout(esperaBoe); esperaBoe = setTimeout(mirarBoe, 700); } });
     const cajaT = new Caja({ valor: p.tip, etiqueta: 'Consejo o matiz práctico', vacio: 'Sale en un recuadro verde con 💡, debajo de la motivación', campo: 'tip', limpiar, imagen: fotosL.anadir, alCambiar: v => { p.tip = v; tocar(); } });
-    const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), bConsejo = boton('＋ Consejo', () => { consejo.hidden = false; bConsejo.hidden = true; cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
+    const consejo = h('div.campo', { hidden: !p.tip.trim() }, h('span.titulo-campo', 'Consejo o matiz práctico'), cajaT.nodo), abrirConsejo = () => { consejo.hidden = false; bConsejo.hidden = true; }, bConsejo = boton('＋ Consejo', () => { abrirConsejo(); cajaT.enfocar(); }, { clase: 'enlace', hidden: !!p.tip.trim() });
 
+    /* Siempre a la vista: lleva a cada parte y, en el ordenador, deja el cursor en su casilla (en el móvil saldría el teclado) */
+    const aParte = (el, caja) => { if (el === consejo) abrirConsejo(); el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (!matchMedia('(max-width: 859px)').matches) (caja || el.querySelector('.caja').caja).enfocar(true); };
+    const motivacion = h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, panelBoe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })));
+    const indice = h('nav.indice', { 'aria-label': 'Partes de la pregunta' }, [['Pregunta', cajaQ.nodo, cajaQ], ['Respuestas', filas], ['Motivación', motivacion, cajaL], ['Consejo', consejo, cajaT]].map(([t, el, caja]) => boton(t, () => aParte(el, caja))));
     const masDe = boton('Opciones', () => menu(masDe, [{ texto: senales.notaDe(p) ? 'Cambiar la nota…' : 'Poner nota de revisión…', al: () => ponerNota(p) }, { texto: 'Etiquetas propias…', al: () => ponerEtiquetas(p) }, { texto: 'Versiones de esta pregunta…', apagado: !doc.ruta, al: () => historia(i) }, { texto: 'Guardar como plantilla…', al: () => guardarPlantilla('pregunta', i) }, { texto: 'Duplicar', al: duplicar }, { texto: 'Subir', tecla: 'Alt+↑', apagado: i === 0, al: () => mover(-1) }, { texto: 'Bajar', tecla: 'Alt+↓', apagado: i === total() - 1, al: () => mover(1) }, '-', { texto: 'Borrar…', clase: 'rojo', al: borrar }]), { 'aria-label': 'Opciones de la pregunta', 'aria-haspopup': 'menu' });
     const ficha = [
         h('div.cab-ficha', h('h2.titulo-ficha', 'Pregunta ' + (i + 1), h('small', ' de ' + total())), barra(), h('div.botones', boton('‹', () => paso(-1), { clase: 'b-icono solo-ancho', disabled: i === 0, 'aria-label': 'Anterior', title: 'Anterior  ·  Alt+RePág', 'data-foco': 'anterior' }), boton('›', () => paso(1), { clase: 'b-icono solo-ancho', disabled: i === total() - 1, 'aria-label': 'Siguiente', title: 'Siguiente  ·  Ctrl+Intro', 'data-foco': 'siguiente' }), masDe)),
-        problemas, avisosDe, caso, fichitas, panel,
+        indice, problemas, avisosDe, caso, fichitas, panel,
         h('section.grupo.hoja', cajaQ.nodo, fotosQ, filas, correcta, aciertos,
             h('div.fila.bajo-respuestas', mas, boton('＋ Imagen', () => fotosQ.elegir(), { clase: 'enlace' }), casilla('Varias correctas', p.multiple, v => { p.multiple = v; if (!v) ponerCorrectas(p.correctas.slice(0, 1)); pintarRespuestas(); tocar(); }, { title: 'Respuesta múltiple: hay que marcar todas las que procedan, y solo cuenta si se aciertan todas' }), cuantasSalen, aviso)),
-        h('section.grupo.hoja', h('div.cab-parte', h('span.titulo-campo', 'Motivación legal'), cuantasBoe), cajaL.nodo, boe, panelBoe, fotosL, consejo, h('div.fila', bConsejo, boton('＋ Imagen', () => fotosL.elegir(), { clase: 'enlace' })))
+        motivacion
     ];
     if (alCargar) { const f = alCargar; alCargar = null; requestAnimationFrame(() => requestAnimationFrame(f)); }
     return { lista: izq, ficha };

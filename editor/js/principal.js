@@ -22,7 +22,8 @@ import { bajarCompleto, importarCompleto } from './ida-y-vuelta.js';
 import { estadisticas, falladas } from './estadisticas.js';
 import { versiones } from './versiones.js';
 import { impugnaciones } from './impugnaciones.js';
-import { inicio } from './inicio.js';
+import { inicio, deLaWeb } from './inicio.js';
+import { buscarOrden } from './ordenes.js';
 import { ventanaPendiente } from './pendiente.js';
 import { leer } from './leer.js';
 import { repasoDeEstilo } from './estilo.js';
@@ -34,6 +35,8 @@ import { plantillas } from './plantillas.js';
 import { calendario } from './calendario.js';
 import { pruebas } from './pruebas.js';
 import { leyes } from './leyes.js';
+import { novedades } from './novedades.js';
+import { apartados } from './apartados.js';
 import * as cadena from './cadena.js';
 import { supuestoNuevo } from './nuevo.js';
 import { simulacro } from './simulacro.js';
@@ -102,26 +105,32 @@ const conMenu = (texto_, filas, attrs) => { const b = boton(texto_, () => menu(b
 const temas = { claro: 'claro', oscuro: 'oscuro' };
 /* Sin la lista ni «Así se ve»: solo lo que se escribe */
 function soloLaFicha(si) { aspecto.concentrar(si); aFicha(); vista.recolocar(); if (si) estado('Solo la ficha. Alt+C o «Salir» para volver.'); }
-function ponerTema(t) { document.documentElement.dataset.tema = t; prefs.poner('tema', t); }
+function ponerTema(t) { document.documentElement.dataset.tema = t; prefs.poner('tema', t); vista.alCambiarTema(); }
 /* Solo la pregunta que se venía a arreglar. Se sale a todo lo demás con «Editor entero» */
 function rapido(si) { document.body.classList.toggle('rapido', si); if (!si) { history.replaceState(null, '', location.pathname + location.hash); cab(); vista.recolocar(); } }
-/* Lo de cada día, a la vista; lo demás, en tres grupos que se abren ahí mismo */
+/* Lo de cada día, a la vista; lo demás, en cinco grupos que se abren ahí mismo. Todo se encuentra también con «Buscar una orden…» */
 function filasMenu() {
-    const hay = !!doc.datos, nada = !hay || !doc.datos.preguntas.length, ayudas = document.body.classList.contains('con-tecnicas'), oscuro = document.documentElement.dataset.tema === 'oscuro';
-    const preferencias = { grupo: 'Preferencias', filas: [
-        { texto: 'Tema oscuro', marcada: oscuro, al: () => ponerTema(oscuro ? 'claro' : 'oscuro') }, { texto: 'Letra y espacio…', al: () => aspecto.ventanaAspecto(ponerTema) }, hay && !MOVIL.matches && { texto: 'Solo la ficha', tecla: 'Alt+C', marcada: aspecto.concentrado(), al: () => soloLaFicha(!aspecto.concentrado()) }, hay && { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
-        hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }] };
-    return (hay ? [
-        { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) }, { texto: 'Importar preguntas…', al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar }, { texto: 'Bajar supuesto completo…', al: bajarCompleto }, { texto: 'Importar supuesto completo…', al: () => importarCompleto() }, { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, { texto: 'Hacerlo como un alumno…', apagado: nada, al: () => vista.comoAlumno(irAPregunta) }, '-',
-        { grupo: 'Herramientas', filas: [{ texto: 'Repaso de estilo…', apagado: nada, al: () => repasoDeEstilo(irASitio) }, { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Papelera…', al: () => papelera(irAPregunta) }, { texto: 'Plantillas propias…', al: () => plantillas() }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }] },
-        { grupo: 'Este supuesto', filas: [
-            { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones }, 
-            doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] }, preferencias, '-',
-        { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }] : [{ texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }]).concat([
-        deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, { texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro, () => impugnaciones(irAPregunta)) }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => supuestoNuevo() }, !hay && { texto: 'Importar supuesto completo…', al: () => importarCompleto() },
-        { grupo: 'Toda la web', filas: [{ texto: 'Calendario…', al: calendario }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Temas de las preguntas…', al: temasDePreguntas }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Impugnaciones…', al: () => impugnaciones(irAPregunta) }, { texto: 'Simulacro con preguntas al azar…', al: simulacro }, { texto: 'Calculadora de plazos', al: util.calculadora }, api.quien().maestra && { texto: 'Direcciones de prueba…', al: pruebas },
-            { texto: 'Traer lo último publicado', al: () => archivo.traer() }, !proyecto.p.quien.propone && { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».')) }] }, '-', ...(hay ? [] : preferencias.filas.slice(0, 2)),
-        { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }]);
+    const hay = !!doc.datos, nada = !hay || !doc.datos.preguntas.length, ayudas = document.body.classList.contains('con-tecnicas'), oscuro = document.documentElement.dataset.tema === 'oscuro', completo = { texto: 'Importar supuesto completo…', al: () => importarCompleto() };
+    return [
+        { texto: BUSCAR_ORDEN, tecla: 'Ctrl+K', al: () => buscarOrden(ordenes()) }, hay ? { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) } : { texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }, '-',
+        hay && { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => supuestoNuevo() }, !hay && completo, hay && { texto: 'Oculto en la web', marcada: !!doc.oculto, apagado: doc.oculto === null, al: () => archivo.ocultarAbierto(!doc.oculto) }, deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, '-',
+        hay && { grupo: 'Este supuesto', filas: [
+            { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, { texto: 'Hacerlo como un alumno…', apagado: nada, al: () => vista.comoAlumno(irAPregunta) }, { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones },
+            doc.modo !== 'json' && { texto: 'Pasar a plantilla nueva…', al: () => archivo.guardar({ plantillaNueva: true }) }, { texto: 'Descartar cambios y volver a lo publicado…', apagado: !doc.ruta, al: archivo.descartar }, { texto: 'Borrar este supuesto…', apagado: !doc.ruta, clase: 'rojo', al: archivo.borrarSupuesto }] },
+        hay && { grupo: 'Archivos', filas: [{ texto: 'Importar preguntas…', al: () => util.importar(aPreguntas) }, { texto: 'Exportar preguntas…', apagado: nada, al: util.exportar }, { texto: 'Bajar supuesto completo…', al: bajarCompleto }, completo] },
+        hay && { grupo: 'Herramientas', filas: [{ texto: 'Repaso de estilo…', apagado: nada, al: () => repasoDeEstilo(irASitio) }, { texto: 'Estadísticas…', apagado: nada, al: () => estadisticas(irAPregunta) }, { texto: 'Qué preguntas se fallan más…', apagado: nada || !doc.ruta, al: () => falladas(irAPregunta) }, { texto: 'Preguntas repetidas…', apagado: nada, al: () => util.repetidas(irAPregunta) }, { texto: 'Papelera…', al: () => papelera(irAPregunta) }, { texto: 'Plantillas propias…', al: () => plantillas() }, senales.notasPerdidas().length && { texto: 'Notas de preguntas borradas…', al: notasPerdidas }] },
+        { grupo: 'Toda la web', filas: [{ texto: 'Pendiente en todos los supuestos…', al: () => ventanaPendiente(irAOtro, () => impugnaciones(irAPregunta)) }, { texto: 'Calendario…', al: calendario }, { texto: 'Banco de preguntas…', al: () => banco(aPreguntas) }, { texto: 'Temas de las preguntas…', al: temasDePreguntas }, { texto: 'Ha cambiado una ley…', al: () => leyes(irAOtro) }, { texto: 'Apartados de la web…', al: apartados }, { texto: 'Novedades legislativas…', al: novedades }, { texto: 'Impugnaciones…', al: () => impugnaciones(irAPregunta) }, { texto: 'Simulacro con preguntas al azar…', al: simulacro }, { texto: 'Calculadora de plazos', al: util.calculadora }, api.quien().maestra && { texto: 'Direcciones de prueba…', al: pruebas },
+            { texto: 'Traer lo último publicado', al: () => archivo.traer() }, !proyecto.p.quien.propone && { texto: 'Rama de trabajo…', al: () => archivo.cambiarRama(r => estado('Trabajando en «' + r + '».')) }] },
+        { grupo: 'Preferencias', filas: [
+            { texto: 'Tema oscuro', marcada: oscuro, al: () => ponerTema(oscuro ? 'claro' : 'oscuro') }, { texto: 'Letra y espacio…', al: () => aspecto.ventanaAspecto(ponerTema) }, hay && !MOVIL.matches && { texto: 'Solo la ficha', tecla: 'Alt+C', marcada: aspecto.concentrado(), al: () => soloLaFicha(!aspecto.concentrado()) }, hay && { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
+            hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }] }, '-',
+        { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
+}
+/* Lo del menú, los botones de arriba y lo que en la portada es de toda la web (sin repetir lo que ya está en el menú) */
+const BUSCAR_ORDEN = 'Buscar una orden…', paraIr = { pregunta: n => irAPregunta(n), sitio: (r, s) => irAOtro(r, s), lista: () => aPreguntas() };
+function ordenes() {
+    const hay = !!doc.datos, l = filasMenu().filter(f => f && f.texto !== BUSCAR_ORDEN), esta = t => l.some(f => (f.filas || [f]).some(x => x && x.texto && x.texto.startsWith(t)));
+    return [{ texto: 'Publicar', apagado: document.querySelector('.cabecera .publicar').disabled, al: publicar }, hay && { texto: 'Guardar', tecla: 'Ctrl+S', al: () => archivo.guardar() }, hay && { texto: 'Vista previa', tecla: 'F6', al: vista.ver }].concat(l, { grupo: 'De toda la web', filas: deLaWeb(paraIr).filter(x => !esta(x[0])).map(([texto_, que, al]) => ({ texto: texto_, que, al })) });
 }
 function notasPerdidas() {
     const l = senales.notasPerdidas(); avisarVentana('Notas de preguntas que ya no están', l.map(x => '✎ ' + x.nota + '\nDe la pregunta «' + x.q + '…»' + (x.quien ? ', de ' + x.quien : '')).join('\n\n') + '\n\nAl cerrar esta ventana se quitan.').then(ok => { if (ok) l.slice().forEach(senales.quitarPerdida); });
@@ -130,7 +139,7 @@ const ensenar = v => { marco.dataset.vista = v; };
 const aFicha = () => ensenar('ficha');
 async function volver() { if (await archivo.soltar()) { archivo.salirDelSupuesto(); scrollTo(0, 0); } }
 function montar() {
-    const titulo = h('b.cab-titulo'), como = h('span.cab-estado'), rama = h('span.chip.rama');
+    const titulo = h('b.cab-titulo'), como = h('span.cab-estado'), rama = h('span.chip.rama'), oculto = h('span.chip', { title: 'No sale en el menú de la web. Se cambia en Menú → «Oculto en la web»' }, 'oculto en la web');
     const bVolver = boton(['‹', h('span', ' Supuestos')], volver, { clase: 'cab-volver', 'aria-label': 'Volver a los supuestos' }), bGuardar = boton('Guardar', () => archivo.guardar(), { clase: 'guardar', title: 'Ctrl+S' }), bVer = boton('Vista previa', vista.ver, { clase: 'ver solo-ancho', title: 'Cómo queda en la web  ·  F6' }), bPublicar = boton('Publicar', publicar, { clase: 'publicar' }), bOtra = boton('▾', elegirYPublicar, { clase: 'publicar-mas solo-ancho', title: 'Elegir archivos, dejarlo para revisar o ponerle hora', 'aria-label': 'Publicar de otra forma' });
     const bDes = boton('↶', () => deshacer(), { clase: 'b-icono solo-ancho', title: 'Deshacer  ·  Ctrl+Z', 'aria-label': 'Deshacer' }), bRe = boton('↷', () => deshacer(true), { clase: 'b-icono solo-ancho', title: 'Rehacer  ·  Ctrl+Y', 'aria-label': 'Rehacer' });
     const bAvisos = boton('', () => comprobar(sitioDe), { clase: 'b-avisos', title: 'Lo que hay que mirar' }), bMenu = conMenu(['Menú', h('span.solo-ancho', ' ▾')], () => (MOVIL.matches && doc.datos ? [{ texto: 'Rehacer', apagado: !puede().rehacer, al: () => deshacer(true) }, '-'] : []).concat(filasMenu()), { clase: 'b-menu', 'aria-label': 'Menú' });
@@ -140,15 +149,14 @@ function montar() {
     izquierda.addEventListener('click', e => { if (apartado !== 'preguntas' && e.target.closest('.fila-lista, .pie-lista button')) aFicha(); }, true);
     const lado = h('aside.lado', nav, izquierda), abajo = h('div.barra-movil', { role: 'toolbar', 'aria-label': 'Moverse' });
     marco = h('div.marco', { dataset: { vista: 'ficha' } }, lado, cuerpo, vista.alLado(() => cab()), abajo); texto.burbuja();
-    /* «Así se ve» acompaña a lo que se edita: en un enunciado, a la primera pregunta que lo usa */
-    vista.seguir(() => { const e = apartado === 'enunciados' && doc.datos.enunciados[doc.sel.enunciado], n = e ? doc.datos.preguntas.findIndex(q => q.statementId === e.id) : -1; return n >= 0 ? n : doc.sel.pregunta; });
-    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, h('span.par-publicar', bPublicar, bOtra), bMenu)), aviso, h('div.noticia', { id: 'noticia', role: 'status', hidden: true }), h('div.cadena', { id: 'cadena', role: 'group', 'aria-label': 'Lista que estás mirando', hidden: true }), marco); cadena.pintar();
+    vista.seguir(dondeVa);
+    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, oculto, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, h('span.par-publicar', bPublicar, bOtra), bMenu)), aviso, h('div.noticia', { id: 'noticia', role: 'status', hidden: true }), h('div.cadena', { id: 'cadena', role: 'group', 'aria-label': 'Lista que estás mirando', hidden: true }), marco); cadena.pintar();
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
         const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar', solo = hay && archivo.seGuardaSolo(), d = doc.datos;
         app.classList.toggle('en-supuesto', hay); titulo.textContent = hay ? d.config.titulo || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
         const [t, c] = !hay ? [n ? n + (n === 1 ? ' cambio' : ' cambios') + ' sin ' + (manda ? 'enviar' : 'publicar') : '', ''] : doc.sucio ? [solo ? 'Escribiendo…' : 'Sin guardar', solo ? '' : 'sucio'] : e === 'pendiente' ? ['Sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Dejado para revisar', 'subido'] : e === 'programado' ? ['Sale el ' + archivo.cuandoSale(proyecto.programadoDe(doc.ruta).cuando), 'subido'] : doc.ruta ? [proyecto.p.rama === proyecto.p.principal ? 'Publicado' : 'Igual que en la rama', ''] : ['Nuevo', ''];
-        como.textContent = t; como.className = 'cab-estado ' + c; rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama;
+        como.textContent = t; como.className = 'cab-estado ' + c; rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama; oculto.hidden = !hay || !doc.oculto;
         bVolver.hidden = bDes.hidden = bRe.hidden = bAvisos.hidden = nav.hidden = abajo.hidden = !hay; bVer.hidden = !hay || vista.seVeAlLado(); bGuardar.hidden = !hay || solo; bGuardar.classList.toggle('principal', doc.sucio);
         bPublicar.textContent = n ? verbo + ' (' + n + ')' : verbo; bPublicar.disabled = !n && !(hay && (doc.sucio || doc.solo)); bPublicar.title = bPublicar.disabled ? 'No hay cambios que ' + verbo.toLowerCase() : deUnToque() ? 'Sale en la web en uno o dos minutos' : ''; bOtra.hidden = !deUnToque(); bOtra.disabled = bPublicar.disabled && !proyecto.p.locales.size; const x = puede(); bDes.disabled = !x.deshacer; bRe.disabled = !x.rehacer; marco.classList.toggle('con-vista', vista.seVeAlLado());
         if (hay) {
@@ -159,6 +167,14 @@ function montar() {
         document.title = (hay && doc.sucio ? '● ' : '') + (hay ? titulo.textContent + ' · ' : '') + 'Editor de supuestos';
     };
     vista.olvidar(); repintar();
+}
+/* «Así se ve» acompaña a lo que se edita: {que: pregunta | portada | bloque | enunciado | opciones | botones, n: la primera pregunta que lo enseña} */
+function dondeVa() {
+    const d = doc.datos, s = doc.sel, primera = f => d.preguntas.findIndex(f);
+    if (apartado === 'examen') { const b = s.examen === 'bloque' && d.bloques[s.bloque]; return b ? { que: 'bloque', n: primera(q => q.bloqueId === b.id) } : { que: 'portada', n: 0 }; }
+    if (apartado === 'enunciados' && d.enunciados[s.enunciado]) { const { id } = d.enunciados[s.enunciado]; return { que: 'enunciado', id, n: primera(q => q.statementId === id) }; }
+    if (apartado === 'ajustes' && s.ajustes !== 'colores') return { que: s.ajustes === 'botones' || s.ajustes === 'envio' ? 'botones' : 'opciones', n: s.pregunta };
+    return { que: 'pregunta', n: s.pregunta };
 }
 /* En el móvil, lo de moverse va abajo, a mano */
 function pintarAbajo(el) {
@@ -202,7 +218,7 @@ async function repintar() {
     if (!cuerpo) return;
     if (!doc.datos) {
         clavePintada = ''; abierto = null; repaso.olvidar(); vista.olvidar(); senales.cargar(); vaciar(izquierda); if (cuerpo.className !== 'inicio') vaciar(cuerpo); cuerpo.className = 'inicio'; aFicha(); cab();
-        return inicio(cuerpo, { pregunta: irAPregunta, sitio: irAOtro, lista: aPreguntas }, () => !doc.datos && !!cuerpo);
+        return inicio(cuerpo, paraIr, () => !doc.datos && !!cuerpo);
     }
     /* recién abierto: por donde se dejó la última vez */
     if (abierto !== (doc.ruta || '-')) {
@@ -237,6 +253,7 @@ document.addEventListener('keydown', e => {
     if (c && k === 's') return hacer(() => { if (doc.datos) archivo.guardar(e.shiftKey ? { como: true } : null); });
     if (c && k === 'o') return hacer(archivo.ventanaAbrir);
     if (e.key === 'F1') return hacer(ayuda);
+    if (c && k === 'k' && !aspecto.rapido()) return hacer(() => buscarOrden(ordenes()));
     if (alt && e.code === 'KeyN') return hacer(() => supuestoNuevo());
     if (e.key === '?' && !escribiendo) return hacer(util.atajos);
     if (c && k === 'f') return hacer(() => doc.datos ? util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) : util.buscarEnTodos(irAOtro));

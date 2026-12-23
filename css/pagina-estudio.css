@@ -238,8 +238,11 @@ footer {
 :root[data-tema="oscuro"] .art-chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #2b2118; }
 .sim-temas { border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; margin-bottom: 8px; }
 .sim-temas legend { font-weight: 700; margin-bottom: 6px; }
+.sim-parte { grid-column: 1 / -1; font-weight: 700; margin-top: 10px; }
 .sim-temas label { display: flex; gap: 10px; align-items: center; min-height: 40px; cursor: pointer; }
 .sim-temas input { width: 18px; height: 18px; flex: none; }
+.temas-nivel { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; font-weight: 600; } .temas-nivel select { min-height: 44px; padding: 8px 12px; font: 500 1rem 'Public Sans', sans-serif; border: 1.5px solid var(--tan); border-radius: 10px; background: var(--t-surface, #fff); color: var(--t-ink, inherit); }
+.sim-temas label:has(input:disabled) { opacity: .5; }
 .sim-temas small { opacity: 0.7; }
 .sim-form > .btn-link { margin-bottom: 14px; }
 .sim-form .btn-practicar:disabled { opacity: 0.5; cursor: default; }

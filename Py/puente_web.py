@@ -21,6 +21,7 @@ import json
 import re
 import tempfile
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import datos_html as dh
@@ -31,6 +32,7 @@ import informe
 import menu_datos
 import temas_datos
 import normas_enlaces
+import novedades_datos
 import operaciones
 import publicar
 import revision
@@ -90,6 +92,17 @@ def _normas():
         return normas_enlaces.leer(RAIZ / "datos" / "normas-datos.js")[1]
     except (OSError, ValueError):
         return []
+
+
+def _citadas():
+    """Las normas que citan los supuestos por su número, con su código del BOE: {«RD 625/2014»: «BOE-A-…»}."""
+    f = RAIZ / novedades_datos.AUTOMATICO
+    return _leer_citadas(f, f.stat().st_mtime_ns if f.is_file() else 0)
+
+
+@lru_cache(maxsize=1)
+def _leer_citadas(ruta, _cuando):                 # se pide cada vez que se para de escribir
+    return normas_enlaces.leer_citadas(ruta)
 
 
 def _plantilla():
@@ -160,7 +173,8 @@ def definiciones():
 
 @publica
 def supuestos():
-    """La lista de «Abrir»: cada supuesto con su título y el sitio del menú donde está."""
+    """La lista de «Abrir»: cada supuesto con su título y el sitio del menú donde está. Las preguntas y el día en
+    que salió son los de su tarjeta del menú («» si no los lleva): no se abre ningún supuesto."""
     _ruta, _texto, menu = _menu()
     en_menu = {}
     nombres = dict(menu_datos.destinos(menu))
@@ -175,7 +189,8 @@ def supuestos():
         it = en_menu.get(archivo, {})
         res.append({"ruta": "supuestos/%s.html" % archivo, "archivo": archivo,
                     "titulo": it.get("titulo") or archivo, "ref": it.get("ref") or "",
-                    "desc": it.get("desc") or "", "grupo": it.get("grupo") or "Sin poner en el menú",
+                    "desc": it.get("desc") or "", "preguntas": menu_datos.partir_desc(it.get("desc"))[0],
+                    "publicado": it.get("publicado") or "", "grupo": it.get("grupo") or "Sin poner en el menú",
                     "oculto": bool(it.get("oculto")), "enMenu": archivo in en_menu})
     return res
 
@@ -186,9 +201,18 @@ def destinos_menu():
 
 
 # ── abrir y empezar ─────────────────────────────────────────────────
+def _oculto(ruta):
+    """Si el supuesto está oculto en el menú de la web; None si no está en el menú."""
+    try:
+        sitio = menu_datos.buscar(_menu()[2], Path(ruta).stem) if ruta else None
+    except (OSError, ValueError):
+        return None
+    return bool(sitio[1][sitio[2]].get("oculto")) if sitio else None
+
+
 def _abierto_como(ruta, datos):
     plantilla = _plantilla()
-    return {"ruta": ruta, "datos": datos, "modo": _abierto["modo"],
+    return {"ruta": ruta, "datos": datos, "modo": _abierto["modo"], "oculto": _oculto(ruta),
             "atrasado": bool(_abierto["modo"] == "json" and plantilla
                              and dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla))}
 
@@ -254,7 +278,7 @@ def lista_preguntas(datos, filtro="Todas", texto=""):
     Se pide cada vez que se para de escribir: aquí no se buscan preguntas parecidas entre sí, que
     es lento (eso lo hace «comprobar»)."""
     _entrada(datos)
-    hallazgos = revision.revisar(datos, normas=_normas(), carpeta=RAIZ / "supuestos")
+    hallazgos = revision.revisar(datos, normas=_normas(), carpeta=RAIZ / "supuestos", citadas=_citadas())
     filtros = operaciones.opciones_de_filtro(datos)
     if filtro not in filtros:
         filtro = "Todas"
@@ -290,7 +314,7 @@ def sugerir_hechos(datos, i):
 def comprobar(datos):
     _entrada(datos)
     estructura.ajustar(datos)
-    hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos")
+    hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos", citadas=_citadas())
     errores, avisos = revision.errores(hallazgos), revision.avisos(hallazgos)
     return {"texto": informe.texto(datos, errores, avisos), "errores": len(errores), "avisos": len(avisos),
             "hallazgos": _hallazgos(hallazgos)}

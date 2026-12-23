@@ -1,0 +1,65 @@
+name: Novedades legislativas
+
+# Una vez al día mira en el BOE (datos abiertos, sin contraseña) si ha cambiado alguna de las leyes de
+# datos/normas-datos.js o de las que citan los supuestos, y lo escribe en datos/boe-datos.js y datos/boe-anteriores.js, que es lo que enseña novedades.html.
+# Es gratis: GitHub no cobra las Actions de un repositorio público.
+# También se puede lanzar a mano: Actions → Novedades legislativas → Run workflow.
+on:
+  # También al publicar desde el editor una norma nueva o una novedad puesta a mano: se rellena en un par de minutos.
+  push:
+    branches: [claude/plantillas_editor]
+    paths: [datos/normas-datos.js]
+  schedule:
+    - cron: "38 9 * * *"
+  workflow_dispatch:
+    inputs:
+      todo:
+        description: "Volver a mirarlo todo desde enero de 2024 (tarda más)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: novedades
+  cancel-in-progress: false
+
+jobs:
+  boe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Mirar el BOE
+        env:
+          TODO: ${{ inputs.todo && '--todo' || '' }}
+        run: python3 Py/novedades_boe.py $TODO
+
+      - name: Guardar lo que haya cambiado
+        id: guardar
+        run: |
+          git add datos/boe-datos.js datos/boe-anteriores.js
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Novedades legislativas: lo que ha cambiado en el BOE"
+          for i in 1 2 3; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then
+              echo "subido=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          echo "::error::No se pudieron guardar las novedades (conflicto con otra subida); vuelve a lanzarlo."
+          exit 1
+
+      # Lo que sube este trabajo no publica la web por sí solo. Si no se puede pedir aquí,
+      # las novedades salen igualmente con la siguiente publicación.
+      - name: Publicar la web
+        if: steps.guardar.outputs.subido == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "Saldrá con la próxima publicación."
