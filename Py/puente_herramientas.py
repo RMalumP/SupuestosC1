@@ -663,7 +663,7 @@ def impugnaciones_de(csv, datos, ruta):
 # ── el tema de cada pregunta ────────────────────────────────────────
 @publica
 def temas_todos(abierto=None):
-    """Las preguntas de todos los supuestos con su tema: {activo, temas, preguntas: [{ruta, titulo, nivel, n, texto, ley, tema}]}.
+    """Las preguntas de todos los supuestos con su tema: {activo, simulacro, temas, preguntas: [{ruta, titulo, nivel, n, texto, ley, tema}]}.
     abierto: {ruta, datos} del que se está editando, que manda sobre lo guardado."""
     res = temas_datos.leer_texto((RAIZ / temas_datos.ARCHIVO).read_text(encoding="utf-8"))
     res["preguntas"] = []
@@ -695,6 +695,14 @@ def temas_activar(activo):
     """Enseña en la web, o esconde, lo que va por temas."""
     antes, ruta = foto(), RAIZ / temas_datos.ARCHIVO
     ruta.write_text(temas_datos.activar(ruta.read_text(encoding="utf-8"), activo), encoding="utf-8")
+    return _con_cambios(antes, {})
+
+
+@publica
+def temas_simulacro(parte):
+    """De qué temas es el «Simulacro a medida»: «especifica», «general» o «todas»."""
+    antes, ruta = foto(), RAIZ / temas_datos.ARCHIVO
+    ruta.write_text(temas_datos.simulacro(ruta.read_text(encoding="utf-8"), parte), encoding="utf-8")
     return _con_cambios(antes, {})
 
 

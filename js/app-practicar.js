@@ -55,13 +55,14 @@
         var de = {}, nivel = '', numeros = {};
         function mirar() { de = {}; P.sinRepetir(P.deNivel(preguntas, nivel)).forEach(function (p) { if (p.tema) de[p.tema] = (de[p.tema] || 0) + 1; }); }
         mirar();
-        var form = $('sim-form'), temas = P.temas.filter(function (t) { return de[t.id]; }), casillas = []; $('simulacro').hidden = false;
+        var form = $('sim-form'), temas = P.temas.filter(function (t) { return de[t.id] && P.enSimulacro(t.id); }), partes = temas.some(function (t) { return P.temaGeneral(t.id) !== P.temaGeneral(temas[0].id); }), general = null, casillas = []; $('simulacro').hidden = false;
         if (!P.temasActivos) form.appendChild(el('p', 'aviso-prueba', 'Esto todavía no lo ve nadie más: se activa en el editor, en «Temas de las preguntas».'));
         if (!temas.length) { form.appendChild(el('p', 'grupo-desc', 'Ninguna pregunta tiene tema todavía.')); return; }
         var caja = el('fieldset', 'sim-temas'), leyenda = el('legend', null, 'Temas'); caja.appendChild(leyenda);
         temas.forEach(function (t) {
+            if (partes && P.temaGeneral(t.id) !== general) { general = P.temaGeneral(t.id); caja.appendChild(el('p', 'sim-parte', general ? 'Parte general' : 'Parte específica')); }
             var l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = t.id; c.checked = true; c.addEventListener('change', contar); casillas.push(c);
-            l.appendChild(c); l.appendChild(el('span', null, t.nombre + ' ')); l.appendChild(numeros[t.id] = el('small', null, String(de[t.id]))); caja.appendChild(l);
+            l.appendChild(c); l.appendChild(el('span', null, P.nombreTema(t.id) + ' ')); l.appendChild(numeros[t.id] = el('small', null, String(de[t.id]))); caja.appendChild(l);
         });
         var todos = el('button', 'btn-link', 'Quitar todos'); todos.type = 'button';
         todos.addEventListener('click', function () { var si = !casillas.some(function (c) { return c.checked; }); casillas.forEach(function (c) { c.checked = si; }); contar(); });

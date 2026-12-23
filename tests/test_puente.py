@@ -1155,6 +1155,10 @@ class LoDelEditorNuevo(unittest.TestCase):
             self.assertEqual((COPIA / "supuestos/supuesto_T8IT.html").read_bytes(), guardado["supuestos/supuesto_T8IT.html"])
             self.assertEqual(list(llamar("temas_activar", activo=True)["cambios"]), ["datos/temas-datos.js"])
             self.assertTrue(llamar("temas_todos")["activo"])
+            self.assertEqual(llamar("temas_todos")["simulacro"], "especifica")
+            for parte in ("general", "todas"):
+                self.assertEqual(list(llamar("temas_simulacro", parte=parte)["cambios"]), ["datos/temas-datos.js"])
+                self.assertEqual((llamar("temas_todos")["simulacro"], llamar("temas_todos")["activo"]), (parte, True))
         finally:
             for r, b in guardado.items():
                 (COPIA / r).write_bytes(b)

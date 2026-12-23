@@ -266,7 +266,7 @@
                 var t = de[p.tema] = de[p.tema] || { total: 0, hechas: 0, bien: 0 }, u = P.ultima(p);
                 t.total++; if (u !== null) { t.hechas++; if (u) t.bien++; }
             });
-            var filas = P.temas.filter(function (t) { return de[t.id]; }).map(function (t) { var x = de[t.id]; return { id: t.id, nombre: t.nombre, x: x, pc: x.hechas ? Math.round(100 * x.bien / x.hechas) : null }; });
+            var filas = P.temas.filter(function (t) { return de[t.id]; }).map(function (t) { var x = de[t.id]; return { id: t.id, nombre: P.nombreTema(t.id), x: x, pc: x.hechas ? Math.round(100 * x.bien / x.hechas) : null }; });
             if (!filas.length) { cont.appendChild(el('p', 'grupo-desc vacio', l.length ? nivel ? 'No hay preguntas con tema de ese nivel.' : 'Ninguna pregunta tiene tema todavía.' : 'No se han podido cargar las preguntas. Comprueba tu conexión.')); pintados = l.length > 0; return; }
             cont.appendChild(el('p', 'grupo-desc', 'De las preguntas que has hecho de cada tema, cuántas acertaste la última vez. Primero, los que llevas peor.'));
             filas.sort(function (a, b) { return (a.pc === null ? 101 : a.pc) - (b.pc === null ? 101 : b.pc); }).forEach(function (f) {

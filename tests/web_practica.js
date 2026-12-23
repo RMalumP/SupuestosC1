@@ -51,6 +51,16 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
         await ir(p, 'mi-estudio.html?temas=ver#temas'); await p.waitForSelector('.tema-fila'); await p.selectOption('.temas-nivel select', 'iniciales'); await p.waitForFunction(() => /nivel=iniciales/.test((document.querySelector('.tema-fila a') || {}).href)); await p.reload(); await p.waitForSelector('.tema-fila'); const queda = await p.inputValue('.temas-nivel select');
         return (ini > 0 && ava > 0 && ini < todas && ava < todas && de.length > 1 && !malos.length && queda === 'iniciales') || { todas, ini, ava, de, malos, queda };
     });
+    await caso('los temas llevan su número, y el simulacro a medida es de la parte elegida en el editor', async () => {
+        const v = []; let p;
+        for (const parte of ['especifica', 'general', 'todas']) {
+            const c = await contexto(); await c.route('**/datos/temas-datos.js*', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()).replace(/("simulacro": ")\w+/, '$1' + parte) }); });
+            p = await nueva('practicar.html?temas=ver', c); await p.waitForSelector('#sim-form .sim-temas'); const cuantos = l => p.locator('#sim-form input[value^=' + l + ']').count();
+            v.push([await cuantos('S'), await cuantos('G') > 15, (await p.locator('.sim-parte').allTextContents()).join()]); if (parte !== 'todas') await c.close();
+        }
+        await ir(p, 'mi-estudio.html#temas'); await p.waitForSelector('.tema-fila'); v.push((await p.locator('.tema-cab strong').allTextContents()).filter(x => / 4 ·/.test(x)));
+        return JSON.stringify(v) === JSON.stringify([[13, false, ''], [0, true, ''], [13, true, 'Parte específica,Parte general'], ['Tema 4 · Cotización', 'General 4 · La Corona']]) || v;
+    });
     await conTemas.close();
 
     /* ── apartados de la web: ocultos y propios ── */

@@ -1308,7 +1308,8 @@
      · «Se aprueba sin leer», en Estadísticas y en «Pendiente» (en su filtro, sin sumar como
        tarea): los supuestos que se aprueban marcando siempre la respuesta más larga.
      · «Tema», en cada pregunta; y «Temas de las preguntas…» (menú y portada) para ponerlo a
-       muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida».
+       muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida» (de la parte
+       específica, de la general o de las dos).
      · Los aciertos se cuentan por la respuesta que marcaron: si después se cambia el orden o la
        correcta, los exámenes de antes cuentan con lo de ahora.
      · Tema oscuro, en el menú. Y, en «Letra y espacio…», el tamaño de la letra y menos espacio

@@ -88,7 +88,12 @@
     P.temas = T.temas || [];
     P.temasActivos = T.activo === true;
     P.temasVisibles = P.temasActivos || S.get('ver-temas', false) === true;
-    P.nombreTema = function (id) { var t = P.temas.filter(function (x) { return x.id === id; })[0]; return t ? t.nombre : id; };
+    P.nombreTema = function (id) { var t = P.temas.filter(function (x) { return x.id === id; })[0]; return t ? P.numeroTema(id) + ' · ' + t.nombre : id; };
+    // «Tema 4», y «General 4» si es de la parte general: cada parte del programa empieza en el 1
+    P.temaGeneral = function (id) { return id.charAt(0) === 'G'; };
+    // Los temas del «Simulacro a medida»: de la parte específica, de la general o de las dos, según lo puesto en el editor
+    P.enSimulacro = function (id) { return T.simulacro === 'todas' || P.temaGeneral(id) === (T.simulacro === 'general'); };
+    P.numeroTema = function (id) { return (P.temaGeneral(id) ? 'General ' : 'Tema ') + id.slice(1); };
     // Nivel de una pregunta: el del grupo del menú donde está su supuesto. Los exámenes oficiales no tienen
     P.NIVELES = [['', 'Todos'], ['iniciales', 'Inicial'], ['avanzados', 'Avanzado']];
     P.nivel = function (p) { var g = P.ficha(p.archivo).grupo; return g === 'iniciales' || g === 'avanzados' ? g : ''; };

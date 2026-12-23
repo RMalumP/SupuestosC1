@@ -1,9 +1,12 @@
 /* TEMAS DEL PROGRAMA · convocatoria del C1 de la Seguridad Social (BOE-A-2025-27158, anexo I).
    El editor de la web los ofrece en el campo «Tema» de cada pregunta («Toda la web → Temas de las preguntas»).
    «activo»: con false, «Cómo vas por temas» y «Simulacro a medida» no salen en la web; se cambia desde esa misma
-   ventana cuando todas las preguntas tienen tema. */
+   ventana cuando todas las preguntas tienen tema.
+   «simulacro»: de qué parte del programa son los temas de «Simulacro a medida»: "especifica" (los S), "general" (los G)
+   o "todas". También se elige ahí. */
 self.SUPC1_TEMAS = {
   "activo": false,
+  "simulacro": "especifica",
   "temas": [
     {"id": "S1", "nombre": "La Seguridad Social en la Constitución. La LGSS"},
     {"id": "S2", "nombre": "Campo de aplicación y regímenes"},
