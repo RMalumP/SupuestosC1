@@ -11,5 +11,5 @@ window.SUPC1_SUGER = {
     campos: { nombre: "entry.767624243", texto: "entry.1080469408", id: "entry.1724465889", privacidad: "entry.137672775" },
     valorPrivacidad: "aceptacion privcidad",   // texto exacto de la casilla del formulario
     anonimo: "Anónimo",
-    adjuntosUrl: ""
+    adjuntosUrl: "https://docs.google.com/forms/d/1vm6-aQuXSJmDovvmL-_cTFlVFxjDSexUg65x_nPl4Z4/viewform"
 };
