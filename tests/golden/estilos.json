@@ -48,7 +48,7 @@
   "#settings-panel": "2lc6l4/56"
  },
  "pc supuestos/supuesto_2.html": {
-  "body": "18eto1n/820",
+  "body": "myrfhv/821",
   "#nav-header": "uqcvcr/88",
   "#timer": "15clbgl/3",
   ".inst-header": "1whga4j/9",
@@ -84,7 +84,7 @@
   "#settings-panel": "tjzua3/56"
  },
  "pc supuestos/supuesto_EX03E.html": {
-  "body": "1j2jlk/3481",
+  "body": "wivnav/3482",
   "#nav-header": "1ipr1ap/191",
   "#timer": "15clbgl/3",
   ".inst-header": "1whga4j/9",
@@ -598,5 +598,125 @@
   ".btn-zone": "19iwtzw/9",
   ".progress-bar-wrap": "57t4e0/2",
   "#settings-panel": "trkoyu/56"
+ },
+ "pc supuestos/supuesto_EX01E.html": {
+  "body": "o1u0yp/3649",
+  "#nav-header": "1ipr1ap/191",
+  "#timer": "15clbgl/3",
+  ".inst-header": "1whga4j/9",
+  ".block-header": "7rzgml/5",
+  ".question-card.active": "12syrck/35",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "pc supuestos/supuesto_EX01O.html": {
+  "body": "uqhbnl/3644",
+  "#nav-header": "1ipr1ap/191",
+  "#timer": "15clbgl/3",
+  ".inst-header": "1whga4j/9",
+  ".block-header": "7rzgml/5",
+  ".question-card.active": "12syrck/35",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "pc supuestos/supuesto_EX02E.html": {
+  "body": "1b4ksr0/3734",
+  "#nav-header": "1ipr1ap/191",
+  "#timer": "15clbgl/3",
+  ".inst-header": "1whga4j/9",
+  ".block-header": "7rzgml/5",
+  ".question-card.active": "7zw2nj/36",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "pc supuestos/supuesto_EX02O.html": {
+  "body": "nk30pt/3618",
+  "#nav-header": "1ipr1ap/191",
+  "#timer": "15clbgl/3",
+  ".inst-header": "1whga4j/9",
+  ".block-header": "7rzgml/5",
+  ".question-card.active": "2dqifh/36",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "pc supuestos/supuesto_EX03O.html": {
+  "body": "angwqz/3787",
+  "#nav-header": "1ipr1ap/191",
+  "#timer": "15clbgl/3",
+  ".inst-header": "1whga4j/9",
+  ".block-header": "7rzgml/5",
+  ".question-card.active": "qsjhtl/41",
+  ".option": "f2lq61/3",
+  ".btn-zone": "15ghbz1/9",
+  ".progress-bar-wrap": "1ofru8c/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "movil supuestos/supuesto_EX01E.html": {
+  "body": "1a53qg4/3649",
+  "#nav-header": "bo85e5/191",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "rwajc1/9",
+  ".block-header": "dciyf7/5",
+  ".question-card.active": "r18335/35",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "movil supuestos/supuesto_EX01O.html": {
+  "body": "1px6nh8/3644",
+  "#nav-header": "bo85e5/191",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "rwajc1/9",
+  ".block-header": "dciyf7/5",
+  ".question-card.active": "r18335/35",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "movil supuestos/supuesto_EX02E.html": {
+  "body": "1x4ankw/3734",
+  "#nav-header": "bo85e5/191",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "rwajc1/9",
+  ".block-header": "dciyf7/5",
+  ".question-card.active": "fl41fr/36",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "movil supuestos/supuesto_EX02O.html": {
+  "body": "1s8bdtk/3618",
+  "#nav-header": "bo85e5/191",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "rwajc1/9",
+  ".block-header": "dciyf7/5",
+  ".question-card.active": "1g4yiei/36",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "5dbgti/68"
+ },
+ "movil supuestos/supuesto_EX03O.html": {
+  "body": "uaiibq/3787",
+  "#nav-header": "bo85e5/191",
+  "#timer": "1lr0aoi/3",
+  ".inst-header": "rwajc1/9",
+  ".block-header": "dciyf7/5",
+  ".question-card.active": "1pj3t0y/41",
+  ".option": "1lrn19j/3",
+  ".btn-zone": "19iwtzw/9",
+  ".progress-bar-wrap": "57t4e0/2",
+  "#settings-panel": "5dbgti/68"
  }
 }

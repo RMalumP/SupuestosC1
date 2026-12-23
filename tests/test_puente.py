@@ -1263,10 +1263,11 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual((t["activo"], ids[0], len(ids)), (False, "S1", 36))
         self.assertEqual(llamar("definiciones")["temas"], t["temas"])
         guardado = {r: (COPIA / r).read_bytes() for r in ("supuestos/supuesto_T8IT.html", "datos/temas-datos.js")}
+        ya = [(x["ruta"], x["n"]) for x in t["preguntas"] if x["tema"] == "G13"]          # las que ya eran de ese tema
         try:
-            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="G13")          # de este tema no hay ninguna
+            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="G13")
             self.assertEqual(list(r["cambios"]), ["supuestos/supuesto_T8IT.html"])
-            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "G13"]
+            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "G13" and (x["ruta"], x["n"]) not in ya]
             self.assertEqual(con, [("supuestos/supuesto_T8IT.html", 0), ("supuestos/supuesto_T8IT.html", 3)])
             llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="")
             self.assertEqual([x["n"] for x in llamar("temas_todos")["preguntas"] if not x["tema"]], [0, 3])
@@ -1286,7 +1287,7 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.op("preguntas_cambiar", indices=[1, 2], tema="G13")
         self.assertEqual([q.get("tema") == "G13" for q in self.d["preguntas"][:4]], [False, True, True, False])
         l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
-        self.assertEqual((len(l), sum(x["tema"] == "G13" for x in l)), (total, 2))
+        self.assertEqual((len(l), sum(x["tema"] == "G13" for x in l)), (total, len(ya) + 2))
         self.op("preguntas_cambiar", indices=[1], tema="")
         self.assertNotIn("tema", self.d["preguntas"][1])
 

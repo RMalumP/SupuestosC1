@@ -1,0 +1,2642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3d2a20">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Supuestos C1">
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icons/icon-192.png">
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+    <script src="../js/prefs.js"></script>
+    <script src="../js/pwa.js" defer></script>
+    <!-- Versión de esta plantilla. Aquí van solo los datos: la página la pone js/pagina-supuesto.js y no hay que
+         rehacer los supuestos cuando cambia. Este número se sube solo si cambia este archivo. -->
+    <meta name="motor-plantilla" content="11">
+    <title>EXAMEN ORDINARIO · 30 de noviembre de 2024</title>
+    <link rel="stylesheet" href="../fuentes/fuentes.css">
+
+    <link rel="stylesheet" href="../css/base-supuesto.css">
+    <link rel="stylesheet" href="../css/pagina-supuesto.css">
+    <link rel="stylesheet" href="../css/tema-supuesto.css">
+    <link rel="stylesheet" href="../css/subrayado.css">
+</head>
+<body>
+<!-- LOS DATOS DEL SUPUESTO · lo único que hay que cambiar, y lo cambia el editor. Si se toca a mano, tiene que seguir
+     siendo JSON válido. Qué es cada apartado: Py/INSTRUCCIONES.txt, «El archivo de un supuesto por dentro». -->
+<script type="application/json" id="datos-supuesto">
+{
+  "config": {
+    "titulo": "EXAMEN ORDINARIO · 30 de noviembre de 2024",
+    "referencia": "ORD24",
+    "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+    "minutos": 120,
+    "aptoPorcentaje": 50.0,
+    "respuestas": 4,
+    "corazon": true,
+    "subrayar": true,
+    "justificar": {
+      "enunciado": true,
+      "pregunta": true,
+      "motivacion": true
+    },
+    "panel": {
+      "fuente": {
+        "visible": true
+      },
+      "tema": {
+        "visible": true,
+        "activa": false
+      },
+      "deslizar": {
+        "visible": true,
+        "activa": true
+      },
+      "atajos": {
+        "visible": true
+      }
+    },
+    "logo": "../icons/logo.svg",
+    "logoAlt": "Supuestos C1",
+    "organismo": "Comunidad ECAP ASS C1",
+    "puntosPorParte": 50
+  },
+  "tema": {
+    "fondo": "#3d2a20",
+    "barra": "#5c4033",
+    "acento": "#8fc4d9",
+    "acentoClaro": "#b8dceb",
+    "azulProfundo": "#2f6f93",
+    "textoClaro": "#fdf8f0",
+    "tarjeta": "#fffef9",
+    "fondoHechos": "#f7ece7",
+    "texto": "#1a1a2e",
+    "gris": "#4a5568",
+    "rojo": "#8b1a1a",
+    "verde": "#1a4731"
+  },
+  "interfaz": {
+    "botonCasa": {
+      "visible": true,
+      "texto": "🏠",
+      "titulo": "Volver al menú principal",
+      "url": "../index.html"
+    },
+    "botonConfig": {
+      "visible": true,
+      "titulo": "Configuración"
+    },
+    "botonPlegar": {
+      "visible": true,
+      "titulo": "Plegar: ver solo el bloque actual",
+      "plegado": true
+    },
+    "opcionTiempo": {
+      "visible": true,
+      "texto": "Duración del examen (mm:ss)"
+    },
+    "opcionCorregir": {
+      "visible": true,
+      "texto": "Corregir pregunta a pregunta",
+      "activa": false
+    },
+    "opcionUnaEnUna": {
+      "visible": true,
+      "texto": "Ver las preguntas de una en una"
+    },
+    "opcionRepetirRespuestas": {
+      "visible": true,
+      "texto": "🔁 Mismas preguntas y mismo orden"
+    },
+    "opcionRepetirOrden": {
+      "visible": true,
+      "texto": "🎲 Mismas preguntas en otro orden"
+    },
+    "opcionFoco": {
+      "visible": true,
+      "texto": "Modo foco: solo los hechos de cada pregunta",
+      "activa": false
+    },
+    "opcionQtags": {
+      "visible": true,
+      "texto": "Ocultar las etiquetas de pregunta",
+      "activa": false
+    },
+    "btnAnterior": {
+      "visible": true,
+      "texto": "← Anterior"
+    },
+    "btnSiguiente": {
+      "visible": true,
+      "texto": "Siguiente →"
+    },
+    "btnCorregir": {
+      "visible": true,
+      "texto": "✓ Corregir Expediente"
+    },
+    "btnVerCorreccion": {
+      "visible": true,
+      "texto": "✓ Ver Corrección Completa"
+    },
+    "btnImprimir": {
+      "visible": true,
+      "texto": "🖨 Imprimir / PDF"
+    },
+    "btnReintentar": {
+      "visible": true,
+      "texto": "🔀 Nuevo Intento (Aleatorio)"
+    },
+    "btnEnviar": {
+      "visible": true,
+      "texto": "📤 Enviar Resultados"
+    },
+    "btnMenu": {
+      "visible": true,
+      "texto": "🏠 Volver al Menú Principal"
+    }
+  },
+  "envio": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLScspKSpCd4513IvCQX4vWbW1Aa2gQvOJihzjYTnve4Dyv_5Pg/formResponse",
+    "examen": "entry.241409513",
+    "usuario": "entry.1810433543",
+    "tiempoAsignado": "entry.1069013600",
+    "tiempoEmpleado": "entry.815398067",
+    "total": {
+      "preguntas": "",
+      "aciertos": "",
+      "fallos": "",
+      "blancos": "",
+      "puntos": ""
+    },
+    "enviarTotal": true
+  },
+  "envioDetalle": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSfICCUGWcmcJ1zLFtphE1pictGOyfY9epNbSrHtEFfGvvK8HQ/formResponse",
+    "nombre": "entry.315726614",
+    "tiempo": "entry.1329722701",
+    "aciertos": "entry.979170555",
+    "fallos": "entry.1962238201",
+    "preguntas": [
+      "entry.712361381",
+      "entry.709874002",
+      "entry.661924675",
+      "entry.1030651222",
+      "entry.200283712",
+      "entry.134789499",
+      "entry.966701265",
+      "entry.2110630525",
+      "entry.1056110206",
+      "entry.960222499",
+      "entry.1846963224",
+      "entry.900211285",
+      "entry.1003793269",
+      "entry.263573841",
+      "entry.784118366",
+      "entry.1588074600",
+      "entry.1770731044",
+      "entry.211278072",
+      "entry.1659967631",
+      "entry.1690155252",
+      "entry.2143039054",
+      "entry.1904113686",
+      "entry.1470800200",
+      "entry.1255018865",
+      "entry.1513500",
+      "entry.1854371083",
+      "entry.1620187954",
+      "entry.729113678",
+      "entry.293340307",
+      "entry.1724050220",
+      "entry.1062380832",
+      "entry.2085402594",
+      "entry.950414350",
+      "entry.602730095",
+      "entry.614220064",
+      "entry.1856632108",
+      "entry.909455125",
+      "entry.693661547",
+      "entry.632847159",
+      "entry.335441030",
+      "entry.1456618893",
+      "entry.852090648",
+      "entry.589626122",
+      "entry.183473563",
+      "entry.1217213161",
+      "entry.1968115194",
+      "entry.531136136",
+      "entry.1209534835",
+      "entry.1577734057",
+      "entry.312691398",
+      "entry.1116760340",
+      "entry.768501311",
+      "entry.694863628",
+      "entry.673940089",
+      "entry.1533606077",
+      "entry.253021395",
+      "entry.1326657452",
+      "entry.2041886464",
+      "entry.1051043932",
+      "entry.1809273037",
+      "entry.1108878147",
+      "entry.1471749573",
+      "entry.1082014329",
+      "entry.2112539399",
+      "entry.15417682",
+      "entry.2104298979",
+      "entry.949437792",
+      "entry.2071397813",
+      "entry.2001115340",
+      "entry.1445602013",
+      "entry.911131704",
+      "entry.1517320485",
+      "entry.548517073",
+      "entry.932772700",
+      "entry.1987322673",
+      "entry.529360562",
+      "entry.2050801750",
+      "entry.82935037",
+      "entry.48912348",
+      "entry.1553896761",
+      "entry.1016698177",
+      "entry.1584638604",
+      "entry.1327257853",
+      "entry.1726180779",
+      "entry.574614711",
+      "entry.2070952397",
+      "entry.1752221665",
+      "entry.203467465",
+      "entry.470537063",
+      "entry.1753285763",
+      "entry.1200176677",
+      "entry.1600805991",
+      "entry.1986998899",
+      "entry.1552574829",
+      "entry.290117084",
+      "entry.1429046308",
+      "entry.1510972535",
+      "entry.281414865",
+      "entry.673373891",
+      "entry.2071377334"
+    ]
+  },
+  "bloques": [
+    {
+      "id": "B1",
+      "tipo": "test",
+      "titulo": "Bloque 1. Cuestionario teórico (70 preguntas)",
+      "color": "#e0ac4a",
+      "modo": "individual",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "entry.771114786",
+        "aciertos": "entry.1903892811",
+        "fallos": "entry.1155230396",
+        "blancos": "entry.943386498",
+        "puntos": ""
+      }
+    },
+    {
+      "id": "B2",
+      "tipo": "test",
+      "titulo": "Bloque 2. Preguntas de reserva del cuestionario",
+      "color": "#c9a58a",
+      "modo": "individual",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "",
+        "aciertos": "",
+        "fallos": "",
+        "blancos": "",
+        "puntos": ""
+      },
+      "reserva": true
+    },
+    {
+      "id": "B3",
+      "tipo": "supuesto",
+      "titulo": "Bloque 3. Segunda parte. Supuesto práctico",
+      "color": "#8fc4d9",
+      "modo": "cadena",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "entry.1449536645",
+        "aciertos": "entry.1298626012",
+        "fallos": "entry.565901611",
+        "blancos": "entry.2122963414",
+        "puntos": ""
+      }
+    },
+    {
+      "id": "B4",
+      "tipo": "supuesto",
+      "titulo": "Bloque 4. Preguntas de reserva del supuesto",
+      "color": "#7a5b47",
+      "modo": "cadena",
+      "cabeceraSobreEnunciado": true,
+      "opcionUnaEnUna": true,
+      "porIntento": 0,
+      "acierto": 1.0,
+      "fallo": 0.25,
+      "blanco": 0.0,
+      "envio": {
+        "preguntas": "",
+        "aciertos": "",
+        "fallos": "",
+        "blancos": "",
+        "puntos": ""
+      },
+      "reserva": true
+    }
+  ],
+  "enunciados": [
+    {
+      "id": "E1",
+      "number": "1",
+      "title": "Enunciado 1. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E1H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Carolina Martos, trabajadora de la empresa \"Señor de La Lage, S.L.\" desde hace dos años con un contrato a tiempo completo, ha tenido dos hijos el 13/08/2024. Ha decidido disfrutar inicialmente sólo de las seis semanas obligatorias tras el parto para disfrutar las semanas restantes de la prestación por nacimiento y cuidado de menor más adelante."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E2",
+      "number": "2",
+      "title": "Enunciado 2. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E2H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Alejandro Alonso, tiene un contrato con \"Señor de La Lage, S.L.\" con una antigüedad de tres años y cuatro meses. Se ha emitido en su favor un parte de baja por contingencias comunes con fecha 10/09/2023. El día 10/10/2024 ha sido dado de alta médica por curación, sin embargo, Alejandro Alonso no está de acuerdo con esta alta médica y ha decidido presentar su disconformidad."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E3",
+      "number": "3",
+      "title": "Enunciado 3. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E3H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Carlos y Clotilde Palou son dos hermanos que trabajan desde hace 10 años en la empresa \"FRAMES S.L.\", dedicada a la actividad de venta de material fotográfico. Carlos Palou cumplirá 64 años el día 1 de diciembre de 2024 y Clotilde 67 años el día 5 de diciembre de 2024. Carlos Palou, tras finalizar el servicio militar obligatorio con una duración de 18 meses, siempre ha trabajado como empleado cotizando al régimen general y a 1 de diciembre de 2024 acreditará 34 años de cotización. No ha tenido descendencia y desde el 1 de diciembre de 2020 tiene reconocida una discapacidad del 65% sin que esta circunstancia le haya afectado a la realización de su trabajo o las condiciones del mismo. Está pensando en jubilarse el 1 de diciembre de este 2024. El 5 de diciembre, por su parte, Clotilde Palou tendrá 14 años y 6 meses cotizados al régimen general. Clotilde ha tenido 3 hijos, Tomás, de 30 años, nació durante el periodo en que ella trabajaba en un laboratorio de fotografía, sin embargo, Elena y Andrea de 27 y 28 años de edad, nacieron entre 1996 y 1997 en un periodo en el que Clotilde no tuvo ninguna actividad laboral ni percibió ningún tipo de ayuda, prestación o subsidio y que se prolongó entre 1994 y 1999. Clotilde quiere informarse sobre sus opciones de jubilación el 5 de diciembre de 2024, si bien, no descarta continuar trabajando, por lo que acude a una oficina a informarse de ambas opciones."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E4",
+      "number": "4",
+      "title": "Enunciado 4. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E4H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Damián Jordá también trabaja en la empresa \"FRAMES S.L.\", en su caso, con un contrato indefinido desde el año 2000. En toda su vida laboral acreditará, a 15 de diciembre 2024, un total de 25 años. Damián cumplió años el día 15 de junio de 2024 y tiene una discapacidad reconocida del 33% desde el año 1990, situación que se mantiene invariable hasta hoy. Está interesado en jubilarse parcialmente y la empresa le ha manifestado su conformidad ya que contrataría a un trabajador desempleado con contrato indefinido a tiempo completo y él debería realizar una jornada del 50%, comprometiéndose la empresa a cumplir con todos los requisitos para el acceso a esta modalidad de jubilación que le corresponden."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E5",
+      "number": "5",
+      "title": "Enunciado 5. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E5H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "La empresa \"Señor de La Lage, S.L.\" dedicada a la investigación de enfermedades tropicales, comenzó su relación con la Seguridad Social, en el año 2020. Debido a un problema informático, la empresa no abona las cuotas a la Seguridad Social y demás conceptos de recaudación conjunta del periodo de liquidación de octubre de 2022, que habían sido calculadas mediante el sistema de liquidación directa en el plazo reglamentario y por ello el día 11 de enero de 2023, recibe la notificación de una providencia de apremio. Ante la falta de pago, la unidad de recaudación ejecutiva procede al embargo de un local, propiedad de la empresa, que tenía inscrita en el Registro de la Propiedad una hipoteca a favor de una entidad financiera. Esta deuda, es abonada el día 13 de julio de 2023."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E6",
+      "number": "6",
+      "title": "Enunciado 6. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E6H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "La empresa \"Señor de La Lage, S.L.\" quiere contratar a Maximiliano Rubín como técnico de laboratorio, y pretende que inicie la actividad laboral el día 3 de octubre de 2024. Por el desarrollo de su trabajo va a percibir un salario de 1.200 euros en catorce pagas y además una retribución fija mensual por importe de 100 euros, en concepto de productividad."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E7",
+      "number": "7",
+      "title": "Enunciado 7. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E7H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Al cabo de un tiempo la empresa \"Señor de La Lage, S.L.\" decide trasladar a Maximiliano Rubín a la delegación que la empresa mantiene en Ciudad del Cabo (Sudáfrica)."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E8",
+      "number": "8",
+      "title": "Enunciado 8. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E8H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "La empresa solicita la práctica de la liquidación de las cuotas del mes de septiembre de 2024 el día 20 de octubre de 2024, recibiendo el día 21 de octubre de 2024 comunicación de la Tesorería General de la Seguridad Social donde se informaba que la liquidación de cuotas no ha podido practicarse por la falta de las bases de cotización de los trabajadores incluidos en la liquidación."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "E9",
+      "number": "9",
+      "title": "Enunciado 9. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "E9H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Ante la buena marcha del negocio, la empresa decide ampliar su plantilla contratando a Guillermina Pacheco, pensando además que como es personal investigador puede disponer de una bonificación del 45% de la aportación empresarial por contingencias comunes. Este contrato de trabajo se celebra el día 30 de octubre de 2024, iniciando su actividad el día 4 de noviembre, fecha en la que causa alta en la Seguridad Social."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "R1",
+      "number": "10",
+      "title": "Enunciado 10. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "R1H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "La empresa \"Señor de La Lage, S.L.\" recibió el día 10 de octubre de 2024 una reclamación de deuda por unas diferencias en la cotización del mes de marzo de 2024 y por un importe de 25 euros (principal y recargo incluido), que abonó el día 6 de noviembre de 2024 mediante transferencia a una cuenta bancaria de la Tesorería General de la Seguridad Social de otra entidad financiera, donde se recibieron los fondos el día 7 de noviembre de 2024."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "R2",
+      "number": "11",
+      "title": "Enunciado 11. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "R2H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "La empresa \"Señor de La Lage, S.L.\" ha decidido prescindir de los servicios de uno de sus trabajadores concretamente de Juan Santacruz y no prorrogar el contrato temporal que finaliza el día 5 de diciembre de 2024."
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    },
+    {
+      "id": "R3",
+      "number": "12",
+      "title": "Enunciado 12. Hechos",
+      "ref": "ORD24",
+      "ambito": "Cuestionario oficial · Acceso libre · Modelo A · 30/11/2024",
+      "factBlocks": [
+        {
+          "id": "R3H1",
+          "title": "Hechos",
+          "paragraphs": [
+            "Carolina Martos, trabajadora de la empresa \"Señor de La Lage S.L.\" desde hace dos años con un contrato a tiempo completo, ha tenido dos hijos el 13/08/2024. Ha decidido disfrutar inicialmente sólo de las seis semanas obligatorias tras el parto para disfrutar las semanas restantes de la prestación por nacimiento y cuidado de menor más adelante"
+          ],
+          "red": false,
+          "hidden": false
+        }
+      ],
+      "timeline": []
+    }
+  ],
+  "preguntas": [
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo establecido en el artículo 167.1 de la Constitución Española, los proyectos de reforma constitucional deberán ser aprobados:",
+      "a": [
+        "Por una mayoría de tres quintos de cada una de las Cámaras, salvo en el supuesto en que no hubiese acuerdo entre ambas partes.",
+        "Por una mayoría de dos tercios de cada una de las Cámaras, salvo en el supuesto en que no hubiese acuerdo entre ambas partes.",
+        "Por una mayoría de un tercio de cada una de las Cámaras, salvo en el supuesto en que no hubiese acuerdo entre ambas partes.",
+        "Por una mayoría de un quinto de cada una de las Cámaras, salvo en el supuesto en que no hubiese acuerdo entre ambas partes."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 167.1 CE\n«1. Los proyectos de reforma constitucional deberán ser aprobados por una mayoría de tres quintos de cada una de las Cámaras. Si no hubiera acuerdo entre ambas, se intentará obtenerlo mediante la creación de una Comisión de composición paritaria de Diputados y Senadores, que presentará un texto que será votado por el Congreso y el Senado.»\n\u003cb>La mayoría es de tres quintos de cada Cámara\u003c/b>. El «salvo» de la opción alude a que, sin acuerdo, se acude a la Comisión paritaria; las demás fracciones no figuran en el artículo.",
+      "tip": "",
+      "tema": "G1"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En relación con el derecho de reunión pacífica y sin armas que establece el artículo 21 de la Constitución Española, señale la respuesta CORRECTA:",
+      "a": [
+        "El ejercicio de este derecho necesita autorización previa.",
+        "En los casos de reuniones en lugares de tránsito público y manifestaciones se dará comunicación previa a la autoridad.",
+        "En los casos de reuniones en lugares de tránsito público y manifestaciones no será necesario dar comunicación previa a la autoridad.",
+        "La autoridad correspondiente no podrá prohibirlas ni cuando existan razones fundadas de alteración del orden público, con peligro para personas o bienes."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 21 CE\n«1. Se reconoce el derecho de reunión pacífica y sin armas. El ejercicio de este derecho no necesitará autorización previa.\n2. En los casos de reuniones en lugares de tránsito público y manifestaciones se dará comunicación previa a la autoridad, que sólo podrá prohibirlas cuando existan razones fundadas de alteración del orden público, con peligro para personas o bienes.»\n\u003cb>Las reuniones en lugares de tránsito público y las manifestaciones solo exigen comunicación previa\u003c/b>, no autorización; y sí pueden prohibirse por razones fundadas de alteración del orden público.",
+      "tip": "",
+      "tema": "G2"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según lo establecido en el artículo 9 de la Ley Orgánica 2/1979, de 3 de octubre, del Tribunal Constitucional, en relación al Presidente:",
+      "a": [
+        "Será elegido por el Tribunal en Pleno de entre sus miembros por votación secreta.",
+        "El Tribunal en pleno nombrará al Presidente por un periodo de cinco años, expirado el cual podrá ser reelegido por una sola vez.",
+        "El Presidente elegirá entre sus miembros un Vicepresidente, al que incumbe sustituir al Presidente en caso de vacante, ausencia u otro motivo legal y presidir la Sala Segunda.",
+        "El Presidente será elegido por un período de 3 años, expirado el cual podrá ser reelegido por dos periodos más, con un máximo de 9 años."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 9 LO 2/1979\n«Uno. El Tribunal en Pleno elige de entre sus miembros por votación secreta a su Presidente y propone al Rey su nombramiento.\nTres. El nombre del elegido se elevará al Rey para su nombramiento por un período de tres años, expirado el cual podrá ser reelegido por una sola vez.\nCuatro. El Tribunal en Pleno elegirá entre sus miembros, por el procedimiento señalado en el apartado 2 de este artículo y por el mismo período de tres años, un Vicepresidente, al que incumbe sustituir al Presidente en caso de vacante, ausencia u otro motivo legal y presidir la Sala Segunda.»\n\u003cb>El Pleno elige al Presidente entre sus miembros por votación secreta\u003c/b>. El mandato es de tres años, reelegible una sola vez, y al Vicepresidente lo elige el Pleno, no el Presidente.",
+      "tip": "",
+      "tema": "G3"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Entre las funciones que el artículo 62 de la Constitución Española atribuye al Rey, ¿se encuentra la posibilidad de presidir el Consejo de Ministros?",
+      "a": [
+        "No, porque sería una invasión de las competencias atribuidas exclusivamente al Presidente del Gobierno.",
+        "Sí, a petición de las Cortes Generales.",
+        "No, se excluye en la ley orgánica de desarrollo.",
+        "Sí, para ser informado de los asuntos de Estado, cuando lo estime oportuno, a petición del Presidente del Gobierno."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 62 CE\nCorresponde al Rey: «g) Ser informado de los asuntos de Estado y presidir, a estos efectos, las sesiones del Consejo de Ministros, cuando lo estime oportuno, a petición del Presidente del Gobierno.»\n\u003cb>Sí puede presidir el Consejo de Ministros\u003c/b>, para ser informado, cuando lo estime oportuno y a petición del Presidente del Gobierno.",
+      "tip": "",
+      "tema": "G4"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 79 de la Constitución Española, el Congreso de los Diputados y el Senado adoptarán acuerdos:",
+      "a": [
+        "Por mayoría de tres quintos, sin perjuicio de las mayorías especiales que establezcan la Constitución o las leyes orgánicas.",
+        "Por la mayoría de los miembros presentes, sin perjuicio de las mayorías especiales que establezcan la Constitución o las leyes orgánicas y las que para elección de personas establezcan los Reglamentos de las Cámaras.",
+        "Por mayoría absoluta, sin perjuicio de las mayorías especiales que establezcan la Constitución o las leyes orgánicas.",
+        "Por la mayoría de los miembros presentes, en todo caso."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 79.2 CE\n«2. Dichos acuerdos, para ser válidos, deberán ser aprobados por la mayoría de los miembros presentes, sin perjuicio de las mayorías especiales que establezcan la Constitución o las leyes orgánicas y las que para elección de personas establezcan los Reglamentos de las Cámaras.»\n\u003cb>La regla general es la mayoría de los miembros presentes\u003c/b>, con las salvedades que recoge la respuesta correcta. La opción «Por la mayoría de los miembros presentes, en todo caso» falla por decir «en todo caso».",
+      "tip": "",
+      "tema": "G5"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 117.5 de la Constitución Española, el principio de unidad jurisdiccional es la base de la organización y funcionamiento de los Tribunales. La ley regulará el ejercicio de la jurisdicción militar en el ámbito estrictamente castrense y, de acuerdo con los principios de la Constitución, ¿en qué supuestos?",
+      "a": [
+        "En los supuestos de estado de excepción.",
+        "En los supuestos de estado de sitio.",
+        "En los supuestos de estado de alarma.",
+        "En los supuestos de estado de alerta."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 117.5 CE\n«5. El principio de unidad jurisdiccional es la base de la organización y funcionamiento de los Tribunales. La ley regulará el ejercicio de la jurisdicción militar en el ámbito estrictamente castrense y en los supuestos de estado de sitio, de acuerdo con los principios de la Constitución.»\n\u003cb>El supuesto es el estado de sitio\u003c/b>; ni alarma, ni excepción.",
+      "tip": "",
+      "tema": "G6"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 113 de la Constitución Española, señale la afirmación CORRECTA:",
+      "a": [
+        "La moción de censura no podrá ser votada hasta que transcurran cinco dias desde su presentación. En los dos primeros días de dicho plazo podrán presentarse mociones alternativas.",
+        "Si la moción de censura no fuere aprobada por las Cortes Generales, sus signatarios no podrán presentar otra durante el mismo periodo de sesiones.",
+        "La moción de censura deberá ser propuesta por 50 diputados o 50 senadores, y habrá de incluir un candidato a la Presidencia del Gobierno.",
+        "El Congreso de los Diputados puede exigir la responsabilidad política del Gobierno mediante la adopción por mayoría simple de la moción de censura."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 113 CE\n«1. El Congreso de los Diputados puede exigir la responsabilidad política del Gobierno mediante la adopción por mayoría absoluta de la moción de censura.\n2. La moción de censura deberá ser propuesta al menos por la décima parte de los Diputados, y habrá de incluir un candidato a la Presidencia del Gobierno.\n3. La moción de censura no podrá ser votada hasta que transcurran cinco días desde su presentación. En los dos primeros días de dicho plazo podrán presentarse mociones alternativas.\n4. Si la moción de censura no fuere aprobada por el Congreso, sus signatarios no podrán presentar otra durante el mismo período de sesiones.»\n\u003cb>La respuesta correcta reproduce el apartado 3.\u003c/b> La opción «Si la moción de censura no fuere aprobada por las Cortes Generales…» cambia «Congreso» por «Cortes Generales», la opción «La moción de censura deberá ser propuesta por 50 diputados o 50…» exige la décima parte de los Diputados (no 50 ni senadores) y la opción «El Congreso de los Diputados puede exigir la responsabilidad política…» pide mayoría absoluta.",
+      "tip": "",
+      "tema": "G7"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo establecido en el artículo 58 de la Ley 40/2015, de 1 de octubre, de Régimen Jurídico del Sector Público, señale la respuesta INCORRECTA:",
+      "a": [
+        "Los Ministerios contarán en todo caso con una Subsecretaría.",
+        "En todos los Ministerios deberá existir una Secretaría de Estado.",
+        "Las Direcciones Generales son los órganos de gestión de una o varias áreas funcionalmente homogéneas.",
+        "Las Direcciones Generales se organizan en Subdirecciones Generales para la distribución de las competencias encomendadas a aquellas, la realización de las actividades que les son propias y la asignación de objetivos y responsabilidades."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 58 LRJSP\n«1. En los Ministerios pueden existir Secretarías de Estado, y Secretarías Generales, para la gestión de un sector de actividad administrativa. De ellas dependerán jerárquicamente los órganos directivos que se les adscriban.\n2. Los Ministerios contarán, en todo caso, con una Subsecretaría, y dependiendo de ella una Secretaría General Técnica, para la gestión de los servicios comunes previstos en este Título.\n3. Las Direcciones Generales son los órganos de gestión de una o varias áreas funcionalmente homogéneas.\n4. Las Direcciones Generales se organizan en Subdirecciones Generales para la distribución de las competencias encomendadas a aquéllas, la realización de las actividades que les son propias y la asignación de objetivos y responsabilidades. Sin perjuicio de lo anterior, podrán adscribirse directamente Subdirecciones Generales a otros órganos directivos de mayor nivel o a órganos superiores del Ministerio.»\n\u003cb>La incorrecta es la opción «En todos los Ministerios deberá existir una Secretaría de Estado»\u003c/b>: las Secretarías de Estado «pueden existir», no son obligatorias. La Subsecretaría sí existe en todo caso.",
+      "tip": "",
+      "tema": "G8"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 153 de la Constitución Española, señale la respuesta INCORRECTA respecto al control de la actividad de los órganos de las comunidades autónomas:",
+      "a": [
+        "Se ejercerá por el Gobierno, previo dictamen del Consejo de Estado, el del ejercicio de funciones delegadas a que se refiere el apartado 2 del artículo 150.",
+        "Se ejercerá por la jurisdicción civil, el de la administración autónoma y sus normas reglamentarias.",
+        "Se ejercerá por el Tribunal de Cuentas, el económico y presupuestario.",
+        "Se ejercerá por el Tribunal Constitucional, el relativo a la constitucionalidad de sus disposiciones normativas con fuerza de ley."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 153 CE\nEl control de los órganos de las Comunidades Autónomas se ejercerá:\n«a) Por el Tribunal Constitucional, el relativo a la constitucionalidad de sus disposiciones normativas con fuerza de ley.\nb) Por el Gobierno, previo dictamen del Consejo de Estado, el del ejercicio de funciones delegadas a que se refiere el apartado 2 del artículo 150.\nc) Por la jurisdicción contencioso-administrativa, el de la administración autónoma y sus normas reglamentarias.\nd) Por el Tribunal de Cuentas, el económico y presupuestario.»\n\u003cb>La incorrecta es la opción «Se ejercerá por la jurisdicción civil, el de la administración…»\u003c/b>: la administración autónoma y sus reglamentos los controla la jurisdicción contencioso-administrativa, no la civil.",
+      "tip": "",
+      "tema": "G9"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Indique cuál de las siguientes NO es una competencia exclusiva de la Unión Europea, de acuerdo con el artículo 3 del Tratado de Funcionamiento de la Unión Europea.",
+      "a": [
+        "La unión aduanera.",
+        "La industria.",
+        "La política monetaria de los Estados miembros cuya moneda es el euro.",
+        "La conservación de los recursos biológicos marinos dentro de la política pesquera común."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 3.1 TFUE\n«La Unión dispondrá de competencia exclusiva en los ámbitos siguientes: a) la unión aduanera; b) el establecimiento de las normas sobre competencia necesarias para el funcionamiento del mercado interior; c) la política monetaria de los Estados miembros cuya moneda es el euro; d) la conservación de los recursos biológicos marinos dentro de la política pesquera común; e) la política comercial común.»\nart. 6 TFUE (acciones de apoyo, coordinación o complemento): «b) la industria».\n\u003cb>La industria no es competencia exclusiva\u003c/b>, sino de apoyo.",
+      "tip": "",
+      "tema": "G10"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En el artículo 288 del Tratado de Funcionamiento de la Unión Europea, se recogen los tipos de normas que regulan el Derecho Comunitario, entre ellas se encuentran las denominadas \"Decisiones\" ¿tienen carácter vinculante?",
+      "a": [
+        "No, porque son meras recomendaciones a los Estados miembros de la Unión Europea.",
+        "No, solo son vinculantes los Reglamentos Comunitarios y las Directivas.",
+        "Sí, son obligatorias en todos sus elementos. Cuando designe destinatarios, sólo será obligatoria para éstos.",
+        "Sí, son obligatorias para todos los países miembros de la Unión Europea cuando son aprobadas en votación del Parlamento Europeo, por mayoría de dos tercios de los miembros de la Unión Europea."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 288 TFUE\n«La decisión será obligatoria en todos sus elementos. Cuando designe destinatarios, sólo será obligatoria para éstos.»\n«Las recomendaciones y los dictámenes no serán vinculantes.»\n\u003cb>Las decisiones son vinculantes\u003c/b>. La opción «Sí, son obligatorias para todos los países miembros de la Unión…» inventa una votación por dos tercios.",
+      "tip": "",
+      "tema": "G11"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 1 del Real Decreto 501/2024, de 21 de mayo, el Ministerio de Inclusión, Seguridad Social y Migraciones posee dos Secretarías de Estado que se denominan:",
+      "a": [
+        "Secretaría de Estado de Inmigraciones y Secretaría de Estado de la Seguridad Social y Pensiones.",
+        "Secretaría de Estado de Migraciones y Secretaría de Estado de la Seguridad Social y Pensiones.",
+        "Secretaria de Estado de Migraciones y Secretaría de Estado de la Seguridad Social y Prestaciones.",
+        "Secretaría de Estado de Inclusión y Secretaria de Estado de la Seguridad Social y Pensiones."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 1.3 RD 501/2024\nEl Ministerio desarrolla sus funciones a través de:\n«a) La Secretaría de Estado de la Seguridad Social y Pensiones.\nb) La Secretaría de Estado de Migraciones.»\n\u003cb>Son la Secretaría de Estado de la Seguridad Social y Pensiones y la de Migraciones\u003c/b>. La Inclusión tiene Secretaría General, no de Estado.",
+      "tip": "",
+      "tema": "G12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Señale la respuesta CORRECTA de acuerdo con lo dispuesto en el artículo 1 del Código Civil:",
+      "a": [
+        "Carecerán de validez las disposiciones que contradigan otra de rango superior.",
+        "Los tratados internacionales serán de aplicación directa en España aunque no hayan sido publicados en el Boletín Oficial del Estado.",
+        "La Constitución y las leyes constituyen las únicas fuentes del ordenamiento jurídico.",
+        "Carecerán de validez las disposiciones que contradigan otra de rango inferior."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 1 Código Civil\n«2. Carecerán de validez las disposiciones que contradigan otra de rango superior.\n5. Las normas jurídicas contenidas en los tratados internacionales no serán de aplicación directa en España en tanto no hayan pasado a formar parte del ordenamiento interno mediante su publicación íntegra en el «Boletín Oficial del Estado».\n1. Las fuentes del ordenamiento jurídico español son la ley, la costumbre y los principios generales del derecho.»\n\u003cb>La respuesta correcta reproduce el apartado 2.\u003c/b> Los tratados requieren publicación íntegra en el BOE y las fuentes son ley, costumbre y principios generales.",
+      "tip": "",
+      "tema": "G13"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo regulado en el artículo 82 de la Constitución Española:",
+      "a": [
+        "Las Cortes Generales podrán delegar en el Gobierno la potestad de dictar normas con rango de ley sobre materias determinadas.",
+        "La delegación legislativa de las Cortes Generales en el Gobierno deberá otorgarse mediante una ley ordinaria cuando su objeto sea la formación de textos articulados.",
+        "La delegación legislativa de las Cortes Generales en el Gobierno deberá otorgarse mediante una ley de bases cuando se trate de refundir varios textos legales en uno solo.",
+        "La delegación legislativa habrá de otorgarse al Gobierno de forma expresa para materia concreta, sin necesidad de establecer ningún plazo para su ejercicio."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 82 CE\n«1. Las Cortes Generales podrán delegar en el Gobierno la potestad de dictar normas con rango de ley sobre materias determinadas no incluidas en el artículo anterior.\n2. La delegación legislativa deberá otorgarse mediante una ley de bases cuando su objeto sea la formación de textos articulados o por una ley ordinaria cuando se trate de refundir varios textos legales en uno solo.\n3. La delegación legislativa habrá de otorgarse al Gobierno de forma expresa para materia concreta y con fijación del plazo para su ejercicio. La delegación se agota por el uso que de ella haga el Gobierno mediante la publicación de la norma correspondiente. No podrá entenderse concedida de modo implícito o por tiempo indeterminado. Tampoco podrá permitir la subdelegación a autoridades distintas del propio Gobierno.»\n\u003cb>La respuesta correcta recoge el apartado 1\u003c/b> (omite la exclusión de las materias de ley orgánica). Las opciones «…una ley ordinaria cuando su objeto sea la formación de textos…» y «…una ley de bases cuando se trate de refundir varios textos legales…» cruzan ley de bases y ley ordinaria; la opción «La delegación legislativa habrá de otorgarse al Gobierno de forma…» ignora que hay que fijar plazo.",
+      "tip": "",
+      "tema": "G14"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo establecido en el artículo 50 de la Ley 39/2015, de 1 de octubre, del Procedimiento Administrativo Común de las Administraciones Públicas, los actos nulos o anulables que, sin embargo, contengan los elementos constitutivos de otro distinto:",
+      "a": [
+        "Producirán los efectos de éste.",
+        "No producirán los efectos de éste.",
+        "Producirán los efectos de éste, salvo en la parte que el administrado así lo solicite en el plazo establecido a tal efecto.",
+        "Producirán los efectos de éste únicamente con la extensión que el administrado solicite en el plazo establecido a tal efecto."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 50 LPAC\n«Los actos nulos o anulables que, sin embargo, contengan los elementos constitutivos de otro distinto producirán los efectos de éste.»\n\u003cb>Producen los efectos del acto cuyos elementos contienen\u003c/b>, sin condiciones ni solicitud del interesado.",
+      "tip": "",
+      "tema": "G15"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Es un derecho de los interesados en el procedimiento administrativo común, en virtud del artículo 53 de la Ley 39/2015, de 1 de octubre, del Procedimiento Administrativo Común de las Administraciones Públicas:",
+      "a": [
+        "Conocer, en cualquier momento, el estado de la tramitación de los procedimientos en los que tengan la condición de interesados.",
+        "Identificar a las autoridades y al personal al servicio de las Administraciones Públicas bajo cuya responsabilidad se tramiten los procedimientos.",
+        "Actuar asistidos de asesor cuando lo consideren conveniente en defensa de sus intereses",
+        "Todas las respuestas anteriores son correctas."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 53.1 LPAC\nLos interesados tienen derecho:\n«a) A conocer, en cualquier momento, el estado de la tramitación de los procedimientos en los que tengan la condición de interesados; el sentido del silencio administrativo que corresponda, en caso de que la Administración no dicte ni notifique resolución expresa en plazo; el órgano competente para su instrucción, en su caso, y resolución; y los actos de trámite dictados. Asimismo, también tendrán derecho a acceder y a obtener copia de los documentos contenidos en los citados procedimientos.\nb) A identificar a las autoridades y al personal al servicio de las Administraciones Públicas bajo cuya responsabilidad se tramiten los procedimientos.\ng) A actuar asistidos de asesor cuando lo consideren conveniente en defensa de sus intereses.»\n\u003cb>Las demás opciones están en la lista\u003c/b>, por lo que la respuesta es la que queda.",
+      "tip": "",
+      "tema": "G16"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con la sección 1.ª, Disposiciones generales, del Capítulo V, Finalización del procedimiento, de la Ley 39/2015, de 1 de octubre, del Procedimiento Administrativo Común de las Administraciones Públicas:",
+      "a": [
+        "Únicamente pone fin al procedimiento la resolución motivada del mismo.",
+        "En un procedimiento sancionador, si el infractor reconoce su responsabilidad, se podrá resolver el procedimiento con la imposición de la sanción que proceda.",
+        "El desistimiento del procedimiento no pone fin al mismo, ya que será impulsado hasta su resolución por la Administración Pública competente.",
+        "Cuando la sanción tenga únicamente carácter pecuniario, el órgano competente para resolver el procedimiento aplicará reducciones de, al menos, el 60 % sobre el importe de la sanción propuesta."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 85.1 LPAC\n«1. Iniciado un procedimiento sancionador, si el infractor reconoce su responsabilidad, se podrá resolver el procedimiento con la imposición de la sanción que proceda.»\n\u003cb>La respuesta correcta reproduce este apartado.\u003c/b> Las opciones «Únicamente pone fin al procedimiento la resolución motivada del…» y «El desistimiento del procedimiento no pone fin al mismo, ya que…» fallan porque el art. 84 LPAC también incluye desistimiento, renuncia y caducidad; la opción «Cuando la sanción tenga únicamente carácter pecuniario, el órgano…» porque la reducción mínima del art. 85.3 LPAC es del 20 %, no del 60 %.",
+      "tip": "",
+      "tema": "G17"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En virtud del artículo 122 de la Ley 39/2015, de 1 de octubre, del Procedimiento Administrativo Común de las Administraciones Públicas:",
+      "a": [
+        "El plazo para la interposición del recurso de alzada será de un mes, si el acto fuera expreso.",
+        "Si el acto no fuera expreso, no se podrá interponer recurso de alzada.",
+        "El plazo para la interposición del recurso de alzada será de tres meses, si el acto no fuera expreso.",
+        "El plazo para la interposición del recurso de alzada será de tres meses, si el acto fuera expreso."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 122.1 LPAC\n«1. El plazo para la interposición del recurso de alzada será de un mes, si el acto fuera expreso. Transcurrido dicho plazo sin haberse interpuesto el recurso, la resolución será firme a todos los efectos.\nSi el acto no fuera expreso el solicitante y otros posibles interesados podrán interponer recurso de alzada en cualquier momento a partir del día siguiente a aquel en que, de acuerdo con su normativa específica, se produzcan los efectos del silencio administrativo.»\n\u003cb>Un mes si el acto es expreso\u003c/b>. Si es presunto cabe en cualquier momento; tres meses es el plazo para resolver.",
+      "tip": "",
+      "tema": "G18"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 8 del Real Decreto Legislativo 5/2015, de 30 de octubre, por el que se aprueba el texto refundido de la Ley del Estatuto Básico del Empleado Público (TREBEP) ¿quiénes desempeñan funciones retribuidas en las Administraciones Públicas al servicio de los intereses generales?",
+      "a": [
+        "Los empleados públicos.",
+        "Los funcionarios de carrera y los funcionarios interinos, exclusivamente.",
+        "Únicamente los funcionarios de carrera y el personal laboral por tiempo indefinido.",
+        "Los funcionarios de carrera, los funcionarios interinos y el personal laboral, exclusivamente."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 8.1 TREBEP\n«1. Son empleados públicos quienes desempeñan funciones retribuidas en las Administraciones Públicas al servicio de los intereses generales.»\n\u003cb>Son los empleados públicos\u003c/b>. Las otras opciones olvidan clases del art. 8.2 (p. ej., el personal eventual).",
+      "tip": "",
+      "tema": "G19"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 11 de la Ley Orgánica 4/2001, de 12 de noviembre, reguladora del Derecho de Petición, una vez admitida a trámite una petición, la autoridad u órgano competente vendrán obligados a contestar y a notificar la contestación en el plazo máximo de:",
+      "a": [
+        "Seis meses a contar desde la fecha de su presentación.",
+        "Un mes a contar desde la fecha de su presentación.",
+        "Dos meses a contar desde la fecha de su presentación.",
+        "Tres meses a contar desde la fecha de su presentación."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 11.1 LO 4/2001\n«1. Una vez admitida a trámite una petición, la autoridad u órgano competente vendrán obligados a contestar y a notificar la contestación en el plazo máximo de tres meses a contar desde la fecha de su presentación.»\n\u003cb>Tres meses desde la presentación\u003c/b>.",
+      "tip": "",
+      "tema": "G20"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 10 de la Ley 4/2023, de 28 de febrero, para la igualdad real y efectiva de las personas trans y para la garantía de los derechos de las personas LGTBI, la Estrategia estatal para la igualdad de trato y no discriminación de las personas LGTBI será aprobada mediante:",
+      "a": [
+        "Acuerdo del Consejo de Ministros, previo informe favorable de la Conferencia Sectorial de Igualdad.",
+        "Resolución del Ministerio competente en materia de igualdad, previo informe favorable de la Conferencia Sectorial de Igualdad.",
+        "Acuerdo del Consejo de Ministros, previo informe favorable del Ministerio competente en materia de igualdad.",
+        "Acuerdo del Consejo de Ministros, previo informe favorable del Consejo de Participación de las Personas LGTBI."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 10.2 Ley 4/2023\n«2. Corresponde al Ministerio de Igualdad su elaboración, garantizándose la participación de los departamentos ministeriales cuyas actuaciones incidan especialmente en las personas LGTBI, de las comunidades autónomas y Ciudades de Ceuta y Melilla, así como de las organizaciones representativas de los intereses sociales afectados. La aprobación de esta Estrategia se realizará mediante Acuerdo del Consejo de Ministros, previo informe favorable de la Conferencia Sectorial de Igualdad.»\n\u003cb>Acuerdo del Consejo de Ministros previo informe favorable de la Conferencia Sectorial de Igualdad\u003c/b>.",
+      "tip": "",
+      "tema": "G21"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "La Ley Orgánica 3/2018, de 5 de diciembre, de Protección de Datos Personales y garantía de los derechos digitales establece en el artículo 13 y siguientes que serán derechos de las personas o afectados:",
+      "a": [
+        "Derecho a obtener y utilizar medios de firma electrónica, derecho a ser asistidos en el uso de medios electrónicos, derecho de acceso y derecho de rectificación.",
+        "Derecho de reafirmación, derecho a la conservación, derecho a la ampliación del tratamiento y derecho de cesión.",
+        "Derecho de acceso, derecho de rectificación, derecho de supresión, derecho a la limitación del tratamiento, derecho a la portabilidad y derecho de oposición.",
+        "Únicamente están reconocidos como derechos el acceso y la oposición, no siendo posible rectificar sus datos ni tampoco suprimirlos:"
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 13 LO 3/2018 y siguientes: derecho de acceso (art. 13), de rectificación (art. 14), de supresión (art. 15), a la limitación del tratamiento (art. 16), a la portabilidad (art. 17) y de oposición (art. 18).\n\u003cb>La respuesta correcta enumera exactamente esos seis derechos.\u003c/b>",
+      "tip": "",
+      "tema": "G22"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el apartado 1 del artículo 53 del Real Decreto 203/2021, de 30 de marzo, por el que se aprueba el Reglamento de actuación y funcionamiento del sector público por medios electrónicos, los documentos presentados por el interesado en soporte papel que no puedan serle devueltos en el momento de su presentación, una vez digitalizados serán conservados a su disposición, para que pueda recogerlos, durante:",
+      "a": [
+        "Seis meses, salvo que reglamentariamente la Administración correspondiente establezca un plazo mayor.",
+        "Tres meses, en todo caso.",
+        "Un año, salvo que reglamentariamente la Administración correspondiente establezca un plazo mayor.",
+        "Seis meses, en todo caso."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 53.1 RD 203/2021\n«1. Los documentos presentados por el interesado en soporte papel que por cualquier circunstancia no le puedan ser devueltos en el momento de su presentación, una vez digitalizados serán conservados a su disposición durante seis meses para que pueda recogerlos, independientemente del procedimiento administrativo al que se incorporen o de la Administración Pública a que vayan dirigidos, salvo que reglamentariamente la Administración correspondiente establezca un plazo mayor.»\n\u003cb>Seis meses, salvo plazo mayor fijado reglamentariamente\u003c/b>.",
+      "tip": "",
+      "tema": "G23"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según se establece en el artículo 41 de la Constitución Española, los poderes públicos mantendrán un régimen público de Seguridad Social para todos los ciudadanos que garantice la asistencia y prestaciones sociales suficientes ante situaciones de necesidad:",
+      "a": [
+        "Especialmente en caso de discapacidad.",
+        "Especialmente en caso de desempleo.",
+        "Especialmente en caso de maternidad.",
+        "Especialmente en caso de incapacidad."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 41 CE\n«Los poderes públicos mantendrán un régimen público de Seguridad Social para todos los ciudadanos, que garantice la asistencia y prestaciones sociales suficientes ante situaciones de necesidad, especialmente en caso de desempleo. La asistencia y prestaciones complementarias serán libres.»\n\u003cb>La Constitución menciona especialmente el desempleo\u003c/b>.",
+      "tip": "",
+      "tema": "S1"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "¿Cuál es el Título IV del texto refundido de la Ley General de la Seguridad Social, aprobado por Real Decreto legislativo 8/2015, de 30 de octubre?:",
+      "a": [
+        "Protección por desempleo.",
+        "Prestaciones no contributivas.",
+        "Protección por cese de actividad.",
+        "Régimen Especial de la Seguridad Social de los Trabajadores por Cuenta Propia o Autónomos."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 305 LGSS abre el Título IV del texto refundido, cuya rúbrica es «Régimen Especial de la Seguridad Social de los Trabajadores por Cuenta Propia o Autónomos».\nLa protección por desempleo es el Título III, el cese de actividad el Título V y las prestaciones no contributivas el Título VI.",
+      "tip": "",
+      "tema": "S1"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De los principios rectores de la política social y económica de la Constitución Española ¿en qué artículo se recoge la protección social, económica y jurídica de la familia?",
+      "a": [
+        "Artículo 39.1",
+        "Artículo 40.2",
+        "Artículo 43.1",
+        "Artículo 50"
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 39.1 CE\n«1. Los poderes públicos aseguran la protección social, económica y jurídica de la familia.»\n\u003cb>Es el art. 39.1\u003c/b>.",
+      "tip": "",
+      "tema": "G2"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 7.3 del texto refundido de la Ley General de la Seguridad Social, el Gobierno, en el marco de los sistemas de protección social pública, puede establecer medidas de protección social en favor de:",
+      "a": [
+        "Los españoles residentes en España, de acuerdo con las características propias de nuestro país.",
+        "Los extranjeros no residentes en España, de acuerdo con las características de los países de residencia.",
+        "Los españoles no residentes en España, de acuerdo con las características de los países de residencia.",
+        "Los extranjeros residentes en España, de acuerdo con las características propias de nuestro país."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 7.3 LGSS\n«3. El Gobierno, en el marco de los sistemas de protección social pública, podrá establecer medidas de protección social en favor de los españoles no residentes en España, de acuerdo con las características de los países de residencia.»\n\u003cb>Las medidas son para los españoles no residentes, según las características de los países de residencia\u003c/b>.",
+      "tip": "",
+      "tema": "S2"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 4 de la Ley 47/2015, quedan comprendidos en el Régimen Especial de la Seguridad Social de los Trabajadores del Mar, entre otros, como trabajadores por cuenta propia o autónomos:",
+      "a": [
+        "Buceadores con titulaciones deportivas-recreativas.",
+        "Acuicultura desarrollada en zona terrestre.",
+        "Los mariscadores, percebeiros, recogedores de algas y análogos.",
+        "Estibadores portuarios."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 4.1 Ley 47/2015\n«c) Los mariscadores, percebeiros, recogedores de algas y análogos.\nb) Acuicultura desarrollada en zona marítima o marítimo-terrestre.\nQuedan excluidos los buceadores con titulaciones deportivas-recreativas.»\n\u003cb>Los mariscadores, percebeiros, recogedores de algas y análogos están incluidos\u003c/b>. La acuicultura es la de zona marítima o marítimo-terrestre, y los buceadores deportivos-recreativos están excluidos.",
+      "tip": "",
+      "tema": "S2"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 253.2, del texto refundido de la Ley General de la Seguridad Social, para quedar incluido en el Sistema Especial de Trabajadores por Cuenta Ajena Agrarios durante los períodos de inactividad son requisitos necesarios que el trabajador:",
+      "a": [
+        "Haya realizado un mínimo de 30 jornadas reales en un período continuado de 365 días y solicite expresamente la inclusión dentro de los 3 meses naturales siguientes al de la realización de la última de dichas jornadas.",
+        "Haya realizado un mínimo de 25 jornadas reales en un periodo continuado de 365 días y solicite expresamente la inclusión dentro de los 2 meses naturales siguientes al de la realización de la última de dichas jornadas.",
+        "Haya realizado un mínimo de 30 jornadas reales en un período continuado de 365 dias y solicite expresamente la inclusión dentro de los 6 meses naturales siguientes al de la realización de la última de dichas jornadas.",
+        "Haya realizado un mínimo de 25 jornadas reales en un período continuado de 365 dias y solicite expresamente la inclusión dentro de los 3 meses naturales siguientes al de la realización de la última de dichas jornadas."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 253.2 LGSS\n«2. Para quedar incluido en este sistema especial durante los períodos de inactividad serán requisitos necesarios que el trabajador haya realizado un mínimo de 30 jornadas reales en un período continuado de trescientos sesenta y cinco días y que solicite expresamente la inclusión dentro de los tres meses naturales siguientes al de la realización de la última de dichas jornadas.»\n\u003cb>30 jornadas reales en 365 días y solicitud en los 3 meses naturales siguientes\u003c/b>.",
+      "tip": "",
+      "tema": "S2"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo previsto en el artículo 28 del Real Decreto 84/1996, de 26 de enero, la variación de los datos de la afiliación deberá comunicarse:",
+      "a": [
+        "Por el empresario y, en su caso, por el trabajador interesado a cualquier dirección provincial de la Tesorería General de la Seguridad Social o administración de la Seguridad Social, dentro de los tres días hábiles siguientes a aquel en que la variación se produzca y mediante los modelos oficiales o por el sistema establecido al efecto.",
+        "Por el empresario y, en su caso, por el trabajador interesado a cualquier dirección provincial de la Tesorería General de la Seguridad Social o administración de la Seguridad Social, dentro de los cinco días naturales siguientes a aquel en que la variación se produzca y mediante los modelos oficiales o por el sistema establecido al efecto.",
+        "Por el empresario y, en su caso, por el trabajador interesado a cualquier dirección provincial de la Tesorería General de la Seguridad Social o administración de la Seguridad Social, dentro de los tres días naturales siguientes a aquel en que la variación se produzca y mediante los modelos oficiales o por el sistema establecido al efecto.",
+        "Por el empresario y, en su caso, por el trabajador interesado a cualquier dirección provincial de la Tesorería General de la Seguridad social o administración de la Seguridad Social, dentro de los cinco días hábiles siguientes a aquel en que la variación se produzca y mediante los modelos oficiales o por el sistema establecido al efecto."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 28.1 RD 84/1996\n«1. Los datos facilitados al practicarse la afiliación que, por cualquier circunstancia, experimenten variación serán comunicados por el empresario y, en su caso, por el trabajador interesado a cualquier dirección provincial de la Tesorería General de la Seguridad Social o administración de la Seguridad Social, dentro de los tres días naturales siguientes a aquel en que la variación se produzca y mediante los modelos oficiales o por el sistema establecido al efecto.»\n\u003cb>Tres días naturales\u003c/b>. Es el plazo para los datos de la afiliación; no debe confundirse con el de variaciones del alta (art. 32 RD 84/1996).",
+      "tip": "",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 6.1 del Real Decreto 84/1996, de 26 de enero, mediante el acto administrativo de afiliación, la Tesorería General de la Seguridad Social reconoce la condición de incluida en el sistema de la Seguridad Social, a la persona física que por vez primera realiza una actividad determinante de su inclusión en el ámbito de aplicación del mismo, estableciendo que:",
+      "a": [
+        "La afiliación al Sistema de la Seguridad Social es obligatoria para todas las personas comprendidas en el campo de aplicación del mismo, es única y general para todos los Regímenes que componen el sistema, se extiende a toda la vida de las personas comprendidas en el campo de aplicación del sistema y es exclusiva.",
+        "La afiliación al Sistema de la Seguridad Social es obligatoria para todas las personas comprendidas en el campo de aplicación del mismo, se extiende a toda la vida de las personas comprendidas en el campo de aplicación del sistema, es exclusiva, aunque no única y general para todos los Regímenes que componen el sistema.",
+        "La afiliación al Sistema de la Seguridad Social es obligatoria para todas las personas comprendidas en el campo de aplicación del mismo, es única y general para todos los Regímenes, es exclusiva, aunque no se extiende a toda la vida de las personas comprendidas en el campo de aplicación del sistema.",
+        "La afiliación al Sistema de la Seguridad Social es obligatoria para todas las personas comprendidas en el campo de aplicación del mismo, es Única y general para todos los Regímenes que componen el sistema, se extiende a toda la vida de las personas comprendidas en el campo de aplicación del sistema y no es exclusiva."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 6.1 RD 84/1996\n«1.º La afiliación al sistema de la Seguridad Social, a efectos de los derechos y obligaciones en su modalidad contributiva, es obligatoria para todas las personas comprendidas en el campo de aplicación del mismo, correspondiendo el cumplimiento de la obligación de solicitarla y de aportar los datos requeridos al efecto o de practicarla de oficio, respectivamente, a las personas y entidades o servicios que se determinan en los artículos 23 y siguientes de este Reglamento.\n2.º La afiliación es única y general para todos los Regímenes que componen el sistema aunque las personas incluidas, por razón de su actividad, cambien de uno a otro Régimen del mismo.\n3.º La afiliación se extiende a toda la vida de las personas comprendidas en el campo de aplicación del sistema.\n4.º La afiliación es, asimismo, exclusiva, sin que por la misma actividad ejercida en igualdad de condiciones pueda estarse obligatoriamente incluido en otro u otros Regímenes obligatorios de previsión, conforme a lo establecido en el artículo 8 de la Ley General de la Seguridad Social.»\n\u003cb>La afiliación es obligatoria, única y general, vitalicia y exclusiva\u003c/b>. Cada una de las otras opciones niega una de esas notas.",
+      "tip": "",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 32 del Real Decreto 84/1996, de 26 de enero, las solicitudes para la baja y variaciones de datos de trabajadores deberán dirigirse a:",
+      "a": [
+        "La Dirección Provincial de la Tesorería General de la Seguridad Social o Administración de la misma en que los trabajadores hayan sido dados de alta.",
+        "La Dirección Provincial de la Tesorería General de la Seguridad Social o Administración de la misma del domicilio del trabajador.",
+        "La Dirección Provincial de la Tesorería General de la Seguridad Social o Administración de la misma de la provincia que esté domiciliada la empresa.",
+        "La Dirección Provincial de la Tesorería General de la Seguridad Social o Administración de la misma del domicilio del empresario."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 32.2 RD 84/1996\n«Las solicitudes para la baja y variaciones de datos de trabajadores deberán dirigirse a la Dirección Provincial de la Tesorería General de la Seguridad Social o Administración de la misma en que aquéllos hayan sido dados de alta.»\n\u003cb>Bajas y variaciones se dirigen a donde se dio el alta\u003c/b>. El criterio del domicilio de la empresa es para las altas.",
+      "tip": "",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 33 del Real Decreto 84/1996, de 26 de enero, establece que es competente para reconocer el derecho a la afiliación, al alta o a la baja en la Seguridad Social la Dirección Provincial de la Tesorería General de la Seguridad Social o la Administración de la misma en la provincia:",
+      "a": [
+        "En cuyo ámbito territorial se encuentre el domicilio del trabajador por cuenta ajena.",
+        "En la que radique el establecimiento del trabajador por cuenta ajena.",
+        "En que se encuentre abierta la cuenta de cotización del empresario al que presta servicios el trabajador por cuenta ajena.",
+        "Es competente la Dirección Provincial del Instituto Nacional de la Seguridad Social."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 33.1 RD 84/1996\n«1. Es competente para reconocer el derecho a la afiliación, al alta o a la baja en la Seguridad Social la Dirección Provincial de la Tesorería General de la Seguridad Social o la Administración de la misma en la provincia en que se encuentre abierta la cuenta de cotización del empresario al que presta servicios el trabajador por cuenta ajena o en la que radique el establecimiento del trabajador por cuenta propia o, en su defecto, en la que éste tenga su domicilio, sin perjuicio de las peculiaridades previstas en el artículo 39 del presente Reglamento.»\n\u003cb>La provincia donde está abierta la cuenta de cotización del empresario\u003c/b>. La competente es la TGSS, no el INSS.",
+      "tip": "",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "¿Quién es el sujeto activo de la obligación de cotizar a la Seguridad Social, conforme a lo dispuesto en el artículo 7.1 del Real Decreto 2064/1995, de 22 de diciembre, por el que se aprueba el Reglamento General sobre Cotización y Liquidación de otros Derechos de la Seguridad Social?",
+      "a": [
+        "El empresario como sujeto responsable del cumplimiento de la obligación de cotizar.",
+        "La Tesorería General de la Seguridad Social.",
+        "La Secretaría de Estado de la Seguridad Social y Pensiones.",
+        "Los empresarios y trabajadores incluidos en el Sistema de la Seguridad Social."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 7.1 RD 2064/1995\n«1. El sujeto activo de la obligación de cotizar a la Seguridad Social es la Tesorería General de la misma. Esta, en su caso, transferirá a las entidades, organismos o Administraciones correspondientes el importe de las cuotas y conceptos objeto de liquidación y de recaudación conjunta con las cuotas de la Seguridad Social y de los que los mismos sean titulares, en la medida en que no se apliquen al Presupuesto de la Seguridad Social.»\n\u003cb>El sujeto activo es la Tesorería General\u003c/b>. Empresarios y trabajadores son los obligados a cotizar (art. 7.2).",
+      "tip": "",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo dispuesto en los arts. 147.2.d) del texto refundido de la Ley General de la Seguridad Social y 23.2.c) del Reglamento de Cotización y Liquidación de derechos de Seguridad Social (RD 2064/1995), NO se computarán en la base de cotización:",
+      "a": [
+        "Las percepciones de vencimiento superior al mensual.",
+        "Las percepciones correspondientes a vacaciones anuales devengadas y no disfrutadas que sean retribuidas a la finalización de la relación laboral.",
+        "Las prestaciones de la Seguridad Social y las mejoras de las prestaciones por Incapacidad temporal concedidas por las empresas.",
+        "Todas las percepciones recibidas por los trabajadores se incluirán en la base de cotización, independientemente de su cuantía."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 147.2 LGSS\nÚnicamente no se computan en la base de cotización:\n«d) Las prestaciones de la Seguridad Social, las mejoras de las prestaciones por incapacidad temporal concedidas por las empresas y las asignaciones destinadas por estas para satisfacer gastos de estudios dirigidos a la actualización, capacitación o reciclaje del personal a su servicio, cuando tales estudios vengan exigidos por el desarrollo de sus actividades o las características de los puestos de trabajo.»\nEn igual sentido, art. 23.2.C) RD 2064/1995.\nLas pagas de vencimiento superior al mes se prorratean y las vacaciones no disfrutadas sí cotizan (art. 147.1).",
+      "tip": "",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "¿Cómo se denomina la cotización finalista establecida sobre la base de cotización por contingencias comunes en todas las situaciones en las que existe obligación de cotizar para la cobertura de la pensión de jubilación, para preservar el equilibrio entre generaciones y fortalecer la sostenibilidad del sistema de la Seguridad Social a largo plazo? El art. 127.bis y la D.T. 43 del texto refundido de la Ley General de la Seguridad Social lo definen como:",
+      "a": [
+        "Fondo de Garantía del Sistema de la Seguridad Social.",
+        "Mecanismo de equidad intergeneracional.",
+        "Factor de Sostenibilidad.",
+        "Fondo de Depósito de la prestación de jubilación."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 127 bis.1 LGSS\n«1. Con el fin de preservar el equilibrio entre generaciones y fortalecer la sostenibilidad del sistema de la Seguridad Social a largo plazo, se establece un Mecanismo de Equidad Intergeneracional consistente en una cotización finalista aplicable en todos los regímenes y en todos los supuestos en los que se cotice por la contingencia de jubilación, que no será computable a efectos de prestaciones y que nutrirá el Fondo de Reserva de la Seguridad Social.»\n\u003cb>Es el Mecanismo de Equidad Intergeneracional\u003c/b>. La disposición transitoria cuadragésima tercera fija su escala: 0,70 puntos en 2024 (año del examen) y 0,90 en 2026.",
+      "tip": "",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según establece el artículo 6 del Reglamento General de Recaudación de la Seguridad Social, aprobado por Real Decreto 1415/2004, de 11 de junio ¿Cuándo se inicia y finaliza el período voluntario de recaudación?",
+      "a": [
+        "Se iniciará una vez finalizado el plazo reglamentario de ingreso, y se prolongará, de no mediar pago u otra causa de extinción de la deuda, hasta la emisión de la providencia de apremio, con la que se dará inicio al período de recaudación ejecutiva.",
+        "Se iniciará una vez finalizado el plazo reglamentario de ingreso, y se prolongará, de no mediar pago u otra causa de extinción de la deuda, hasta la emisión de la reclamación de deuda o acta de liquidación.",
+        "Se iniciará en la fecha de comienzo del plazo reglamentario de ingreso, y finalizará el último día de dicho plazo reglamentario.",
+        "Se iniciará en la fecha de comienzo del plazo reglamentario de ingreso, y se prolongará, de no mediar pago u otra causa de extinción de la deuda, hasta la emisión de la providencia de apremio, con la que se dará inicio al periodo de recaudación ejecutiva."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 6.1 RD 1415/2004\n«1. El período voluntario de recaudación se iniciará en la fecha de comienzo del plazo reglamentario de ingreso y se prolongará, de no mediar pago u otra causa de extinción de la deuda, hasta la emisión de la providencia de apremio, con la que se dará inicio al período de recaudación ejecutiva, sin perjuicio de los casos en que resulte de aplicación el procedimiento de deducción.»\n\u003cb>Empieza al comenzar el plazo reglamentario de ingreso y dura hasta la providencia de apremio\u003c/b>. «…de la providencia de apremio, con la que se dará inicio al período…» y «…de la reclamación de deuda o acta de liquidación» lo sitúan tras el plazo; «…ingreso, y finalizará el último día de dicho plazo reglamentario» lo cierra con él.",
+      "tip": "",
+      "tema": "S5"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "¿Cuál es el plazo reglamentario para el ingreso de las cuotas correspondientes al Régimen Especial de Trabajadores por Cuenta Propia o Autónomos?",
+      "a": [
+        "Dentro del mismo mes al que aquellas correspondan.",
+        "Dentro del mes siguiente al que corresponda su devengo.",
+        "Dentro del mes siguiente a aquel en que se comunique la liquidación correspondiente por la TGSS.",
+        "Dentro del año natural."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 56.1 RD 1415/2004\nPara los regímenes especiales: «1.º Las cuotas correspondientes al Régimen Especial de Trabajadores por Cuenta Propia o Autónomos se ingresarán dentro del mismo mes al que aquéllas correspondan.»\n\u003cb>Se ingresan en el mismo mes\u003c/b>. La regla general es el mes siguiente al devengo.",
+      "tip": "",
+      "tema": "S5"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Las actas de liquidación de cuotas se extenderán por:",
+      "a": [
+        "Por la Inspección de Trabajo y Seguridad Social.",
+        "Por la Tesorería General de la Seguridad Social.",
+        "Por la Comunidad Autónoma competente.",
+        "Por la Agencia Tributaria del Ministerio de Hacienda."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 34.1 LGSS\n«Las actas de liquidación de cuotas se extenderán por la Inspección de Trabajo y Seguridad Social, notificándose en todos los casos a través de los órganos de dicha Inspección que, asimismo, notificarán las actas de infracción practicadas por los mismos hechos, en la forma que reglamentariamente se establezca.»\n\u003cb>Las extiende la Inspección de Trabajo y Seguridad Social\u003c/b>.",
+      "tip": "",
+      "tema": "S5"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 84 del Reglamento General de Recaudación de la Seguridad Social, aprobado por Real Decreto 1415/2004, de 11 de junio, la providencia de apremio contendrá la advertencia expresa de que serán exigibles los intereses de demora devengados desde la finalización del plazo reglamentario de ingreso, si no se efectúa el pago en el plazo de:",
+      "a": [
+        "Quince días hábiles siguientes a la notificación.",
+        "Quince días naturales siguientes a la notificación.",
+        "Veinte días naturales siguientes a la notificación.",
+        "Un mes natural siguiente a la notificación."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 84.2 RD 1415/2004\nLa providencia de apremio contendrá:\n«e) Advertencia expresa de que si el pago no se efectúa dentro del plazo de los 15 días naturales siguientes a la notificación, serán exigibles los intereses de demora devengados desde la finalización del plazo reglamentario de ingreso.»\n\u003cb>El plazo es de 15 días naturales\u003c/b>, no hábiles.",
+      "tip": "",
+      "tema": "S6"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "El artículo 87 del Reglamento General de Recaudación de la Seguridad Social, aprobado por Real Decreto 1415/2004, de 11 de junio, permite prever un incremento sobre la cuantía exigible en las actuaciones del procedimiento de apremio para el cobro de la deuda, en concepto de previsión de costas e intereses que puedan devengarse hasta el momento efectivo del cobro, pero la previsión de costas no puede superar:",
+      "a": [
+        "El diez por ciento del importe de la deuda.",
+        "No existe límite.",
+        "El quince por ciento del importe de la deuda.",
+        "El tres por ciento del importe de la deuda."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 87.3 RD 1415/2004\n«3. Las actuaciones del procedimiento de apremio para el cobro de la deuda podrán prever un incremento sobre la cuantía exigible de hasta un 10 por ciento, en concepto de previsión de costas e intereses que puedan devengarse hasta el momento del efectivo cobro. La previsión de costas nunca podrá superar el tres por ciento del importe de la deuda.»\n\u003cb>La previsión de costas no puede superar el 3 %\u003c/b>. El 10 % es el tope conjunto de costas e intereses.",
+      "tip": "",
+      "tema": "S6"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Conforme establece el artículo 90 del Reglamento General de Recaudación de la Seguridad Social, aprobado por Real Decreto 1415/2004, de 11 de junio, la solicitud de información de movimientos de cuentas corrientes a bancos o cajas de ahorro exigirá la autorización previa:",
+      "a": [
+        "Del Director Provincial de la Tesorería General de la Seguridad Social competente.",
+        "Del Director General de la Tesorería General de la Seguridad Social competente.",
+        "Del Subdirector Provincial de la Tesorería General de la Seguridad Social competente en materia de recaudación ejecutiva.",
+        "Del Subdirector General de la Tesorería General de la Seguridad Social competente en materia de recaudación ejecutiva."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 90.1 RD 1415/2004\n«1. La solicitud de información que se refiera a movimientos de cuentas corrientes, depósitos de ahorro y a plazo, cuentas de préstamo y créditos y demás operaciones activas o pasivas de bancos, cajas de ahorro, cooperativas de crédito y de cuantas personas físicas o jurídicas se dediquen al tráfico bancario o crediticio exigirá la autorización previa del Director Provincial de la Tesorería General de la Seguridad Social competente.»\n\u003cb>Autoriza el Director Provincial de la TGSS\u003c/b>.",
+      "tip": "",
+      "tema": "S6"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "El artículo 135 del Reglamento General de Recaudación de la Seguridad Social, aprobado por Real Decreto 1415/2004, de 11 de junio, establece que la reclamación en tercería se resolverá, previa la práctica de la prueba que pueda estimarse oportuna, por el Director Provincial de la Tesorería General de la Seguridad Social en el plazo máximo de:",
+      "a": [
+        "Seis meses, a contar desde el día en que se promovió.",
+        "Tres meses, a contar desde el día en que se promovió.",
+        "Tres meses, a contar desde el día de la remisión por la unidad de recaudación ejecutiva a la Dirección Provincial para su resolución.",
+        "Seis meses, a contar desde el día de la remisión por la unidad de recaudación ejecutiva a la Dirección Provincial para su resolución."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 135.1 RD 1415/2004\n«1. La reclamación en tercería se resolverá, previa la práctica de la prueba que pueda estimarse oportuna, por el Director Provincial de la Tesorería General de la Seguridad Social en el plazo máximo de tres meses, a contar desde el día en que se promovió. Transcurrido dicho plazo sin que haya recaído resolución expresa, podrá entenderse desestimada a efectos de formular la correspondiente demanda ante los órganos jurisdiccionales del orden civil.»\n\u003cb>Tres meses desde que se promovió\u003c/b>.",
+      "tip": "",
+      "tema": "S6"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 54 del texto refundido de la Ley General de la Seguridad Social, ¿cuándo caduca el derecho al percibo de las prestaciones a tanto alzado y por una sola vez?",
+      "a": [
+        "En un mes, a contar desde el día siguiente al de haber sido notificada en forma al interesado su reconocimiento.",
+        "En un año, a contar desde el día siguiente al de haber sido notificada en forma al interesado su reconocimiento.",
+        "En un mes, a contar desde el día siguiente al del hecho causante.",
+        "En un año a contar desde el día siguiente al del hecho causante."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 54.1 LGSS\n«1. El derecho al percibo de las prestaciones a tanto alzado y por una sola vez caducará al año, a contar desde el día siguiente al de haber sido notificada en forma al interesado su reconocimiento.»\n\u003cb>Un año desde el día siguiente a la notificación del reconocimiento\u003c/b>.",
+      "tip": "",
+      "tema": "S7"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 53 del texto refundido de la Ley General de la Seguridad Social, con carácter general, con la salvedad de las excepciones que se determinen en la propia ley, ¿cuándo prescribirá el derecho al reconocimiento de las prestaciones\"?",
+      "a": [
+        "A los 3 años contados desde el día siguiente a aquel en que tenga lugar el hecho causante de la prestación de que se trate.",
+        "A los 4 años contados desde el día siguiente a aquel en que tenga lugar el hecho causante de la prestación de que se trate.",
+        "A los 5 años contados desde el día siguiente a aquel en que tenga lugar el hecho causante de la prestación de que se trate.",
+        "Nunca, todas las prestaciones de Seguridad Social son imprescriptibles."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 53.1 LGSS\n«1. El derecho al reconocimiento de las prestaciones prescribirá a los cinco años, contados desde el día siguiente a aquel en que tenga lugar el hecho causante de la prestación de que se trate, sin perjuicio de las excepciones que se determinen en la presente ley y de que los efectos de tal reconocimiento se produzcan a partir de los tres meses anteriores a la fecha en que se presente la correspondiente solicitud.»\n\u003cb>Cinco años desde el día siguiente al hecho causante\u003c/b>.",
+      "tip": "",
+      "tema": "S7"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según lo establecido en el artículo 46 del texto refundido de la Ley General de la Seguridad Social, ¿cómo se efectuará el pago de las pensiones contributivas derivadas de contingencias comunes?",
+      "a": [
+        "Serán satisfechas en doce pagas, correspondientes a cada uno de los meses del año.",
+        "Serán satisfechas en catorce pagas, correspondientes a cada uno de los meses del año y dos pagas extraordinarias que se devengarán en los meses de julio y noviembre.",
+        "Serán satisfechas en catorce pagas, correspondientes a cada uno de los meses del año y dos pagas extraordinarias que se devengarán en los meses de junio y diciembre.",
+        "Serán satisfechas en catorce pagas, correspondientes a cada uno de los meses del año y dos pagas extraordinarias que se devengarán en los meses de junio y noviembre."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 46.1 LGSS\n«1. Las pensiones contributivas derivadas de contingencias comunes de cualquiera de los regímenes que integran el sistema de la Seguridad Social serán satisfechas en catorce pagas, correspondientes a cada uno de los meses del año y dos pagas extraordinarias que se devengarán en los meses de junio y noviembre.»\n\u003cb>Catorce pagas, con extraordinarias en junio y noviembre\u003c/b>.",
+      "tip": "",
+      "tema": "S7"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el cuadro de enfermedades profesionales en el sistema de la Seguridad Social aprobado por el Real Decreto 1299/2006, de 10 de noviembre, ¿cuál de los siguientes grupos NO está incluido dentro de la clasificación del cuadro de enfermedades profesionales?",
+      "a": [
+        "Enfermedades profesionales causadas por agentes físicos.",
+        "Enfermedades profesionales causadas por agentes carcinogénicos.",
+        "Enfermedades profesionales causadas por agentes psicológicos.",
+        "Enfermedades profesionales causadas por agentes biológicos."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 1 RD 1299/2006: aprueba el cuadro de enfermedades profesionales del anexo 1. Sus grupos son: 1, agentes químicos; 2, agentes físicos; 3, agentes biológicos; 4, inhalación de sustancias y agentes no comprendidas en otros apartados; 5, enfermedades de la piel por sustancias y agentes no comprendidos en otros apartados; 6, agentes carcinogénicos.\n\u003cb>No existe un grupo de agentes psicológicos\u003c/b>.",
+      "tip": "",
+      "tema": "S7"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el art. 173 del texto refundido de la Ley General de la Seguridad Social, en caso de accidente de trabajo o enfermedad profesional, el subsidio se abonará.",
+      "a": [
+        "A partir del cuarto día de baja en el trabajo.",
+        "A partir del tercer día de baja en el trabajo.",
+        "Desde el día siguiente al de la baja en el trabajo, estando a cargo del empresario el salario íntegro correspondiente al día de la baja.",
+        "Desde el día decimosegundo de baja en el trabajo."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 173.1 LGSS\n«1. En caso de accidente de trabajo o enfermedad profesional, el subsidio se abonará desde el día siguiente al de la baja en el trabajo, estando a cargo del empresario el salario íntegro correspondiente al día de la baja.»\n\u003cb>En contingencias profesionales se cobra desde el día siguiente a la baja y el día de la baja lo paga el empresario\u003c/b>. El cuarto día rige para enfermedad común y accidente no laboral.",
+      "tip": "",
+      "tema": "S8"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En la situación especial de incapacidad temporal por menstruación incapacitante secundaria prevista en el párrafo segundo del artículo 169.1.a) del texto refundido de la Ley General de la Seguridad Social, el subsidio se abonará",
+      "a": [
+        "A cargo de la Seguridad Social desde el día de la baja en el trabajo.",
+        "Desde el día siguiente al de la baja en el trabajo, estando a cargo del empresario el salario íntegro correspondiente al día de la baja.",
+        "A partir del cuarto día de la baja en el trabajo.",
+        "A partir del tercer día de la baja en el trabajo."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 173.1 LGSS (hoy)\n«En las situaciones especiales de incapacidad temporal previstas en el artículo 169.1.a), el subsidio se abonará, a cargo de la entidad gestora o colaboradora que cubra la incapacidad temporal por contingencias comunes, desde el día siguiente al de la baja en el trabajo, estando a cargo del empresario el salario íntegro correspondiente al día de la baja.»\nRedacción vigente en la fecha del examen:\n«En la situación especial de incapacidad temporal por menstruación incapacitante secundaria prevista en el párrafo segundo del artículo 169.1.a) el subsidio se abonará a cargo de la Seguridad Social desde el día de la baja en el trabajo.»\n\u003cb>En la fecha del examen\u003c/b>: a cargo de la Seguridad Social desde el mismo día de la baja.\n⚠ Cambio normativo: desde el 1-12-2026 la menstruación incapacitante secundaria se abona desde el día siguiente al de la baja y el salario del día de la baja lo paga el empresario (hoy la correcta sería la que habla del día siguiente a la baja).",
+      "tip": "",
+      "tema": "S8"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el art. 195 del texto refundido de la Ley General de la Seguridad Social, en el caso de incapacidad permanente parcial, el período mínimo de cotización exigible será de:",
+      "a": [
+        "Mil quinientos días, que han de estar comprendidos en los diez años inmediatamente anteriores a la fecha en la que se haya extinguido la incapacidad temporal de la que se derive la incapacidad permanente.",
+        "Mil quinientos días, que han de estar comprendidos en los quince años inmediatamente anteriores a la fecha en la que se haya extinguido la incapacidad temporal de la que se derive la incapacidad permanente.",
+        "Mil trescientos días a lo largo de la vida laboral de la persona trabajadora.",
+        "Mil ochocientos días, que han de estar comprendidos en los diez años inmediatamente anteriores a la fecha en la que se haya extinguido la incapacidad temporal de la que se derive la incapacidad permanente."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 195.2 LGSS\n«2. En el caso de incapacidad permanente parcial, el período mínimo de cotización exigible será de mil ochocientos días, que han de estar comprendidos en los diez años inmediatamente anteriores a la fecha en la que se haya extinguido la incapacidad temporal de la que se derive la incapacidad permanente.»\n\u003cb>1.800 días en los diez años anteriores a la extinción de la IT\u003c/b>.",
+      "tip": "",
+      "tema": "S8"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 2 del Real Decreto 1300/1995, de 21 de julio, el Equipo de Valoración de Incapacidades, estará constituido por",
+      "a": [
+        "Un Presidente y cuatro Vocales.",
+        "Un Presidente y tres Vocales.",
+        "Un Presidente, tres Vocales y un Administrador.",
+        "Seis Vocales y seis Consejeros."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 2.3 RD 1300/1995\n«3. Los Equipos estarán compuestos por un Presidente y cuatro Vocales:»\n\u003cb>Un Presidente y cuatro Vocales\u003c/b>.",
+      "tip": "",
+      "tema": "S8"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En virtud de lo establecido por el art.178 del texto refundido de la Ley General de la Seguridad Social, el periodo mínimo de cotización que debe acreditarse por una persona mayor de veintiséis años para ser beneficiario del subsidio por nacimiento y cuidado de menor es:",
+      "a": [
+        "Ciento ochenta días cotizados dentro de los siete años inmediatamente anteriores al momento de inicio del descanso, o alternativamente, trescientos sesenta días cotizados a lo largo de su vida laboral, con anterioridad a esta última fecha.",
+        "No se exige periodo mínimo de cotización.",
+        "Noventa días cotizados dentro de los siete años inmediatamente anteriores al momento de inicio del descanso, o alternativamente, ciento ochenta días cotizados a lo largo de su vida laboral, con anterioridad a esta última fecha.",
+        "Ciento veinte días cotizados dentro de los siete años inmediatamente anteriores al momento de inicio del descanso."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 178.1 LGSS\n«c) Si la persona trabajadora tiene cumplidos veintiséis años de edad en la fecha del nacimiento, o en la fecha de la decisión administrativa de acogimiento o de guarda con fines de adopción o de la resolución judicial por la que se constituye la adopción, el período mínimo de cotización exigido será de ciento ochenta días cotizados dentro de los siete años inmediatamente anteriores al momento de inicio del descanso. Se considerará cumplido el mencionado requisito si, alternativamente, acredita trescientos sesenta días cotizados a lo largo de su vida laboral, con anterioridad a esta última fecha.»\n\u003cb>Con 26 años cumplidos: 180 días en los siete años anteriores o 360 en toda la vida laboral\u003c/b>. La de noventa días es la regla del tramo de 21 a menos de 26.",
+      "tip": "",
+      "tema": "S9"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Tal y como establece el art. 179 del texto refundido de la Ley General de la Seguridad Social, la prestación económica por nacimiento y cuidado de menor consistirá en:",
+      "a": [
+        "Un subsidio equivalente al 75 por ciento de la base reguladora correspondiente.",
+        "Un subsidio equivalente al 60 por ciento de la base reguladora correspondiente.",
+        "Un subsidio equivalente al 100 por ciento de la base reguladora correspondiente.",
+        "Un subsidio equivalente al 70 por ciento de la base reguladora correspondiente durante los seis primeros meses y del 60 por ciento el resto de duración de la prestación."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 179.1 LGSS\n«1. La prestación económica por nacimiento y cuidado de menor consistirá en un subsidio equivalente al 100 por ciento de la base reguladora correspondiente. A tales efectos, con carácter general, la base reguladora será la base de cotización por contingencias comunes del mes inmediatamente anterior al mes previo al del hecho causante, dividida entre el número de días a que dicha cotización se refiera.»\n\u003cb>El subsidio es del 100 % de la base reguladora\u003c/b>.",
+      "tip": "",
+      "tema": "S9"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En virtud del art. 352 del texto refundido de la Ley General de la Seguridad Social, uno de los requisitos para tener derecho a la asignación económica por hijo o menor a cargo es:",
+      "a": [
+        "Residir legalmente en territorio español.",
+        "Tener un periodo cotizado de, al menos, 360 días a lo largo de su vida laboral.",
+        "Estar en situación de alta o asimilada a la de alta.",
+        "Ser beneficiario previo del Ingreso Mínimo Vital."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 352.1 LGSS\nTienen derecho quienes:\n«a) Residan legalmente en territorio español.»\n\u003cb>Se exige residencia legal en España\u003c/b>; el artículo no pide cotización, alta ni percibir el ingreso mínimo vital.",
+      "tip": "",
+      "tema": "S12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "En virtud del artículo 7 del Real Decreto 1148/2011, de 29 de julio, el subsidio por cuidado de menores afectados por cáncer u otra enfermedad grave se reconocerá:",
+      "a": [
+        "Por un periodo de dos meses, prorrogable por periodos de igual duración.",
+        "Por un periodo de tres meses, prorrogable por periodos de igual duración.",
+        "Por un periodo de cuatro meses, prorrogable inicialmente por un periodo de cuatro meses y sucesivos de dos meses.",
+        "Por un periodo de un mes, prorrogable inicialmente por un periodo de dos meses y sucesivos de cuatro meses."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 7.1 RD 1148/2011\n«El subsidio se reconocerá por un periodo de un mes, prorrogable inicialmente por un periodo de dos meses y sucesivos de cuatro meses, cuando subsista la necesidad del cuidado directo, continuo y permanente del causante, que se acreditará mediante declaración del facultativo del servicio público de salud u órgano administrativo sanitario de la comunidad autónoma correspondiente responsable de la asistencia médica del causante y, como máximo, hasta que este cumpla los 23 años o los 26 años si acredita un grado de discapacidad igual o superior al 65 por ciento.»\n\u003cb>Un mes, prorrogable por dos y después por períodos de cuatro\u003c/b>.",
+      "tip": "",
+      "tema": "S9"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 205 del texto refundido de la Ley General de la Seguridad Social, ¿qué período mínimo de cotización será necesario para acceder a la jubilación en su modalidad contributiva?",
+      "a": [
+        "15 años de los cuales al menos cinco deberán estar comprendidos dentro de los quince años inmediatamente anteriores al momento de causar el derecho.",
+        "25 años de los cuales al menos diez deberán estar comprendidos dentro de los quince años inmediatamente anteriores al momento de causar el derecho.",
+        "15 años de los cuales al menos dos deberán estar comprendidos dentro de los diez años inmediatamente anteriores al momento de causar el derecho.",
+        "15 años de los cuales al menos dos deberán estar comprendidos dentro de los quince años inmediatamente anteriores al momento de causar el derecho."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 205.1 LGSS\n«b) Tener cubierto un período mínimo de cotización de quince años, de los cuales al menos dos deberán estar comprendidos dentro de los quince años inmediatamente anteriores al momento de causar el derecho. A efectos del cómputo de los años cotizados no se tendrá en cuenta la parte proporcional correspondiente a las pagas extraordinarias.»\n\u003cb>15 años, dos de ellos dentro de los 15 anteriores\u003c/b>.",
+      "tip": "",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 235 del texto refundido de la Ley General de la Seguridad Social, ¿qué número de días se reconocerán como periodos de cotización asimilados por parto a efectos de pensiones contributivas de jubilación y de incapacidad permanente?",
+      "a": [
+        "Un total de noventa y ocho días completos de cotización por cada parto de un solo hijo y de 7 días más por cada hijo a partir del segundo, este incluido, si el parto fuera múltiple.",
+        "Un total de ciento doce días completos de cotización por cada parto de un solo hijo y de 7 días más por cada hijo a partir del segundo, este incluido, si el parto fuera múltiple.",
+        "Un total de ciento doce días completos de cotización por cada parto de un solo hijo y de 14 días más por cada hijo a partir del segundo, este incluido, si el parto fuera múltiple.",
+        "Un total de ciento catorce días completos de cotización por cada parto de un solo hijo y de 14 dias más por cada hijo a partir del segundo, este incluido, si el parto fuera múltiple."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 235 LGSS\n«A efectos de las pensiones contributivas de jubilación y de incapacidad permanente, se computarán a favor de la trabajadora solicitante de la pensión un total de ciento doce días completos de cotización por cada parto de un solo hijo y de catorce días más por cada hijo a partir del segundo, este incluido, si el parto fuera múltiple, salvo que, por ser trabajadora o funcionaria en el momento del parto, se hubiera cotizado durante la totalidad de las dieciséis semanas o durante el tiempo que corresponda si el parto fuese múltiple.»\n\u003cb>112 días por parto y 14 más por cada hijo a partir del segundo en parto múltiple\u003c/b>.",
+      "tip": "",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según lo establecido en el artículo 213 del texto refundido de la Ley General de la Seguridad Social, ¿en cuál de los siguientes casos será compatible el percibo de la pensión de jubilación con la realización de trabajos por cuenta propia?",
+      "a": [
+        "Con la realización de trabajos por cuenta propia cuyos ingresos anuales totales no superen el salario mínimo interprofesional (SMI), en cómputo anual.",
+        "Con la realización de trabajos por cuenta propia cuyos ingresos anuales totales no superen el doble del salario mínimo interprofesional (SMI), en cómputo anual.",
+        "Con la realización de trabajos por cuenta propia cuyos ingresos mensuales totales no superen el importe del indicador público de Renta a Efectos Múltiples (IPREM), en cómputo anual.",
+        "Con la realización de trabajos por cuenta propia cuyos ingresos mensuales totales no superen el doble del importe del indicador público de Renta a Efectos Múltiples (IPREM), en cómputo anual."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 213.4 LGSS\n«4. El percibo de la pensión de jubilación será compatible con la realización de trabajos por cuenta propia cuyos ingresos anuales totales no superen el salario mínimo interprofesional, en cómputo anual. Quienes realicen estas actividades económicas no estarán obligados a cotizar por las prestaciones de la Seguridad Social.»\n\u003cb>El límite es el SMI anual\u003c/b>.",
+      "tip": "",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo establecido en el artículo 210 del texto refundido de la Ley General de la Seguridad Social, respecto de la cuantía de la pensión de jubilación anticipada por causas no imputables al trabajador en los supuestos en que deban aplicarse coeficientes reductores por edad en el momento del hecho causante, una vez aplicados, ¿a qué cuantía no podrá ser superior el importe de la pensión resultante?",
+      "a": [
+        "A la cuantía que resulte de reducir el tope máximo de pensión en un 0,25 por ciento por cada trimestre o fracción de trimestre de anticipación.",
+        "A la cuantía que resulte de reducir el tope máximo de pensión en un 0,50 por ciento por cada trimestre o fracción de trimestre de anticipación.",
+        "A la cuantía que resulte de reducir el tope máximo de pensión en un 0,25 por ciento por cada año o fracción de año de anticipación.",
+        "A la cuantía que resulte de reducir el tope máximo de pensión en un 1,50 por ciento por cada año o fracción de año de anticipación."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 210.4 LGSS\n«4. Cuando para determinar la cuantía de una pensión de jubilación anticipada por causas no imputables al trabajador hubieran de aplicarse coeficientes reductores por edad en el momento del hecho causante, aquellos se aplicarán sobre el importe de la pensión resultante de aplicar a la base reguladora el porcentaje que corresponda por meses de cotización. Una vez aplicados los referidos coeficientes reductores, el importe resultante de la pensión no podrá ser superior a la cuantía que resulte de reducir el tope máximo de pensión en un 0,50 por ciento por cada trimestre o fracción de trimestre de anticipación. Este sistema de cálculo se extenderá a los supuestos contemplados en el apartado 3 del artículo 208.»\n\u003cb>Tope máximo reducido un 0,50 % por cada trimestre o fracción de anticipación\u003c/b>.",
+      "tip": "",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según lo establecido en el artículo 215 del texto refundido de la Ley General de la Seguridad Social, ¿cuál será el período mínimo de cotización necesario en el momento del hecho causante para acceder a la jubilación parcial?",
+      "a": [
+        "30 años cotizados para todos los supuestos.",
+        "33 años cotizados salvo que se acredite un grado de discapacidad igual o superior al 33% en cuyo caso el periodo mínimo de cotización será de 25 años.",
+        "33 años cotizados salvo que se acredite un grado de discapacidad igual o superior al 65% en cuyo caso el período mínimo de cotización será de 30 años.",
+        "30 años cotizados salvo que se acredite un grado de discapacidad igual o superior al 33% en cuyo caso el período mínimo de cotización será de 25 años."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 215.2 LGSS\n«a) Tener cumplida en la fecha del hecho causante una edad que sea inferior en tres años, como máximo, a la edad que en cada caso resulte de aplicación según lo establecido en el artículo 205.1.a), y acreditar un periodo de cotización de treinta y tres años, sin que, a tales efectos, se tengan en cuenta las bonificaciones o anticipaciones de la edad de jubilación que pudieran ser de aplicación al interesado, ni la parte proporcional correspondiente por pagas extraordinarias.\nEn el supuesto de personas con discapacidad en grado igual o superior al 33 por ciento, el período de cotización de 33 años indicado en el párrafo anterior se reducirá al de veinticinco años.»\nEn la fecha del examen lo decía la letra d) del mismo apartado, también 33 años (25 con discapacidad de al menos el 33 %).\n\u003cb>Treinta y tres años, o veinticinco con una discapacidad del 33 % o más.\u003c/b>",
+      "tip": "",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "El derecho al reconocimiento de las prestaciones por muerte y supervivencia, con excepción del auxilio por defunción:",
+      "a": [
+        "Será imprescriptible, sin perjuicio de que los efectos de tal reconocimiento se produzcan a partir de los tres meses anteriores a la fecha en la que se presente la correspondiente solicitud",
+        "Será imprescriptible, sin perjuicio de que los efectos de tal reconocimiento se produzcan a partir de los tres meses posteriores a la fecha en la que se presente la correspondiente solicitud.",
+        "Será imprescriptible, sin perjuicio de que los efectos de tal reconocimiento se produzcan a partir de los dos meses anteriores a la fecha en la que se presente la correspondiente solicitud.",
+        "Será imprescriptible, sin perjuicio de que los efectos de tal reconocimiento se produzcan a partir de los dos meses posteriores a la fecha en la que se presente la correspondiente solicitud."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 230 LGSS\n«El derecho al reconocimiento de las prestaciones por muerte y supervivencia, con excepción del auxilio por defunción, será imprescriptible, sin perjuicio de que los efectos de tal reconocimiento se produzcan a partir de los tres meses anteriores a la fecha en que se presente la correspondiente solicitud.»\n\u003cb>Imprescriptible, con efectos desde tres meses anteriores a la solicitud\u003c/b>.",
+      "tip": "",
+      "tema": "S11"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 224.1 del texto refundido de la Ley General de la Seguridad Social, señale la respuesta INCORRECTA:",
+      "a": [
+        "Será beneficiario de la pensión de orfandad el hijo del fallecido, cualquiera que sea la naturaleza de su filiación, menor de 25 años que no efectúe un trabajo lucrativo por cuenta ajena o propia, o cuando realizándolo, los ingresos que obtenga resulten inferiores, en cómputo anual, a la cuantía vigente para el salario mínimo interprofesional, también en cómputo anual, y que el causante se encontrase en alta o situación asimilada a la de alta, o fuera pensionista en los términos del artículo 217.1.c).",
+        "Será beneficiario de la pensión de orfandad el hijo del fallecido, cualquiera que sea la naturaleza de su filiación, menor de 21 años, y que el causante se encontrase en alta o situación asimilada a la de alta, o fuera pensionista en los términos del artículo 217.1.c).",
+        "Será beneficiario de la pensión de orfandad el hijo del fallecido, cualquiera que sea la naturaleza de su filiación, que esté incapacitado para el trabajo y que el causante se encontrase en alta o situación asimilada a la de alta, o fuera pensionista en los términos del articulo 217.1.c).",
+        "Será beneficiario de la pensión de orfandad el hijo del fallecido, cualquiera que sea la naturaleza de su filiación, que esté incapacitado para el trabajo, siempre que sea menor de 25 años y que el causante se encontrase en alta o situación asimilada a la de alta, o fuera pensionista en los términos del artículo 217.1.c)."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 224 LGSS\n«1. Tendrán derecho a la pensión de orfandad, en régimen de igualdad, cada uno de los hijos e hijas del causante o de la causante fallecida, cualquiera que sea la naturaleza de su filiación, siempre que, en el momento de la muerte, sean menores de veintiún años o estén incapacitados para el trabajo y que el causante se encontrase en alta o situación asimilada a la de alta, o fuera pensionista en los términos del artículo 217.1.c).\n3. Podrá ser beneficiario de la pensión de orfandad o de la prestación de orfandad, siempre que en la fecha del fallecimiento del causante fuera menor de veinticinco años, el hijo del causante que no efectúe un trabajo lucrativo por cuenta ajena o propia, o cuando realizándolo, los ingresos que obtenga resulten inferiores, en cómputo anual, a la cuantía vigente para el salario mínimo interprofesional, también en cómputo anual.»\n\u003cb>La incorrecta es la opción «…que esté incapacitado para el trabajo, siempre que sea menor de…»\u003c/b>: al hijo incapacitado para el trabajo no se le exige ser menor de 25 años. La opción «…menor de 25 años que no efectúe un trabajo lucrativo por cuenta…» corresponde al apartado 3 y las opciones «…menor de 21 años, y que el causante se encontrase en alta o situación…» y «…que esté incapacitado para el trabajo y que el causante se encontrase…» al apartado 1.",
+      "tip": "",
+      "tema": "S11"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según la Orden de 13 de febrero de 1967, es requisito para ser considerado beneficiario de la pensión en favor de familiares:",
+      "a": [
+        "Que convivan con el causante, aunque no dependan económicamente de él, con seis meses de antelación al fallecimiento de aquel.",
+        "Que convivan con el causante, aunque no dependan económicamente de él, con un año de antelación al fallecimiento de aquel.",
+        "Que convivan con el causante y a sus expensas con un año de antelación al fallecimiento de aquel.",
+        "Que convivan con el causante y a sus expensas con dos años de antelación al fallecimiento de aquel."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 22.1 de la Orden de 13 de febrero de 1967 (nietos y hermanos, reglas que se extienden a padres y abuelos):\n«c) Que convivieran con el causante, y a sus expensas, al menos con dos años de antelación al fallecimiento de aquél.»\n\u003cb>Convivencia y a expensas del causante con dos años de antelación\u003c/b>.",
+      "tip": "",
+      "tema": "S11"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 232 del texto refundido de la Ley General de la Seguridad Social, en relación con la suspensión cautelar de las prestaciones de muerte y supervivencia:",
+      "a": [
+        "La entidad gestora suspenderá cautelarmente el abono de las mismas cuando recaiga resolución judicial de la que se deriven indicios racionales de que el sujeto investigado es responsable de un delito doloso de homicidio en cualquiera de sus formas, si la víctima fuera el sujeto causante de la prestación, con efectos del día primero del mes siguiente a aquel en que le sea comunicada tal circunstancia.",
+        "El juez suspenderá cautelarmente el abono de las mismas cuando recaiga resolución judicial de la que se deriven indicios racionales de que el sujeto investigado es responsable de un delito doloso de homicidio en cualquiera de sus formas, si la víctima fuera el sujeto causante de la prestación, con efectos del día primero del mes siguiente a aquel en que le sea comunicada tal circunstancia.",
+        "La entidad gestora suspenderá cautelarmente el abono de las mismas cuando recaiga resolución judicial de la que se deriven indicios racionales de que el sujeto investigado es responsable de un delito doloso de homicidio en cualquiera de sus formas, si la víctima fuera el sujeto causante de la prestación, con efectos del día primero del mes en que le sea comunicada tal circunstancia.",
+        "El juez suspenderá cautelarmente el abono de las mismas cuando recaiga resolución judicial de la que se deriven indicios racionales de que el sujeto investigado es responsable de un delito doloso de homicidio en cualquiera de sus formas, si la víctima fuera el sujeto causante de la prestación, con efectos del día primero del mes en que le sea comunicada tal circunstancia."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 232.1 LGSS\n«1. La entidad gestora suspenderá cautelarmente el abono de las prestaciones de muerte y supervivencia que, en su caso, hubiera reconocido, cuando recaiga resolución judicial de la que se deriven indicios racionales de que el sujeto investigado es responsable de un delito doloso de homicidio en cualquiera de sus formas, si la víctima fuera el sujeto causante de la prestación, con efectos del día primero del mes siguiente a aquel en que le sea comunicada tal circunstancia.»\n\u003cb>Suspende la entidad gestora (no el juez) y con efectos del día primero del mes siguiente\u003c/b>.",
+      "tip": "",
+      "tema": "S11"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 3 de la Ley 19/2021, la prestación del Ingreso Mínimo Vital presenta alguna de las siguientes características:",
+      "a": [
+        "Es transferible.",
+        "Se articula en su acción protectora dirigiéndose exclusivamente a unidades de convivencia, atendiendo a su estructura y características específicas.",
+        "Se configura como una red de protección dirigida a permitir el tránsito desde una situación de exclusión a una de participación en la sociedad.",
+        "Es una prestación cuya duración se prolongará mientras persista la situación de vulnerabilidad económica, aunque no se mantengan los requisitos que originaron el derecho a su percepción."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 3 Ley 19/2021\nEl ingreso mínimo vital presenta estas características:\n«d) Se configura como una red de protección dirigida a permitir el tránsito desde una situación de exclusión a una de participación en la sociedad. Contendrá para ello en su diseño incentivos al empleo y a la inclusión, articulados a través de distintas fórmulas de cooperación entre administraciones.\ne) Es intransferible. No podrá ofrecerse en garantía de obligaciones, ni ser objeto de cesión total o parcial, compensación o descuento, retención o embargo, salvo en los supuestos y con los límites previstos en el artículo 44 del texto refundido de la Ley General de la Seguridad Social, aprobado por Real Decreto Legislativo 8/2015, de 30 de octubre.\nb) Se articula en su acción protectora diferenciando según se dirija a un beneficiario individual o a una unidad de convivencia, en este caso, atendiendo a su estructura y características específicas.\nc) Es una prestación cuya duración se prolongará mientras persista la situación de vulnerabilidad económica y se mantengan los requisitos que originaron el derecho a su percepción.»\n\u003cb>Es la letra d) del artículo.\u003c/b> Es intransferible, no se dirige solo a unidades de convivencia y exige mantener los requisitos.",
+      "tip": "",
+      "tema": "S12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 6 de la Ley 19/2021, por la que se establece el Ingreso Mínimo Vital, señale la respuesta CORRECTA en relación con la unidad de convivencia:",
+      "a": [
+        "Se considerará que rompe la convivencia la separación transitoria por razón de estudios, trabajo, tratamiento médico, rehabilitación u otras causas similares.",
+        "En algunos casos, una misma persona podrá formar parte de dos o más unidades de convivencia.",
+        "El fallecimiento de alguna de las personas que constituyen la unidad de convivencia alterará la consideración de tal.",
+        "Es requisito para la consideración de integrante de la unidad de convivencia la residencia efectiva, legal y continuada en España."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 6 Ley 19/2021\n«A tal efecto, es requisito para la consideración de integrante de la unidad de convivencia la residencia efectiva, legal y continuada en España.\n2. Se considerará que no rompe la convivencia la separación transitoria por razón de estudios, trabajo, tratamiento médico, rehabilitación u otras causas similares.\n3. En ningún caso una misma persona podrá formar parte de dos o más unidades de convivencia.\nEl fallecimiento de alguna de las personas que constituyen la unidad de convivencia no alterará la consideración de tal, aunque dicho fallecimiento suponga la pérdida, entre los supérstites, de los vínculos previstos en los párrafos anteriores.»\n\u003cb>Se exige residencia efectiva, legal y continuada en España\u003c/b>. La separación transitoria no rompe la convivencia, nadie puede estar en dos unidades y el fallecimiento no altera la unidad.",
+      "tip": "",
+      "tema": "S12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 363 del texto refundido de la Ley General de la Seguridad Social, se consideran beneficiarios de la pensión de invalidez no contributiva las personas que cumplan alguno de los siguientes requisitos:",
+      "a": [
+        "Estar afectado por una discapacidad o por una enfermedad crónica, en un grado igual o superior al 33%.",
+        "Residir legalmente en territorio español y haberlo hecho durante 3 años, de los cuales 2 años deben ser inmediatamente anteriores a la fecha de solicitud de la pensión.",
+        "Ser mayor de 18 años y menor de 65 años de edad.",
+        "Todas son correctas."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 363.1 LGSS\nRequisitos:\n«a) Ser mayor de dieciocho y menor de sesenta y cinco años de edad.\nb) Residir legalmente en territorio español y haberlo hecho durante cinco años, de los cuales dos deberán ser inmediatamente anteriores a la fecha de solicitud de la pensión.\nc) Estar afectadas por una discapacidad o por una enfermedad crónica, en un grado igual o superior al 65 por ciento.»\nLa discapacidad exigida es del 65 % y la residencia de cinco años (dos inmediatamente anteriores). El enunciado dice «alguno» de los requisitos, pero son acumulativos.",
+      "tip": "",
+      "tema": "S12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 366 del texto refundido de la Ley General de la Seguridad Social, las pensiones de invalidez en su modalidad no contributiva son compatibles:",
+      "a": [
+        "Únicamente con el ejercicio de aquellas actividades no lucrativas, compatibles con el estado del inválido y que no representen un cambio en la capacidad de trabajo.",
+        "Con el ejercicio de aquellas actividades, sean o no lucrativas, compatibles con el estado del inválido y que no representen un cambio en la capacidad de trabajo.",
+        "Únicamente con el ejercicio de aquellas actividades lucrativas, compatibles con el estado del inválido y que no representen un cambio en la capacidad de trabajo.",
+        "Con el ejercicio de aquellas actividades, sean o no lucrativas, compatibles con el estado del inválido y que representen un cambio en la capacidad de trabajo."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 366 LGSS\n«Las pensiones de invalidez en su modalidad no contributiva no impedirán el ejercicio de aquellas actividades, sean o no lucrativas, compatibles con el estado del inválido, y que no representen un cambio en su capacidad de trabajo.»\n\u003cb>Actividades, sean o no lucrativas, compatibles y que no representen un cambio en la capacidad de trabajo\u003c/b>.",
+      "tip": "",
+      "tema": "S12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con el artículo 373 del texto refundido de la Ley General de la Seguridad Social, la gestión de las pensiones no contributivas de invalidez y jubilación le corresponde:",
+      "a": [
+        "Instituto Nacional de la Seguridad Social (INSS).",
+        "Instituto de Mayores y Servicios Sociales (IMSERSO).",
+        "Tesorería General de la Seguridad Social (TGSS).",
+        "Instituto Social de la Marina (ISM)."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 373.1 LGSS\n«1. La gestión de las prestaciones no contributivas se efectuará por las siguientes entidades gestoras:\nb) El Instituto de Mayores y Servicios Sociales, las pensiones no contributivas de invalidez y jubilación.»\n\u003cb>Las gestiona el IMSERSO\u003c/b>, sin perjuicio de las comunidades autónomas con servicios transferidos.",
+      "tip": "",
+      "tema": "S12"
+    },
+    {
+      "bloqueId": "B1",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 117 del texto refundido de la Ley General de la Seguridad Social, en la Tesorería General de la Seguridad Social se constituirá un Fondo de Reserva de la Seguridad Social con la finalidad de:",
+      "a": [
+        "Atender las obligaciones económicas originadas en las entidades y Servicios Comunes de la Seguridad Social.",
+        "Atender las necesidades financieras en materia de prestaciones contributivas del sistema de la Seguridad Social en la forma y condiciones previstos en esta ley.",
+        "El Fondo de Reserva de la Seguridad Social no se constituye en la Tesorería General de la Seguridad Social.",
+        "(Falta el texto de esta opción: se perdió al pasar el examen y está pendiente de completar.)"
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "⚠ PREGUNTA DUDOSA: falta el texto de una de las cuatro opciones, que se perdió al pasar el examen. La respuesta correcta no cambia.\nart. 117 LGSS\n«En la Tesorería General de la Seguridad Social se constituirá un Fondo de Reserva de la Seguridad Social con la finalidad de atender las necesidades financieras en materia de prestaciones contributivas del sistema de la Seguridad Social en la forma y condiciones previstos en esta ley.»\n\u003cb>Atiende las necesidades financieras de las prestaciones contributivas\u003c/b>.",
+      "tip": "",
+      "tema": "S13"
+    },
+    {
+      "bloqueId": "B2",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "Según el artículo 59 de la Ley Orgánica 2/1979, de 3 de octubre, el Tribunal Constitucional entenderá de los conflictos que se susciten sobre las competencias o atribuciones asignadas directamente por la Constitución, los Estatutos de Autonomía o las leyes orgánicas u ordinarias dictadas para delimitar los ámbitos propios del Estado y las Comunidades Autónomas y que opongan: Señale la respuesta INCORRECTA:",
+      "a": [
+        "A dos o más Comunidades Autónomas entre sí.",
+        "Los conflictos en defensa de la autonomía local que planteen los municipios y provincias frente al Estado o a una Comunidad Autónoma.",
+        "Al Estado con una o más Comunidades Autónomas.",
+        "Al Gobierno con el Congreso de los Diputados, el Senado o el Tribunal Supremo; o a cualquiera de estos órganos constitucionales entre sí."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 59.1 LO 2/1979\nConflictos que opongan:\n«a) Al Estado con una o más Comunidades Autónomas.\nb) A dos o más Comunidades Autónomas entre sí.\nc) Al Gobierno con el Congreso de los Diputados, el Senado o el Consejo General del Poder Judicial; o a cualquiera de estos órganos constitucionales entre sí.»\nart. 59.2 LO 2/1979: también los conflictos en defensa de la autonomía local.\n\u003cb>La incorrecta es la opción «Al Gobierno con el Congreso de los Diputados, el Senado o el Tribunal…»\u003c/b>: el órgano es el Consejo General del Poder Judicial, no el Tribunal Supremo.",
+      "tip": "",
+      "tema": "G3"
+    },
+    {
+      "bloqueId": "B2",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "El artículo 10 de la Orden TAS/2865/2003, de 13 de octubre enumera las causas de extinción del convenio especial, señale la respuesta INCORRECTA:",
+      "a": [
+        "Por fallecimiento del interesado.",
+        "Por adquirir el interesado la condición de pensionista por jubilación o incapacidad permanente en cualquiera de los Regímenes del sistema de la Seguridad Social.",
+        "Por decisión del interesado, comunicada por escrito o por medios técnicos a la Dirección Provincial de la Tesorería General de la seguridad Social o Administración correspondiente de la misma.",
+        "Por desplazamiento del suscriptor al extranjero, aunque este desplazamiento supere los 90 días o, en su caso, la prórroga que pueda concederse, tanto si el trabajador o asimilado queda incluido como si queda excluido del campo de aplicación de la seguridad Social en el país al que se desplace el suscriptor del convenio."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 10.2 Orden TAS/2865/2003\n«d) Por fallecimiento del interesado.\nb) Por adquirir el interesado la condición de pensionista por jubilación o de incapacidad permanente en cualquiera de los Regímenes del Sistema de Seguridad Social.\ne) Por decisión del interesado, comunicada por escrito o por medios técnicos a la Dirección Provincial de la Tesorería General de la Seguridad Social o Administración correspondiente de la misma. En este caso, la extinción del convenio especial tendrá lugar a partir del día primero del mes siguiente a la fecha de la comunicación.\nNo se extinguirá el convenio especial por desplazamiento del suscriptor al extranjero aunque este desplazamiento supere el plazo de 90 días o, en su caso, la prórroga que pueda concederse, tanto si el trabajador o asimilado queda incluido como si queda excluido del campo de aplicación de la Seguridad Social en el país al que se desplace el suscriptor del convenio.»\n\u003cb>La incorrecta es la opción «Por desplazamiento del suscriptor al extranjero, aunque este desplazamiento…»\u003c/b>: el desplazamiento al extranjero no extingue el convenio especial.",
+      "tip": "",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B2",
+      "statementId": null,
+      "factIds": [],
+      "tag": "",
+      "q": "De acuerdo con lo establecido en el artículo 153 del texto refundido de la Ley General de la Seguridad Social, sobre la cotización en supuestos de compatibilidad de jubilación y trabajo y la cotización especial de solidaridad, indique la respuesta CORRECTA:",
+      "a": [
+        "La cotización especial de solidaridad será del 7 por ciento sobre la base de cotización por contingencias comunes, no computable a efectos de prestaciones, que se distribuirá entre empresario y trabajador, corriendo a cargo del empresario el 5 por ciento y del trabajador el 2 por ciento.",
+        "La cotización especial de solidaridad será del 8 por ciento sobre la base de cotización por contingencias profesionales, no computable a efectos de prestaciones, que se distribuirá entre empresario y trabajador, corriendo a cargo del empresario el 5 por ciento y del trabajador el 3 por ciento.",
+        "La cotización especial de solidaridad será del 9 por ciento sobre la base de cotización por contingencias comunes, no computable a efectos de prestaciones, que se distribuirá entre empresario y trabajador, corriendo a cargo del empresario el 7 por ciento y del trabajador el 2 por ciento.",
+        "La cotización especial de solidaridad será del 10 por ciento sobre la base de cotización por contingencias comunes, que será computable a efectos de prestaciones, que se distribuirá entre empresario y trabajador, corriendo a cargo del empresario el 8 por ciento y del trabajador el 2 por ciento."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 153 LGSS\n«Durante la realización de un trabajo por cuenta ajena compatible con la pensión de jubilación, en los términos establecidos en el artículo 214, los empresarios y los trabajadores cotizarán al Régimen General únicamente por incapacidad temporal y por contingencias profesionales, según la normativa reguladora de dicho Régimen, si bien quedarán sujetos a una cotización especial de solidaridad del 9 por ciento sobre la base de cotización por contingencias comunes, no computable a efectos de prestaciones, que se distribuirá entre ellos, corriendo a cargo del empresario el 7 por ciento y del trabajador el 2 por ciento.»\n\u003cb>9 % sobre la base de contingencias comunes, 7 % empresa y 2 % trabajador, sin efectos en prestaciones\u003c/b>.",
+      "tip": "",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E1",
+      "factIds": [
+        "E1H1"
+      ],
+      "tag": "",
+      "q": "¿Hasta qué día podrá disfrutar la prestación por nacimiento y cuidado de menor, como máximo, Carolina Martos?",
+      "a": [
+        "31 de diciembre de 2024",
+        "13 de agosto de 2025.",
+        "13 de agosto de 2026.",
+        "2 de diciembre de 2024."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 48.4 ET (redacción vigente en la fecha del parto): «La suspensión del contrato de cada uno de los progenitores por el cuidado de menor, una vez transcurridas las primeras seis semanas inmediatamente posteriores al parto, podrá distribuirse a voluntad de aquellos, en períodos semanales a disfrutar de forma acumulada o interrumpida y ejercitarse desde la finalización de la suspensión obligatoria posterior al parto hasta que el hijo o la hija cumpla doce meses. No obstante, la madre biológica podrá anticipar su ejercicio hasta cuatro semanas antes de la fecha previsible del parto. El disfrute de cada período semanal o, en su caso, de la acumulación de dichos períodos, deberá comunicarse a la empresa con una antelación mínima de quince días.»\nart. 48.6 ET: por parto múltiple hay una semana más para cada progenitor por cada hijo distinto del primero.\n\u003cb>Hasta que los hijos cumplan doce meses: 13 de agosto de 2025.\u003c/b>",
+      "tip": "Hechos: parto de dos hijos el 13-8-2024; disfruta solo las 6 semanas obligatorias y deja el resto para después.\n1) Duración en 2024: 16 semanas + 1 por el segundo hijo = 17.\n2) Las 6 obligatorias van seguidas tras el parto. Las 11 restantes pueden disfrutarse, acumuladas o interrumpidas, hasta que los hijos cumplan 12 meses: 13-8-2025.\n3) El 2-12-2024 sería el final de 16 semanas seguidas desde el parto, y eso contradice que las deje para más adelante.\n⚠ Cambio normativo: el RDL 9/2025 permite, para nacimientos desde el 2-8-2024, dos semanas más de cuidado hasta que el menor cumpla 8 años (solicitables desde el 1-1-2026).",
+      "tema": "S9"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E2",
+      "factIds": [
+        "E2H1"
+      ],
+      "tag": "",
+      "q": "¿Qué órgano ha tenido necesariamente que emitir el alta médica de Alejandro Alonso?",
+      "a": [
+        "El médico de familia del Servicio Público de Salud.",
+        "La inspección médica del Instituto Nacional de la Seguridad Social.",
+        "La mutua colaboradora con la Seguridad Social.",
+        "La inspección médica del Servicio Público de Salud."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 170.2 LGSS\n«2. Agotado el plazo de duración de trescientos sesenta y cinco días indicado en el apartado anterior, la inspección médica del Instituto Nacional de la Seguridad Social será la única competente para emitir el alta médica por curación, por mejoría que permita la reincorporación al trabajo, con propuesta de incapacidad permanente o por incomparecencia injustificada a los reconocimientos médicos convocados por dicha entidad gestora. De igual modo, la citada inspección médica será la única competente para emitir una nueva baja médica en la situación de incapacidad temporal producida, por la misma o similar patología, en los ciento ochenta días naturales posteriores a la citada alta médica.»\n\u003cb>Solo la inspección médica del INSS\u003c/b>.",
+      "tip": "Baja el 10-9-2023 y alta el 10-10-2024: han pasado más de 365 días (que se cumplieron a comienzos de septiembre de 2024). A partir de ahí, solo la inspección médica del INSS puede dar el alta por curación; ni el médico de familia, ni la mutua, ni la inspección del servicio de salud.",
+      "tema": "S8"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E2",
+      "factIds": [
+        "E2H1"
+      ],
+      "tag": "ANULADA",
+      "q": "ANULADA. ¿Hasta qué día puede Alejandro Alonso presentar la disconformidad ante el alta médica recibida?",
+      "a": [
+        "Hasta el 20 de octubre de 2024.",
+        "Hasta el 25 de octubre de 2024.",
+        "Hasta el 17 de octubre de 2024.",
+        "Hasta el día 14 de octubre de 2024."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "⚠ PREGUNTA DUDOSA: anulada en la plantilla oficial (no consta el motivo).\nart. 170.3 LGSS\n«3. Frente al alta médica por curación, por mejoría o por incomparecencia injustificada a los reconocimientos médicos emitida por la inspección médica del Instituto Nacional de la Seguridad Social una vez agotado el plazo de duración de los trescientos sesenta y cinco días indicado en el apartado anterior, el interesado podrá manifestar, en el plazo máximo de cuatro días naturales, su disconformidad ante la inspección médica del servicio público de salud. Si esta discrepara del criterio de la inspección médica del Instituto Nacional de la Seguridad Social, tendrá la facultad de proponerle, en el plazo máximo de siete días naturales, la reconsideración de su decisión, especificando las razones y fundamento de su discrepancia.»\n\u003cb>El plazo es de 4 días naturales\u003c/b>. Por eso está marcado el 14 de octubre, aunque la pregunta no cuenta en el examen real.",
+      "tip": "El alta es del INSS tras agotarse los 365 días, así que cabe disconformidad ante la inspección médica del servicio público de salud.\nAlta el jueves 10-10-2024; cuatro días naturales: 11, 12, 13 y 14 de octubre. El último día es el 14-10-2024.\nPregunta ANULADA en la plantilla oficial.",
+      "tema": "S8"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E3",
+      "factIds": [
+        "E3H1"
+      ],
+      "tag": "",
+      "q": "A los efectos de acceso de la jubilación de Carlos Palou, ¿le afectaría de algún modo la discapacidad que acredita?",
+      "a": [
+        "No, la discapacidad a estos efectos no le afectaría.",
+        "Sí, la discapacidad que acredita le permitiría reducir la edad de acceso en 6 meses.",
+        "Sí, la discapacidad que acredita le permitiría reducir la edad de acceso en 1 año.",
+        "Sí, la discapacidad que acredita le permitiría reducir la edad de acceso en 2 años."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 206 bis.1 LGSS: «1. La edad mínima de acceso a la pensión de jubilación a que se refiere el artículo 205.1.a) podrá ser reducida en el caso de personas con discapacidad en un grado igual o superior al 65 por ciento, en los términos contenidos en el correspondiente real decreto acordado a propuesta del titular del Ministerio de Inclusión, Seguridad Social y Migraciones, o también en un grado de discapacidad igual o superior al 45 por ciento, siempre que, en este último supuesto, se trate de discapacidades reglamentariamente determinadas respecto de las que existan evidencias contrastadas que determinan de forma generalizada una reducción significativa de la esperanza de vida.»\nart. 3 RD 1539/2003: «La edad ordinaria de 65 años, exigida para el acceso a la pensión de jubilación, se reducirá en un período equivalente al que resulte de aplicar al tiempo efectivamente trabajado los coeficientes que se indican, siempre que durante los períodos de trabajo realizado se acrediten los siguientes grados de minusvalía:\na) El coeficiente del 0,25, en los casos en que el trabajador tenga acreditado un grado de minusvalía igual o superior al 65 por ciento.»\n\u003cb>Cuatro años trabajados con el 65 % × 0,25 = un año menos.\u003c/b>",
+      "tip": "Carlos tiene un 65 % de discapacidad desde el 1-12-2020 y ha seguido trabajando por cuenta ajena: a 1-12-2024 son 4 años trabajados con ese grado.\n4 años × 0,25 = 1 año de reducción de la edad ordinaria.\nLa norma no exige que la discapacidad haya afectado a las condiciones del trabajo.\nMatiz: la reducción actúa sobre la edad ordinaria; no sirve para la jubilación anticipada voluntaria ni para la parcial (art. 206 bis.2 LGSS).",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E3",
+      "factIds": [
+        "E3H1"
+      ],
+      "tag": "ANULADA",
+      "q": "ANULADA. Suponiendo una base reguladora de la pensión en el momento del acceso a la misma de 2.800 euros, ¿a partir de qué fecha cumpliría Carlos Palou los requisitos de edad y cotización para acceder a la jubilación anticipada por voluntad del trabajador?",
+      "a": [
+        "1 de diciembre de 2020.",
+        "1 de junio de 2025.",
+        "1 de junio de 2024.",
+        "1 de diciembre de 2024."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "⚠ PREGUNTA DUDOSA: anulada en la plantilla oficial. Se ha marcado el 1 de junio de 2025 porque es la única fecha que encaja con la edad ordinaria de 2024; con la de 2027 sería el 1 de diciembre de 2025, que no está entre las opciones.\nart. 208.1 LGSS: «a) Tener cumplida una edad que sea inferior en dos años, como máximo, a la edad que en cada caso resulte de aplicación según lo establecido en el artículo 205.1.a), sin que a estos efectos resulten de aplicación los coeficientes reductores a que se refieren los artículos 206 y 206 bis.\nb) Acreditar un período mínimo de cotización efectiva de treinta y cinco años, sin que, a tales efectos, se tenga en cuenta la parte proporcional por pagas extraordinarias. A estos exclusivos efectos, solo se computará el período de prestación del servicio militar obligatorio o de la prestación social sustitutoria, o del servicio social femenino obligatorio, con el límite máximo de un año.»",
+      "tip": "Carlos nació el 1-12-1960 (cumple 64 el 1-12-2024).\nCotización: 34 años a 1-12-2024; además computa el servicio militar (18 meses) con un máximo de 1 año, a estos solos efectos.\nA 1-6-2024: tiene 63 años y 6 meses y 33 años y 6 meses + 1 = 34 años y 6 meses (menos de 35). No cumple.\nCon la edad ordinaria de 2024 (66 años y 6 meses con menos de 38 cotizados, disposición transitoria séptima LGSS), la anticipada puede pedirse desde los 64 años y 6 meses: 1-6-2025, con 34 años y 6 meses + 1 = 35 años y 6 meses.\nOjo: si la edad ordinaria se calcula proyectando la cotización hasta 2027 (67 años), la fecha sería el 1-12-2025, que no está entre las opciones. La base reguladora de 2.800 € solo afecta al requisito de superar la pensión mínima.\nPregunta ANULADA en la plantilla oficial.",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E3",
+      "factIds": [
+        "E3H1"
+      ],
+      "tag": "",
+      "q": "¿Podría jubilarse Clotilde Palou el 5 de diciembre de 2024?",
+      "a": [
+        "No, no podría jubilarse, tendría que continuar trabajando 3 meses más para cumplir con los requisitos mínimos exigidos.",
+        "No, no podría jubilarse, tendría que continuar trabajando 6 meses más para cumplir con los requisitos mínimos exigidos.",
+        "Sí, porque ya cumplía los requisitos mínimos de acceso a la jubilación desde el 5 de diciembre de 2023.",
+        "Sí, podría jubilarse en esa fecha, 5 de diciembre de 2024."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 235 LGSS: «A efectos de las pensiones contributivas de jubilación y de incapacidad permanente, se computarán a favor de la trabajadora solicitante de la pensión un total de ciento doce días completos de cotización por cada parto de un solo hijo y de catorce días más por cada hijo a partir del segundo, este incluido, si el parto fuera múltiple, salvo que, por ser trabajadora o funcionaria en el momento del parto, se hubiera cotizado durante la totalidad de las dieciséis semanas o durante el tiempo que corresponda si el parto fuese múltiple.»\nart. 205.1.b LGSS: «b) Tener cubierto un período mínimo de cotización de quince años, de los cuales al menos dos deberán estar comprendidos dentro de los quince años inmediatamente anteriores al momento de causar el derecho. A efectos del cómputo de los años cotizados no se tendrá en cuenta la parte proporcional correspondiente a las pagas extraordinarias.»\n\u003cb>Con los días asimilados por parto supera los quince años: sí puede jubilarse.\u003c/b>",
+      "tip": "Clotilde cumple 67 años el 5-12-2024 y tiene 14 años y 6 meses cotizados.\nElena y Andrea nacieron entre 1996 y 1997, cuando no trabajaba: son dos partos distintos, 112 días por cada uno = 224 días (más de 7 meses).\nTomás nació estando ella trabajando: no suma si cotizó el descanso completo.\n14 años y 6 meses + 224 días = algo más de 15 años. Cumple la carencia genérica y, con 10 años en la empresa, la específica de 2 años en los últimos 15. Puede jubilarse el 5-12-2024.",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E4",
+      "factIds": [
+        "E4H1"
+      ],
+      "tag": "",
+      "q": "¿A partir de qué fecha Damián Jordá cumpliría con los requisitos de edad mínima de acceso y años de cotización necesarios para el acceso a la jubilación parcial, suponiendo que la empresa cumple con las condiciones que le corresponderían?",
+      "a": [
+        "A partir del 15 de junio de 2024.",
+        "A partir del 15 de diciembre de 2024.",
+        "A partir del 15 de junio 2025.",
+        "A partir del 15 de diciembre de 2025."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "⚠ PREGUNTA DUDOSA: el enunciado transcrito dice qué día cumplió años Damián, pero no cuántos, así que la edad no se puede comprobar. La respuesta es la de la plantilla definitiva.\nart. 215.2 LGSS (redacción vigente en la fecha del examen): «a) Tener cumplida en la fecha del hecho causante una edad de sesenta y cinco años, o de sesenta y tres cuando se acrediten treinta y seis años y seis meses de cotización, sin que, a tales efectos, se tengan en cuenta las bonificaciones o anticipaciones de la edad de jubilación que pudieran ser de aplicación al interesado.\nd) Acreditar un período de cotización de treinta y tres años en la fecha del hecho causante de la jubilación parcial, sin que a estos efectos se tenga en cuenta la parte proporcional correspondiente por pagas extraordinarias. A estos exclusivos efectos, sólo se computará el período de prestación del servicio militar obligatorio o de la prestación social sustitutoria, o del servicio social femenino obligatorio, con el límite máximo de un año.\nEn el supuesto de personas con discapacidad en grado igual o superior al 33 por ciento, el período de cotización exigido será de veinticinco años.»\n\u003cb>Con una discapacidad del 33 % se exigen 25 años cotizados, que acredita el 15 de diciembre de 2024.\u003c/b>\n⚠ Cambio normativo: el RDL 11/2024 reformó la jubilación parcial con efectos de 1-4-2025.",
+      "tip": "Tiene 25 años cotizados a 15-12-2024 y una discapacidad del 33 %: no se le piden 33 años, sino 25. Antes de esa fecha no llega a los 25; desde ella, sí. Por eso no sirve el 15-6-2024, aunque ya hubiera cumplido la edad.",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E4",
+      "factIds": [
+        "E4H1"
+      ],
+      "tag": "",
+      "q": "¿Qué antigüedad mínima deberá acreditar en la empresa Damián Jordá para poder acogerse a la jubilación parcial?",
+      "a": [
+        "4 años de antigüedad.",
+        "6 años de antigüedad acumulados con la empresa con anterioridad a la fecha de acceso a la jubilación parcial.",
+        "6 años de antigüedad inmediatamente anteriores a la fecha de la jubilación parcial.",
+        "No se requiere antigüedad como requisito para acceder a esta modalidad de jubilación."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 215.2.b LGSS: «b) Acreditar un período de antigüedad en la empresa de, al menos, seis años inmediatamente anteriores a la fecha de la jubilación parcial. A tal efecto se computará la antigüedad acreditada en la empresa anterior si ha mediado una sucesión de empresa en los términos previstos en el artículo 44 del texto refundido de la Ley del Estatuto de los Trabajadores, o en empresas pertenecientes al mismo grupo.»\nEn la fecha del examen la regla de los seis años «inmediatamente anteriores» era la misma.\n\u003cb>Seis años inmediatamente anteriores a la jubilación parcial.\u003c/b>",
+      "tip": "Damián está en la empresa desde el año 2000, por lo que cumple de sobra. Se pregunta solo por la antigüedad mínima. Hablar de años «acumulados» no vale: la ley pide que sean los inmediatamente anteriores.",
+      "tema": "S10"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E5",
+      "factIds": [
+        "E5H1"
+      ],
+      "tag": "",
+      "q": "La diligencia de embargo del local, debió de ser notificada a:",
+      "a": [
+        "Exclusivamente a la empresa \"Señor de La Lage, S.L.\".",
+        "Únicamente a la entidad financiera que tenía inscrita la hipoteca.",
+        "A la empresa \"Señor de La Lage, S.L.\", de forma obligatoria, y a criterio del recaudador ejecutivo a la entidad financiera a cuyo favor está inscrita la hipoteca.",
+        "Obligatoriamente a la empresa \"Señor de La Lage, S.L.\" y a la entidad financiera a cuyo favor está inscrita la hipoteca."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 103.2 RD 1415/2004: «2. El embargo de bienes inmuebles se notificará al deudor, a su cónyuge, a los terceros poseedores, a los acreedores hipotecarios y a los anotantes anteriores. En dicho acto se requerirá al deudor la entrega de los títulos de propiedad a efectos de la valoración y, en su caso, inmatriculación o inscripción de la finca embargada.»\n\u003cb>Hay que notificar al deudor y también al acreedor hipotecario.\u003c/b>",
+      "tip": "Se embarga un local de la empresa (deudora) hipotecado a favor de una entidad financiera. La diligencia se notifica al deudor y, además, a los acreedores hipotecarios: es obligatorio notificar a la empresa y a la entidad financiera.",
+      "tema": "S6"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E6",
+      "factIds": [
+        "E6H1"
+      ],
+      "tag": "",
+      "q": "La solicitud de alta en la Seguridad Social del trabajador Maximiliano Rubín deberá realizarse por la empresa \"Señor de La Lage, S.L.\":",
+      "a": [
+        "Desde el día 3 de octubre, hasta el día 9 de octubre de 2024.",
+        "Desde el día 4 de agosto, hasta el día 2 de octubre de 2024.",
+        "Desde el día 1 de octubre, hasta el día 4 de octubre de 2024.",
+        "Desde el día 4 de agosto, hasta el día 9 de octubre de 2024."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 32.3 RD 84/1996: «1.º Las solicitudes de alta deberán presentarse por los sujetos obligados con carácter previo al comienzo de la prestación de servicios por el trabajador, sin que en ningún caso puedan serlo antes de los 60 días naturales anteriores al previsto para el inicio de aquella.»\n\u003cb>El alta es siempre previa: del 4 de agosto al 2 de octubre de 2024.\u003c/b>",
+      "tip": "Inicio previsto: 3-10-2024. El alta debe pedirse antes de empezar y no antes de los 60 días naturales anteriores: desde el 4-8-2024 hasta el 2-10-2024.",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E6",
+      "factIds": [
+        "E6H1"
+      ],
+      "tag": "",
+      "q": "Según las retribuciones de Maximiliano Rubín, indique el importe de la base de cotización mensual, considerando que hubiera estado durante todo el año 2024 en la empresa:",
+      "a": [
+        "1.200 euros.",
+        "1.300 euros.",
+        "1.400 euros.",
+        "1.500 euros."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 147.1 LGSS: «1. La base de cotización para todas las contingencias y situaciones amparadas por la acción protectora del Régimen General, incluidas las de accidente de trabajo y enfermedad profesional, estará constituida por la remuneración total, cualquiera que sea su forma o denominación, tanto en metálico como en especie, que con carácter mensual tenga derecho a percibir el trabajador o asimilado, o la que efectivamente perciba de ser esta superior, por razón del trabajo que realice por cuenta ajena.\nLas percepciones de vencimiento superior al mensual se prorratearán a lo largo de los doce meses del año.»\n\u003cb>1.400 € de salario prorrateado + 100 € de productividad = 1.500 €.\u003c/b>",
+      "tip": "Salario: 1.200 € × 14 pagas = 16.800 € al año; prorrateado en 12 meses: 1.400 €.\nProductividad fija mensual: 100 €. Es remuneración y cotiza (no está entre las exclusiones del art. 147.2).\nBase mensual: 1.400 + 100 = 1.500 €.",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E7",
+      "factIds": [
+        "E7H1"
+      ],
+      "tag": "",
+      "q": "Cuando el trabajador Maximiliano Rubín es trasladado por la empresa a Ciudad del Cabo (Sudáfrica) ¿en qué situación queda a efectos de la Seguridad Social española?:",
+      "a": [
+        "Asimilada al alta.",
+        "Alta de pleno derecho.",
+        "Baja.",
+        "Baja temporal."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 36.1 RD 84/1996: son situaciones asimiladas a la de alta, entre otras: «5.º El traslado del trabajador por la empresa fuera del territorio nacional.»\n\u003cb>El trasladado por su empresa al extranjero queda en situación asimilada al alta.\u003c/b>",
+      "tip": "Ciudad del Cabo está fuera del territorio nacional y el traslado lo decide la empresa: no causa baja ni sigue en alta ordinaria, sino en situación asimilada a la de alta. El enunciado no da más datos sobre el desplazamiento.",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E8",
+      "factIds": [
+        "E8H1"
+      ],
+      "tag": "",
+      "q": "En relación con el cálculo de las cuotas del mes de septiembre de 2024, solicitada por la empresa \"Señor de La Lage, S.L.\" el día 20 de octubre de 2024, indique, según el art. 18 del Reglamento General sobre Cotización y Liquidación de otros Derechos de la Seguridad Social, aprobado por Real Decreto 2064/1995, de 22 de diciembre ¿hasta qué fecha puede comunicar nuevamente los datos que permitan efectuar la liquidación?:",
+      "a": [
+        "31 de octubre de 2024.",
+        "En el plazo de 48 horas siguientes a la comunicación de la Tesorería General de la Seguridad Social.",
+        "30 de octubre de 2024.",
+        "27 de octubre de 2024."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 18.2.e RD 2064/1995: «e) Si la liquidación no pudiera realizarse porque los datos fueran insuficientes o no resultaran conformes con la normativa sobre cotización y recaudación de la Seguridad Social, la Tesorería General, en un plazo máximo de 48 horas a contar desde la aportación de aquellos, informará al sujeto responsable sobre la causa que impide su cálculo, debiendo este solventarla y, en su caso, comunicar nuevamente los datos que permitan practicar la liquidación, hasta el penúltimo día natural del plazo reglamentario de ingreso, para su pago dentro de dicho plazo.»\n\u003cb>Hasta el penúltimo día natural del plazo: 30 de octubre de 2024.\u003c/b>",
+      "tip": "Cuotas de septiembre de 2024: plazo reglamentario de ingreso, octubre.\nSolicitud el 20-10 y aviso de la TGSS el 21-10: la empresa puede volver a comunicar los datos hasta el penúltimo día natural de octubre, el 30-10-2024.\nLas 48 horas son el plazo de la TGSS para informar, no el de la empresa.",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E8",
+      "factIds": [
+        "E8H1"
+      ],
+      "tag": "",
+      "q": "Indique, en relación con la providencia de apremio notificada el día 11 de enero de 2023, si la actuación de la Tesorería General de la Seguridad Social es correcta ante la ausencia de reclamación previa de la deuda:",
+      "a": [
+        "Es necesaria siempre la previa reclamación de la deuda.",
+        "Es correcta, porque se trata de cuotas y demás conceptos de recaudación conjunta correspondientes a una liquidación practicada en plazo reglamentario.",
+        "Es correcta, porque la Tesorería General de la Seguridad Social no está obligada en ningún caso a reclamar previamente la deuda.",
+        "No es correcta, porque en supuesto de cuotas y demás conceptos de recaudación conjunta siempre es necesaria la reclamación previa de la deuda."
+      ],
+      "c": 1,
+      "correctas": [
+        1
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 85.1 RD 1415/2004\nSe dicta providencia de apremio sin previa reclamación de deuda:\n«a) Falta de ingreso de la totalidad o de alguna de las aportaciones que integran la cuota, respecto de trabajadores dados de alta e incluidos en las liquidaciones transmitidas o en los documentos de cotización presentados dentro de plazo, de aplicarse el sistema de autoliquidación de cuotas, o en las liquidaciones practicadas por la Tesorería General de la Seguridad Social dentro de plazo, de aplicarse el sistema de liquidación directa de cuotas, cuando la deuda estuviese correctamente calculada.»\n\u003cb>La actuación es correcta: liquidación practicada dentro de plazo y no ingresada\u003c/b>.",
+      "tip": "Las cuotas de octubre de 2022 se calcularon por liquidación directa dentro del plazo reglamentario y no se ingresaron. Es el supuesto de la letra a): se pasa directamente a la providencia de apremio, notificada el 11-1-2023. No es cierto que siempre haga falta reclamación previa ni que nunca sea exigible.",
+      "tema": "S6"
+    },
+    {
+      "bloqueId": "B3",
+      "statementId": "E9",
+      "factIds": [
+        "E9H1"
+      ],
+      "tag": "ANULADA",
+      "q": "ANULADA. Según el art. 20.1 del texto refundido de la Ley General de la Seguridad Social, aprobado por Real Decreto Legislativo 8/2015, de 30 de octubre, al perfeccionarse el contrato con Guillermina Pacheco el día 4 de noviembre de 2024, se podrán obtener las bonificaciones establecidas:",
+      "a": [
+        "No, porque la empresa no se encuentra al corriente en el cumplimiento de sus obligaciones con la Seguridad Social en relación al ingreso por cuotas y conceptos de recaudación conjunta, así como respecto de cualquier otro recurso de la Seguridad Social que sea objeto de la gestión recaudatoria de la Seguridad Social, en la fecha de su concesión.",
+        "Sí, porque no se encuentra al corriente en el cumplimiento de las obligaciones de Seguridad Social, pero la deuda existente es de pequeña cuantía.",
+        "Sí, porque el contrato es bonificado y no es necesario encontrarse al corriente en el cumplimiento de las obligaciones de Seguridad Social.",
+        "Sí, porque abona la deuda dos días después y por tanto se encuentra al corriente en el cumplimiento de las obligaciones de Seguridad Social, en el plazo establecido para la comunicación de las variaciones de datos."
+      ],
+      "c": 0,
+      "correctas": [
+        0
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "⚠ PREGUNTA DUDOSA: anulada en la plantilla oficial (no consta el motivo). Se ha marcado la que mejor encaja con el art. 20.1.\nart. 20.1 LGSS: «1. Únicamente podrán obtener reducciones, bonificaciones o cualquier otro beneficio en las bases, tipos y cuotas de la Seguridad Social y por conceptos de recaudación conjunta, las empresas y demás sujetos responsables que se encuentren al corriente en el cumplimiento de sus obligaciones con la Seguridad Social en relación al ingreso por cuotas y conceptos de recaudación conjunta, así como respecto de cualquier otro recurso de la Seguridad Social que sea objeto de la gestión recaudatoria de la Seguridad Social, en la fecha de su concesión.»",
+      "tip": "La bonificación exige estar al corriente en la fecha de su concesión, también en contratos bonificados.\nEl 4-11-2024 la empresa tenía sin ingresar una diferencia de cuotas de marzo de 2024 (25 €), reclamada el 10-10 con plazo hasta el 5-11 y pagada el 6-11. Según el tenor del artículo, lo coherente es negar la bonificación. Si una deuda dentro del plazo de la reclamación permite considerarse al corriente es discutible y no lo resuelve este precepto.\nPregunta ANULADA en la plantilla oficial.",
+      "tema": "S4"
+    },
+    {
+      "bloqueId": "B4",
+      "statementId": "R1",
+      "factIds": [
+        "R1H1"
+      ],
+      "tag": "",
+      "q": "En relación con la reclamación de deuda por diferencias en la cotización del mes marzo de 2024, recibida el día 10 de octubre de 2024, indique hasta que día deberá de hacerse efectivo el pago:",
+      "a": [
+        "10 de noviembre de 2024.",
+        "30 de noviembre de 2024.",
+        "31 de octubre de 2024.",
+        "5 de noviembre 2024."
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 33.3 LGSS\n«a) Las notificadas entre los días 1 y 15 de cada mes, desde la fecha de la notificación hasta el día 5 del mes siguiente o el inmediato hábil posterior.»\n\u003cb>El plazo acaba el 5-11-2024\u003c/b>.",
+      "tip": "Reclamación notificada el 10-10-2024 (entre los días 1 y 15): se paga hasta el día 5 del mes siguiente, el martes 5-11-2024. La empresa paga el 6-11 (fondos el 7), fuera de ese plazo.",
+      "tema": "S5"
+    },
+    {
+      "bloqueId": "B4",
+      "statementId": "R2",
+      "factIds": [
+        "R2H1"
+      ],
+      "tag": "",
+      "q": "¿Cuál es el último día que la empresa \"Señor de La Lage, S.L.\" tiene para comunicar la baja del trabajador Juan Santacruz en la Seguridad Social?",
+      "a": [
+        "El día 10 de diciembre de 2024.",
+        "El día 11 de diciembre de 2024.",
+        "El día 8 de diciembre de 2024.",
+        "El día 13 de diciembre de 2024."
+      ],
+      "c": 2,
+      "correctas": [
+        2
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 32.3 RD 84/1996 (redacción vigente en la fecha del examen)\n«2.º Las solicitudes de baja y de variaciones de datos de los trabajadores deberán presentarse dentro del plazo de los tres días naturales siguientes al del cese en el trabajo o a aquel en que la variación se produzca.»\nHoy:\n«2.º Las solicitudes de baja y de variaciones de datos de los trabajadores deberán presentarse dentro del plazo de los seis días naturales siguientes al del cese en el trabajo o a aquel en el que la variación se produzca.»\n\u003cb>En el examen: hasta el 8-12-2024\u003c/b>.\n⚠ Cambio normativo: desde el 1-8-2026 el plazo de baja es de seis días naturales.",
+      "tip": "Cese el 5-12-2024. Con la norma del examen, tres días naturales: 6, 7 y 8 de diciembre. Aunque el 8 es domingo y festivo, los días son naturales.\nCon la norma actual serían seis: hasta el 11-12.",
+      "tema": "S3"
+    },
+    {
+      "bloqueId": "B4",
+      "statementId": "R3",
+      "factIds": [
+        "R3H1"
+      ],
+      "tag": "",
+      "q": "La base de cotización por contingencias comunes ¿de qué mes se toma para calcular la base reguladora de la prestación por nacimiento y cuidado de menor de la trabajadora Carolina Martos?",
+      "a": [
+        "Agosto",
+        "Septiembre",
+        "Julio",
+        "Junio"
+      ],
+      "c": 3,
+      "correctas": [
+        3
+      ],
+      "multiple": false,
+      "respuestas": 4,
+      "law": "art. 179.1 LGSS\n«1. La prestación económica por nacimiento y cuidado de menor consistirá en un subsidio equivalente al 100 por ciento de la base reguladora correspondiente. A tales efectos, con carácter general, la base reguladora será la base de cotización por contingencias comunes del mes inmediatamente anterior al mes previo al del hecho causante, dividida entre el número de días a que dicha cotización se refiera.»\n\u003cb>Se toma la base de junio\u003c/b>.",
+      "tip": "Hecho causante: parto del 13-8-2024. El mes previo es julio y el inmediatamente anterior a él, junio. Carolina lleva dos años en la empresa, así que no se aplican las reglas de ingreso reciente (art. 179.2).",
+      "tema": "S9"
+    }
+  ]
+}
+</script>
+<script src="../js/pagina-supuesto.js"></script>
+</body>
+</html>
