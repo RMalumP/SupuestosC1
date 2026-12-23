@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="css/tema-menu.css">
     <link rel="stylesheet" href="css/subrayado.css">
 </head>
-<body>
+<body data-pagina="estudio">
 
 <div class="hero">
     <div class="hero-inner">
@@ -39,23 +39,23 @@
         Tampoco son estadísticas globales: no se mezclan con las de otras personas (la clasificación general está en «Resultados»).</span>
     </div>
 
-    <div id="estudio-sync"></div>
+    <div data-apartado="estudio:sincronizar" id="estudio-sync"></div>
 
     <!-- Las pestañas las pone app-estudio.js; cada una se abre también con su nombre en la dirección (mi-estudio.html#repasar) -->
     <div id="estudio-pestanas" class="pestanas" role="tablist" aria-label="Partes de Mi estudio"></div>
 
-    <section class="pestana" id="resumen" data-titulo="Resumen">
-        <div id="estudio-resumen" class="resumen"></div>
+    <section data-apartado="estudio:resumen" class="pestana" id="resumen" data-titulo="Resumen">
+        <div data-apartado="estudio:cifras" id="estudio-resumen" class="resumen"></div>
 
-        <div class="seccion-head"><h2>Mi evolución</h2><span class="linea"></span></div>
-        <div id="estudio-evolucion" class="supuestos-grid"></div>
+        <div class="seccion-head" data-apartado="estudio:evolucion"><h2>Mi evolución</h2><span class="linea"></span></div>
+        <div data-apartado="estudio:evolucion" id="estudio-evolucion" class="supuestos-grid"></div>
 
-        <div class="seccion-head"><h2>Copia de seguridad</h2><span class="linea"></span></div>
-        <p class="grupo-desc">Guarda en un archivo tu progreso, tus notas y todo lo de esta página. Sirve para no perderlo si se borran los datos del navegador, o para pasarlo a otro sitio sin Google.</p>
-        <div id="estudio-copia" class="estudio-copia"></div>
+        <div class="seccion-head" data-apartado="estudio:copia"><h2>Copia de seguridad</h2><span class="linea"></span></div>
+        <p class="grupo-desc" data-apartado="estudio:copia">Guarda en un archivo tu progreso, tus notas y todo lo de esta página. Sirve para no perderlo si se borran los datos del navegador, o para pasarlo a otro sitio sin Google.</p>
+        <div data-apartado="estudio:copia" id="estudio-copia" class="estudio-copia"></div>
     </section>
 
-    <section class="pestana" id="repasar" data-titulo="Repasar">
+    <section data-apartado="estudio:repasar" class="pestana" id="repasar" data-titulo="Repasar">
         <div class="seccion-head"><h2>Mis preguntas falladas</h2><span class="linea"></span></div>
         <p class="grupo-desc">Una pregunta entra aquí al fallarla y te vuelve a tocar al día siguiente. Si la aciertas, vuelve a los 3, a los 7 y a los 15 días, y después sale sola. Si la fallas, empieza otra vez.</p>
         <div id="estudio-hoy"></div>
@@ -67,22 +67,22 @@
         <div id="estudio-temas"></div>
     </section>
 
-    <section class="pestana" id="guardadas" data-titulo="Guardadas">
-        <div class="seccion-head"><h2>Favoritas ♥</h2><span class="linea"></span></div>
-        <p class="grupo-desc">Las preguntas que guardaste con el corazón de la esquina.</p>
-        <div id="estudio-favoritas"></div>
+    <section data-apartado="estudio:guardadas" class="pestana" id="guardadas" data-titulo="Guardadas">
+        <div class="seccion-head" data-apartado="estudio:favoritas"><h2>Favoritas ♥</h2><span class="linea"></span></div>
+        <p class="grupo-desc" data-apartado="estudio:favoritas">Las preguntas que guardaste con el corazón de la esquina.</p>
+        <div data-apartado="estudio:favoritas" id="estudio-favoritas"></div>
 
-        <div class="seccion-head"><h2>Marcadas (para más tarde) y notas</h2><span class="linea"></span></div>
-        <div id="estudio-marcadas"></div>
+        <div class="seccion-head" data-apartado="estudio:marcadas"><h2>Marcadas (para más tarde) y notas</h2><span class="linea"></span></div>
+        <div data-apartado="estudio:marcadas" id="estudio-marcadas"></div>
     </section>
 
-    <section class="pestana" id="subrayados" data-titulo="Subrayados">
+    <section data-apartado="estudio:subrayados" class="pestana" id="subrayados" data-titulo="Subrayados">
         <div class="seccion-head"><h2>Mis subrayados</h2><span class="linea"></span></div>
         <p class="grupo-desc">Lo que has subrayado en los supuestos y en tus preguntas guardadas. También puedes subrayar aquí: selecciona un trozo de texto y elige un color.</p>
         <div id="estudio-subrayados"></div>
     </section>
 
-    <section class="pestana" id="impugnaciones" data-titulo="Impugnaciones">
+    <section data-apartado="estudio:impugnaciones" class="pestana" id="impugnaciones" data-titulo="Impugnaciones">
         <div class="seccion-head"><h2>Mis impugnaciones</h2><span class="linea"></span></div>
         <p class="grupo-desc">Las que has enviado desde un supuesto. Cuando se resuelvan verás aquí la respuesta. <a href="impugnaciones/impugnaciones.html">Ver todas las impugnaciones y el foro →</a></p>
         <div id="estudio-impugnaciones"></div>
@@ -94,6 +94,7 @@
 </div>
 
 <script src="datos/supuestos-datos.js"></script>
+<script src="js/apartados.js"></script>
 <script src="js/app-menu.js" defer></script>
 <script src="config/sync-config.js"></script>
 <script src="config/impugnaciones-config.js"></script>

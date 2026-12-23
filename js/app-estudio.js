@@ -229,7 +229,7 @@
 
     /* ── Pestañas ── */
     var paneles = Array.prototype.slice.call(document.querySelectorAll('.pestana')), barra = $('estudio-pestanas'), P = S.practica;
-    paneles = paneles.filter(function (p) { if (p.hasAttribute('data-oculta') && !(P && P.temasVisibles)) { p.hidden = true; return false; } return true; });
+    paneles = paneles.filter(function (p) { if (p.classList.contains('apartado-oculto') || p.hasAttribute('data-oculta') && !(P && P.temasVisibles)) { p.hidden = true; return false; } return true; });
     var botones = paneles.map(function (p) {
         var b = el('button', null, p.dataset.titulo); b.type = 'button'; b.id = 'pest-' + p.id;
         b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', p.id); b.appendChild(el('span', 'cuenta'));
@@ -241,7 +241,8 @@
         e.preventDefault(); var b = botones[(i + d + botones.length) % botones.length]; b.click(); b.focus();
     });
     function abrir(id) {
-        if (!paneles.some(function (p) { return p.id === id; })) id = 'resumen';
+        if (!paneles.some(function (p) { return p.id === id; })) id = paneles.length && paneles[0].id;
+        if (!id) return;
         paneles.forEach(function (p, i) { var si = p.id === id; p.hidden = !si; botones[i].setAttribute('aria-selected', String(si)); botones[i].tabIndex = si ? 0 : -1; });
         var b = botones[paneles.map(function (p) { return p.id; }).indexOf(id)]; barra.scrollLeft = b.offsetLeft - (barra.clientWidth - b.offsetWidth) / 2;
         if (id === 'temas') pintarTemas();

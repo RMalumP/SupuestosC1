@@ -457,6 +457,28 @@ class Novedades(unittest.TestCase):
         self.assertEqual((nd.leer_a_mano(r["texto"]), len(ne.leer_texto(r["texto"])[1]), r["choques"]), ({**uno, **dos}, len(normas) - 1, []))
 
 
+class Apartados(unittest.TestCase):
+    def test_ocultar_anadir_y_dejarlo_como_estaba(self):
+        ruta = COPIA / "datos" / "supuestos-datos.js"
+        antes = ruta.read_bytes()
+        try:
+            r = llamar("apartados_cambiar", operacion="ocultar", ident="estudio:copia", oculto=True)
+            self.assertEqual(list(r["cambios"]), ["datos/supuestos-datos.js"])
+            campos = {"sitio": "practicar:final", "titulo": "Trucos", "texto": "Uno", "enlace": "", "boton": "", "letra": "", "seccion": ""}
+            self.assertIn("https://", fallo("apartados_cambiar", operacion="poner", campos=dict(campos, enlace="javascript:x"), ident=None))
+            r = llamar("apartados_cambiar", operacion="poner", campos=campos, ident=None)
+            self.assertEqual((r["id"], r["paginas"][2]["propios"][0]["donde"]), ("trucos", "al final"))
+            llamar("menu_ocultar", archivo="supuesto_1", oculto=True)
+            llamar("menu_ocultar", archivo="supuesto_1", oculto=False)
+            self.assertEqual([x["id"] for x in llamar("apartados_leer")["paginas"][1]["fijos"] if x["oculto"]], ["estudio:copia"])
+            self.assertIn("mover más", fallo("apartados_cambiar", operacion="mover", ident="trucos", paso=1))
+            llamar("apartados_cambiar", operacion="quitar", ident="trucos")
+            llamar("apartados_cambiar", operacion="ocultar", ident="estudio:copia", oculto=False)
+            self.assertNotIn("APARTADOS", ruta.read_text(encoding="utf-8"))
+        finally:
+            ruta.write_bytes(antes)
+
+
 class Juntar(unittest.TestCase):
     """El menú cambiado a la vez en la web y en el ordenador."""
     MENU = "datos/supuestos-datos.js"

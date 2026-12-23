@@ -10,7 +10,7 @@ import { guardar, nombreDe, abrir, cuandoSale } from './archivo.js';
 import { rapido } from './aspecto.js';
 
 const DE_SUPUESTO = /^supuestos\/[^/]+\.html$/, TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
-export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio' : r === 'datos/normas-datos.js' ? 'Normas' : r === proyecto.RESPUESTAS ? 'Respuestas a impugnaciones' : r === 'datos/temas-datos.js' ? 'Temas a la vista' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
+export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio y apartados' : r === 'datos/normas-datos.js' ? 'Normas' : r === proyecto.RESPUESTAS ? 'Respuestas a impugnaciones' : r === 'datos/temas-datos.js' ? 'Temas a la vista' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
 export const cuantos = () => [...proyecto.p.locales.keys()].filter(r => proyecto.estadoDe(r) === 'pendiente').length;
 function sugerir(l) {
     const n = t => l.filter(x => x.tipo === t).length; if (l.some(x => x.ruta === proyecto.RESPUESTAS)) { const s = l.filter(x => DE_SUPUESTO.test(x.ruta)); if (l.length === 1 + s.length) return 'Contesto una impugnación' + (s.length ? ' y actualizo ' + s.map(x => x.ruta.split('/').pop()).join(', ') : ''); }

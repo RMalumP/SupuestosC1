@@ -28,5 +28,12 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const t = await pg.evaluate(async () => { const { p } = await import('/editor/js/proyecto.js'); return [...p.locales.keys()].join() + '|' + new TextDecoder().decode(p.locales.get('datos/normas-datos.js').bytes); }); await ventana(pg, 'Cerrar');
         return t.includes('"BOE-A-2099-77": {"puesta": true, "texto": "Cambia el plazo.", "oculta": true}') || t.slice(-300);
     });
+    await probar('apartados de la web: se oculta uno, se añade otro, se cambia y sale en «Publicar»', async () => {
+        await pg.click('.util >> text=Apartados de la web'); await pg.waitForSelector('.apartado-fila'); await pg.click('.apartado-fila >> text=Pestaña Guardadas'); await pg.waitForSelector('.apartado-fila.oculto.dentro >> text=Favoritas');
+        await pg.click('.apartados-web >> text=＋ Apartado propio…'); await pg.locator('dialog[open]').last().locator('select').selectOption('estudio:nueva'); const w = pg.locator('dialog[open]').last(); await w.getByLabel('Título', { exact: true }).fill('Consejos'); await w.locator('text=Añadir').click(); await w.locator('.error >> text=Escribe un texto').waitFor();
+        await w.locator('textarea').fill('Duerme bien.'); await w.locator('text=Añadir').click(); await pg.waitForSelector('.apartado-fila >> text=Consejos'); await pg.locator('.apartado-fila', { hasText: 'Consejos' }).locator('text=Editar…').click(); const e = pg.locator('dialog[open]').last(); await e.locator('textarea').fill('Descansa.'); await e.locator('text=Guardar').click(); await pg.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1);
+        const t = await pg.evaluate(async () => { const { p } = await import('/editor/js/proyecto.js'); return new TextDecoder().decode(p.locales.get('datos/supuestos-datos.js').bytes); }); await ventana(pg, 'Cerrar');
+        return (t.includes('G.SUPC1_APARTADOS = {"ocultos": ["estudio:guardadas"]') && t.includes('{"id": "consejos", "sitio": "estudio:nueva", "titulo": "Consejos", "texto": "Descansa."}')) || t.slice(0, 4000);
+    });
     ver('sin errores de JavaScript', !pg.errores.filter(e => !/status of (4|50)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores); await m.ctx.close();
 };

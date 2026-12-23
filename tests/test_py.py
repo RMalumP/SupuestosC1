@@ -1348,5 +1348,64 @@ class NovedadesDelBoe(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class ApartadosDeLaWeb(unittest.TestCase):
+    def setUp(self):
+        import apartados_datos
+        self.a = apartados_datos
+        self.t = self.a.escribir((RAIZ / "datos" / "supuestos-datos.js").read_text(encoding="utf-8"), {"ocultos": [], "propios": []})
+        self.campos = {"sitio": "estudio:nueva", "titulo": "Consejos </script>", "texto": "Uno.\n\nDos.", "enlace": "practicar.html#hoy", "boton": "Ir"}
+
+    def test_cada_apartado_esta_en_su_pagina_y_al_reves(self):
+        for _p, _n, archivo, fijos in self.a.PAGINAS:
+            html = (RAIZ / archivo).read_text(encoding="utf-8")
+            self.assertEqual(set(re.findall(r'data-apartado="([^"]+)"', html)), {i for i, _t, _d in fijos}, archivo)
+            self.assertIn("js/apartados.js", html)
+            self.assertIn('data-pagina="%s"' % _p, html)
+        for sitio, _n in self.a.SITIOS:
+            pagina, donde = sitio.split(":")
+            html = (RAIZ / next(f for p, _n, f, _l in self.a.PAGINAS if p == pagina)).read_text(encoding="utf-8")
+            if donde != "nueva":
+                self.assertIn('id="%s"' % donde if pagina == "estudio" else 'data-sitio="%s"' % sitio, html)
+
+    def test_ida_y_vuelta_sin_tocar_el_menu(self):
+        d = {"ocultos": [], "propios": []}
+        self.a.ocultar(d, "estudio:copia", True)
+        self.a.ocultar(d, "portada:guia", True)
+        uno = self.a.poner(d, self.campos)
+        self.assertEqual((d["ocultos"], uno, self.a.poner(d, self.campos)), (["portada:guia", "estudio:copia"], "consejos-script", "consejos-script-2"))
+        self.a.ocultar(d, "propio:" + uno, True)
+        t = self.a.escribir(self.t, d)
+        self.assertEqual(self.a.leer(t), d)
+        self.assertEqual(self.a.escribir(t, d), t)
+        self.assertEqual(menu_datos.leer(t), menu_datos.leer(self.t))
+        self.assertEqual(self.a.leer(menu_datos.escribir_texto(t, menu_datos.leer(t))), d)             # guardar el menú no se los lleva
+        self.a.poner(d, dict(self.campos, titulo="Otro"), uno)
+        self.assertEqual((d["propios"][0]["titulo"], d["propios"][0]["oculto"]), ("Otro", True))
+        self.assertTrue(self.a.mover(d, uno, 1))
+        self.assertFalse(self.a.mover(d, uno, 1))
+        self.assertEqual(self.a.escribir(t, {"ocultos": [], "propios": []}), self.t)
+
+    def test_lo_que_no_se_puede(self):
+        d = {"ocultos": [], "propios": []}
+        for mal in ({"enlace": "javascript:alert(1)"}, {"enlace": "//otra.com"}, {"enlace": "data:text/html,x"}, {"titulo": " "}, {"texto": "", "enlace": ""}, {"sitio": "estudio:nada"}, {"sitio": "portada:nueva"}):
+            with self.assertRaises(ValueError, msg=mal):
+                self.a.poner(d, dict(self.campos, **mal))
+        self.assertEqual(self.a.enlace_bueno("www.boe.es/buscar"), "https://www.boe.es/buscar")
+        self.assertEqual(self.a.enlace_bueno("impugnaciones/impugnaciones.html#foro"), "impugnaciones/impugnaciones.html#foro")
+        with self.assertRaises(ValueError):
+            self.a.ocultar(d, "estudio:nada", True)
+
+    def test_juntar_lo_de_dos_sitios(self):
+        import fusionar
+        def con(ocultos, *titulos):
+            d = {"ocultos": ocultos, "propios": []}
+            for x in titulos:
+                self.a.poner(d, dict(self.campos, titulo=x))
+            return self.a.escribir(self.t, d)
+        t, choques = fusionar.menus(con(["portada:guia"], "Base"), con(["portada:guia", "estudio:copia"], "Base", "Suyo"), con([], "Base", "Mio"))
+        d = self.a.leer(t)
+        self.assertEqual((d["ocultos"], {x["id"] for x in d["propios"]}, choques), (["estudio:copia"], {"base", "suyo", "mio"}, []))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

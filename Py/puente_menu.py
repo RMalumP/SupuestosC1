@@ -2,11 +2,12 @@
 """
 PUENTE CON EL EDITOR WEB: LO QUE ES DE TODO EL PROYECTO  (sin ventana)
 ══════════════════════════════════════════════════════════════════════
-Menú de inicio, normas que se enlazan al BOE, novedades legislativas, borrar un supuesto y juntar los cambios hechos en
+Menú de inicio, apartados de la web, normas que se enlazan al BOE, novedades legislativas, borrar un supuesto y juntar los cambios hechos en
 dos sitios. Funciona como puente_web.py: cada función «publica» se pide desde JavaScript.
 """
 import shutil
 
+import apartados_datos
 import datos_html as dh
 import estructura
 import fusionar
@@ -15,6 +16,7 @@ import menu_datos as md
 import normas_enlaces
 import novedades_datos as nd
 import respuestas_datos
+from archivos import escribir_seguro
 from puente_web import RAIZ, _con_cambios, _en_proyecto, _menu, foto, huella, publica
 
 NORMAS = "datos/normas-datos.js"
@@ -209,6 +211,30 @@ def menu_restaurar(archivo, original):
     if md.escribir_texto(texto, menu) != texto:
         dh.escribir_menu(ruta, texto, menu)
     return _con_cambios(antes, {})
+
+
+# ── apartados de la web ─────────────────────────────────────────────
+@publica
+def apartados_leer():
+    return apartados_datos.vista(apartados_datos.leer((RAIZ / dh.ARCHIVO_MENU).read_text(encoding="utf-8")))
+
+
+@publica
+def apartados_cambiar(operacion, **args):
+    """ocultar(ident, oculto) · poner(campos, ident) · quitar(ident) · mover(ident, paso)"""
+    if operacion not in ("ocultar", "poner", "quitar", "mover"):
+        raise ValueError("No existe la operación «%s»." % operacion)
+    antes, ruta = foto(), RAIZ / dh.ARCHIVO_MENU
+    texto = ruta.read_text(encoding="utf-8")
+    datos = apartados_datos.leer(texto)
+    try:
+        r = getattr(apartados_datos, operacion)(datos, **args)
+    except ValueError as err:
+        raise estructura.NoSePuede(str(err)) from err
+    if r is False:
+        raise estructura.NoSePuede("Ya no se puede mover más.")
+    escribir_seguro(ruta, apartados_datos.escribir(texto, datos))
+    return _con_cambios(antes, dict(apartados_datos.vista(datos), id=r if operacion == "poner" else None))
 
 
 # ── borrar un supuesto del todo ─────────────────────────────────────

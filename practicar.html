@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="css/pagina-estudio.css">
     <link rel="stylesheet" href="css/tema-menu.css">
 </head>
-<body>
+<body data-pagina="practicar">
 
 <div class="hero">
     <div class="hero-inner">
@@ -31,12 +31,12 @@
 <div class="container">
     <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
 
-    <section id="hoy">
+    <section data-apartado="practicar:hoy" id="hoy">
         <div class="seccion-head"><h2>Repaso de hoy</h2><span class="linea"></span></div>
         <div id="practicar-hoy"></div>
     </section>
 
-    <section id="articulo">
+    <section data-apartado="practicar:articulo" id="articulo">
         <div class="seccion-head"><h2>Por artículo</h2><span class="linea"></span></div>
         <p class="grupo-desc">Todas las preguntas que citan un artículo, estén en el supuesto que estén.</p>
         <form id="art-form" class="art-form" role="search">
@@ -53,10 +53,11 @@
         <form id="sim-form" class="sim-form"></form>
     </section>
 
-    <footer>LO QUE PRACTICAS SE GUARDA EN ESTE NAVEGADOR</footer>
+    <footer data-sitio="practicar:final">LO QUE PRACTICAS SE GUARDA EN ESTE NAVEGADOR</footer>
 </div>
 
 <script src="datos/supuestos-datos.js"></script>
+<script src="js/apartados.js"></script>
 <script src="datos/normas-datos.js"></script>
 <script src="datos/temas-datos.js"></script>
 <script src="js/app-menu.js" defer></script>

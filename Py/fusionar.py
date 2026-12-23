@@ -9,6 +9,7 @@ Se comparan las dos versiones con la de partida: lo que solo ha cambiado una se 
 dos han cambiado lo mismo de forma distinta gana la mía («mio») y se dice en la lista de choques.
 Lo usa el editor de la web. Sin dependencias.
 """
+import apartados_datos
 import normas_enlaces
 import novedades_datos
 import menu_datos
@@ -91,7 +92,11 @@ def menus(base, suyo, mio):
     for f in fichas:
         donde = "examenes" if f.get("seccion") == "examenes" else "%s/%s" % (f.get("seccion"), f.get("grupo"))
         menu_datos.lista_de(menu, donde).append({k: v for k, v in f.items() if k not in ("seccion", "grupo")})
-    return menu_datos.escribir_texto(suyo, menu), choques
+    tres = [apartados_datos.leer(t) for t in (base, suyo, mio)]
+    ocultos, _ = listas(*[[{"id": i} for i in a["ocultos"]] for a in tres], "id")
+    propios, otros = listas(*[a["propios"] for a in tres], "id", lambda f: "el apartado «%s»" % f["titulo"])
+    apartados = {"ocultos": [f["id"] for f in ocultos], "propios": propios}
+    return apartados_datos.escribir(menu_datos.escribir_texto(suyo, menu), apartados), choques + [c for c in otros if c != "el orden"]
 
 
 def normas(base, suyo, mio):
