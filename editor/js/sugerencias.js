@@ -1,4 +1,4 @@
-/* SUGERENCIAS · lo que manda la gente desde el formulario de Google de la tarjeta «Sugerencias y fallos» (pestaña «Sugerencias» de la hoja de resultados).
+/* SUGERENCIAS · lo que manda la gente desde la página «Sugerencias y fallos» (sugerencias.html) (pestaña «Sugerencias» de la hoja de resultados).
    Se leen directamente de la hoja; el estado (nueva, vista, hecha, descartada) y la nota se guardan solo en este navegador. */
 import { h, ventana, vaciar, boton, desplegable, pedir, avisar, ocupado, resumen, prefs } from './ui.js';
 import { lista } from './lista.js';

@@ -21,6 +21,8 @@ const PRECACHE_BASE = [
   "js/app-impugnaciones.js",
   "js/impug-hoja.js",
   "config/impugnaciones-config.js",
+  "config/sugerencias-config.js",
+  "sugerencias.html",
   "impugnaciones/impugnaciones.html",
   "css/pagina-impugnaciones.css",
   "js/app-uso.js",
