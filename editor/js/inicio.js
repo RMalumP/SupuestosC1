@@ -11,6 +11,7 @@ import { menuInicio } from './menu-inicio.js';
 import * as py from './py.js';
 import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
+import { sugerencias } from './sugerencias.js';
 import { editores, miClave } from './cuentas.js';
 import { leyes } from './leyes.js';
 import { novedades } from './novedades.js';
@@ -35,7 +36,7 @@ async function avisoAtrasadas(sitio) {
 /* Lo que es de toda la web: [nombre, qué es, abrir]. También sale en «Buscar una orden» (principal.js).
    ir: {pregunta(n), sitio(rutaDelSupuesto, sitio), lista()} */
 export const deLaWeb = ir => [
-    ['Pendiente', 'Lo que hay que mirar en todos', () => pendiente.ventanaPendiente(ir.sitio, () => impugnaciones(ir.pregunta))], ['Calendario', 'Lo publicado y lo que saldrá solo', calendario], ['Banco de preguntas', 'Todas, para montar supuestos nuevos', () => banco(ir.lista)], ['Temas de las preguntas', 'Ponerlos, y encender lo que va por temas', temasDePreguntas],
+    ['Pendiente', 'Lo que hay que mirar en todos', () => pendiente.ventanaPendiente(ir.sitio, () => impugnaciones(ir.pregunta))], ['Calendario', 'Lo publicado y lo que saldrá solo', calendario], ['Sugerencias', 'Ideas y fallos que manda la gente', sugerencias], ['Banco de preguntas', 'Todas, para montar supuestos nuevos', () => banco(ir.lista)], ['Temas de las preguntas', 'Ponerlos, y encender lo que va por temas', temasDePreguntas],
     ['Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio], ['Apartados de la web', 'Qué se ve en Mi estudio y demás, y apartados propios', apartados], ['Normas', 'Enlaces al BOE y leyes que han cambiado', () => normas.enVentana(null, () => leyes(ir.sitio))], ['Novedades legislativas', 'Lo que ha cambiado en el BOE, como sale en la web', novedades], ['Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)],
     api.quien().maestra && ['Direcciones de prueba', 'La web con cosas que aún no se ven, con PIN o sin él', pruebas],
     api.quien().maestra ? ['Editores', 'Cuentas, lo que te mandan y qué ha tocado cada uno', () => editores(ir.sitio)] : ['Cambiar mi contraseña', api.quien().nombre || 'La tuya de este editor', miClave]].filter(Boolean);

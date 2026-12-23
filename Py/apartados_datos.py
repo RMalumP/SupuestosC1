@@ -27,7 +27,8 @@ PAGINAS = [
         ("portada:impugnaciones", "Impugnaciones y foro", None),
         ("portada:novedades", "Novedades legislativas", None),
         ("portada:calculadora", "Calculadora básica", None),
-        ("portada:plazos", "Calculadora de plazos", None)]),
+        ("portada:plazos", "Calculadora de plazos", None),
+        ("portada:sugerencias", "Sugerencias y fallos", None)]),
     ("estudio", "Mi estudio", "mi-estudio.html", [
         ("estudio:sincronizar", "Guardar en Google Drive", None),
         ("estudio:resumen", "Pestaña Resumen", None),
