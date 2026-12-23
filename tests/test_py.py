@@ -1230,15 +1230,16 @@ class NovedadesDelBoe(unittest.TestCase):
         import datetime
         import novedades_boe
         self.nb, self.hoy, self.pedidas, self.caidas = novedades_boe, datetime.date(2026, 12, 23), [], ()
+        self.sumarios = {}                       # AAAAMMDD → {sección: [códigos]}
         self.docs = {"BOE-A-2026-24700": ("Real Decreto-ley 42/2026, de 24 de noviembre, de prueba", "20261125", ""),
-                     "BOE-A-2026-900": ("Resolución de prueba", "20260115", ""), "BOE-A-2025-100": ("Ley 1/2025, vieja", "20250110", ""),
+                     "BOE-A-2026-900": ("Resolución de prueba", "20260115", ""), "BOE-A-2023-100": ("Ley 1/2023, vieja", "20230110", ""),
                      "BOE-A-2026-30000": ("Orden ISM/9/2026, a mano", "20261220",
                                           '<anterior referencia="BOE-A-2015-11430" orden="1"><palabra codigo="270">MODIFICA</palabra><texto>el art. 8 del Estatuto</texto></anterior>'
                                           '<anterior referencia="BOE-A-1990-1"><palabra codigo="270">MODIFICA</palabra><texto>otra</texto></anterior>')}
         post = lambda i, rel, t: "<posterior><id_norma>%s</id_norma><relacion codigo=\"1\">%s</relacion><texto>%s</texto></posterior>" % (i, rel, t)   # noqa: E731
         self.analisis = {self.LGSS: post("BOE-A-2026-900", "SE DEJA SIN EFECTO", "la modificación del art. 5, por Resolución de 14 de enero de 2026") +
                          post("BOE-A-2026-24700", "SE MODIFICA", ", con los efectos indicados, los arts. 177 y 305 bis, por Real Decreto-ley 42/2026, de 24 de noviembre") +
-                         post("BOE-A-2025-100", "SE MODIFICA", "el art. 9") + post("BOE-A-2026-901", "SE PUBLICA Acuerdo de convalidación", "x"), self.ET_: ""}
+                         post("BOE-A-2023-100", "SE MODIFICA", "el art. 9") + post("BOE-A-2026-901", "SE PUBLICA Acuerdo de convalidación", "x"), self.ET_: ""}
         self.bloques = {self.LGSS: [("co", "", "20151031"), ("a5", "Artículo 5", "20151031"), ("a177", "Artículo 177", "20261125"), ("a305bis", "Artículo 305 bis. Título", "20261125"),
                                     ("dt-9", "Disposición transitoria novena", "20151031")], self.ET_: [("a8", "Artículo 8", "20151024")]}
 
@@ -1249,6 +1250,12 @@ class NovedadesDelBoe(unittest.TestCase):
         x = lambda t: ET.fromstring("<response><status><code>200</code></status><data>%s</data></response>" % t)   # noqa: E731
         if any(c in url for c in self.caidas):
             raise OSError("caído")
+        m = re.search(r"/boe/sumario/(\d{8})$", url)
+        if m:
+            if m[1] not in self.sumarios:
+                raise self.nb.NoEsta(url)
+            return x("<sumario><diario>%s</diario></sumario>" % "".join('<seccion codigo="%s"><departamento>%s</departamento></seccion>' % (
+                s, "".join("<item><identificador>%s</identificador></item>" % c for c in l)) for s, l in self.sumarios[m[1]].items()))
         m = re.search(r"xml\.php\?id=(.+)$", url)
         if m:
             if m[1] not in self.docs:
@@ -1280,7 +1287,7 @@ class NovedadesDelBoe(unittest.TestCase):
         r, fallos, mal = self.mirar(numeros=["RD 625/2014", "Ley 3/2015", "RD 1/1900"])
         self.assertEqual((fallos, mal), ([], 0))
         self.assertEqual(r["citadas"], {"RD 625/2014": "BOE-A-2014-7684", "Ley 3/2015": "BOE-A-2015-3444", "RD 1/1900": ""})
-        self.assertEqual(set(r["novedades"]), {"BOE-A-2026-24700", "BOE-A-2026-900"})          # ni la de hace más de un año ni la convalidación
+        self.assertEqual(set(r["novedades"]), {"BOE-A-2026-24700", "BOE-A-2026-900"})          # ni la de antes de 2024 ni la convalidación
         x = r["novedades"]["BOE-A-2026-24700"]
         self.assertEqual((x["titulo"], x["fecha"]), ("Real Decreto-ley 42/2026, de 24 de noviembre, de prueba", "20261125"))
         self.assertEqual(x["cambia"], [{"norma": self.LGSS, "sigla": "LGSS", "dice": "Se modifican, con los efectos indicados, los arts. 177 y 305 bis",
@@ -1291,9 +1298,50 @@ class NovedadesDelBoe(unittest.TestCase):
         import novedades_datos as nd
         otra, _f, _m = self.mirar(nd.leer(nd.componer(r)), numeros=["RD 625/2014", "Ley 3/2015", "RD 1/1900"])
         self.assertEqual(otra, r)
-        self.assertFalse([u for u in self.pedidas if "bloque" in u or "?query" in u or "xml.php" in u and "2025-100" not in u], self.pedidas)
+        self.assertFalse([u for u in self.pedidas if "bloque" in u or "?query" in u or "xml.php" in u and "2023-100" not in u], self.pedidas)
         self.assertFalse(self.nb.hay_que_escribir(r, otra))
         self.assertTrue(self.nb.hay_que_escribir(dict(r, mirado="2026-12-10"), otra))
+
+    def test_pendiente_de_consolidar(self):
+        import datetime
+        import novedades_datos as nd
+        ant = '<anterior referencia="%s"><palabra codigo="1">%s</palabra><texto>%s</texto></anterior>'
+        self.docs.update({
+            "BOE-A-2026-30001": ("Real Decreto 50/2026, de cosas", "20261222", ant % (self.ET_, "MODIFICA", ", con efectos, el art. 8 y AÑADE el 9 de la Ley") + ant % (self.LGSS, "DE CONFORMIDAD con", "el art. 5")),
+            "BOE-A-2026-30002": ("Orden que no es disposición general", "20261222", ant % (self.ET_, "MODIFICA", "el art. 1")),
+            "BOE-A-2026-30003": ("Real Decreto 51/2026, por el que se desarrolla la Ley 1/1900 y se modifica el Reglamento aprobado por Real Decreto 625/2014", "20261223", "")})
+        self.sumarios = {"20261222": {"1": ["BOE-A-2026-30001"], "3": ["BOE-A-2026-30002"]}, "20261223": {"1": ["BOE-A-2026-30003", "BOE-A-2026-30009"]}}
+        self.analisis["BOE-A-2014-7684"] = ""
+        r, fallos, _m = self.mirar(numeros=["RD 625/2014"])
+        self.assertEqual(fallos, [])
+        self.assertEqual(r["novedades"]["BOE-A-2026-30001"]["cambia"], [{"norma": self.ET_, "sigla": "ET", "dice": "Modifica con efectos, el art. 8 y añade el 9 de la Ley", "pendiente": True, "arts": []}])
+        self.assertEqual(r["novedades"]["BOE-A-2026-30003"]["cambia"], [{"norma": "BOE-A-2014-7684", "sigla": "RD 625/2014", "pendiente": True, "arts": []}])      # solo por el título
+        self.assertNotIn("BOE-A-2026-30002", r["novedades"])
+        r = nd.leer(nd.componer(r))
+        # Días después sigue ahí, aunque ya no se mire ese sumario o el BOE no conteste
+        self.hoy = datetime.date(2027, 1, 5)
+        self.caidas = ("/boe/sumario/",)
+        otra, fallos, mal = self.mirar(r)
+        self.assertEqual((otra["novedades"]["BOE-A-2026-30001"], [f[0] for f in fallos], mal), (r["novedades"]["BOE-A-2026-30001"], ["Sumario del BOE"], 0))
+        self.assertIn("BOE-A-2026-24700", otra["novedades"])
+        # El BOE la incorpora: una más
+        self.caidas = ()
+        self.analisis[self.ET_] = "<posterior><id_norma>BOE-A-2026-30001</id_norma><relacion>SE MODIFICA</relacion><texto>el art. 8</texto></posterior>"
+        self.assertEqual(self.mirar(otra)[0]["novedades"]["BOE-A-2026-30001"]["cambia"], [{"norma": self.ET_, "sigla": "ET", "dice": "Se modifica el art. 8", "arts": []}])
+        # Y si no la incorpora nunca, al mes y medio se deja
+        self.analisis[self.ET_] = ""
+        self.hoy = datetime.date(2027, 2, 20)
+        self.assertNotIn("BOE-A-2026-30001", self.mirar(otra)[0]["novedades"])
+
+    def test_de_una_ley_solo_lo_citado(self):
+        import novedades_datos as nd
+        r, _f, _m = self.mirar(a_mano={self.LGSS: {"solo": True, "revisadas": {"a5": {"supuesto_1:x": "20260115"}}}})
+        self.assertEqual((r["solo"], nd.leer(nd.componer(r))), ([self.LGSS], r))
+        self.assertEqual(r["novedades"]["BOE-A-2026-24700"].keys(), {"titulo", "fecha", "vigor", "cambia"})
+        a_mano = {self.LGSS: {"solo": True}, "BOE-A-2026-900": {"texto": "Ojo"}}
+        self.assertEqual([x["codigo"] for x in nd.lista(r, a_mano)], ["BOE-A-2026-24700", "BOE-A-2026-900"])        # una cita algo; la otra está comentada
+        self.assertEqual([x["codigo"] for x in nd.lista(r, {self.LGSS: {"solo": True}})], ["BOE-A-2026-24700"])
+        self.assertEqual(len(nd.lista(r, {})), 2)
 
     def test_un_cambio_que_el_boe_incorpora_tarde(self):
         r, _f, _m = self.mirar()

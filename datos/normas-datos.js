@@ -72,3 +72,11 @@ window.NORMAS = [
     { siglas: ["Ley 15/2022"], boe: "BOE-A-2022-11589" },   // Ley 15/2022, igualdad de trato y no discriminación
     { siglas: ["Ley 4/2023"], boe: "BOE-A-2023-5366" }   // Ley 4/2023, igualdad de las personas trans y derechos LGTBI
 ];
+
+/* Novedades legislativas: lo puesto a mano en el editor y las preguntas ya revisadas (Py/novedades_datos.py) */
+window.NOVEDADES = {
+  "BOE-A-2006-20764": {"solo": true},
+  "BOE-A-2015-11724": {"revisadas": {"a221": {"supuesto_1:lo9ynps7r6": "20261021"}, "a61": {"supuesto_1:zio61f3piw": "20261021"}, "a169": {"supuesto_2:cjn4wk5kxi": "20261021", "supuesto_3:x1q7t70e8u": "20261021"}, "a144": {"supuesto_2I:rrydn49a44": "20261021", "supuesto_tema4:f8bki3wsl7": "20261021"}, "a172": {"supuesto_3:x1q7t70e8u": "20261021"}, "a171": {"supuesto_3:1kmmhqdtuxc": "20261021"}, "a173": {"supuesto_3:1kmmhqdtuxc": "20261021"}}},
+  "BOE-A-2015-11430": {"revisadas": {"a48": {"supuesto_2:uj7stknc5l": "20261125"}}},
+  "BOE-A-2015-11346": {"revisadas": {"a23": {"supuesto_T2:1zn6pq163p5": "20261021"}}}
+};

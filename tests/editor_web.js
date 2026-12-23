@@ -19,6 +19,14 @@ const TIPOS = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'a
 const google = crearGoogle();
 const irA = url => ({ status: 200, contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(url) + ')</script>' });      // Playwright no deja seguir un 302 inventado
 
+/* El repositorio con lo que se quiera en datos/boe-datos.js, que cambia solo cada día: una prueba no puede depender de lo que diga.
+   Con «alDia», además, todos los supuestos dicen una fecha de legislación a la que no le afecta nada */
+function proyectoCon(novedades, alDia) {
+    const archivos = archivosDelProyecto(RAIZ); archivos['datos/boe-datos.js'] = 'self.SUPC1_BOE = ' + JSON.stringify({ mirado: '2026-12-01', citadas: { 'RD 625/2014': 'BOE-A-2014-7684', 'Ley 19/2021': 'BOE-A-2021-21007', 'RD 1299/2006': 'BOE-A-2006-22169' }, novedades: novedades || {} }) + ';\n';
+    const N = 'datos/normas-datos.js'; archivos[N] = archivos[N].toString().replace(/window\.NOVEDADES = \{[\s\S]*?\n\};/, 'window.NOVEDADES = {\n  "BOE-A-2006-20764": {"solo": true}\n};');      // sin lo ya revisado de verdad
+    if (alDia) Object.keys(archivos).filter(r => /^supuestos\/[^/]+\.html$/.test(r)).forEach(r => { archivos[r] = archivos[r].toString().replace(/("ambito"\s*:\s*")(?:[^"\\]|\\.)*"/, '$1Legislación a 1 de enero de 2099"'); });
+    return crearGitHub({ archivos });
+}
 /* → {gh, env, ctx}: gh es el repositorio de mentira; env, la configuración del servidor.
    Salvo con «sinGoogle», la web ya está conectada a Drive con la cuenta de la maestra */
 async function montar(navegador, BASE, opciones) {
@@ -77,4 +85,4 @@ function ayudas(grupo, registrar) {
     const guardado = pg => pg.waitForFunction(() => /^(Guardado|●)/.test(document.getElementById('estado').textContent) && !document.title.startsWith('●'));
     return Object.assign(a, { ver, probar, doc, estado, abrir, pestana, titulo, menu, escribir, ventana, guardado });
 }
-module.exports = { montar, pagina, entrar, ayudas, datosDe, CLAVE, JEFA };
+module.exports = { montar, proyectoCon, pagina, entrar, ayudas, datosDe, CLAVE, JEFA };

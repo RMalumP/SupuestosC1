@@ -1,7 +1,7 @@
 name: Novedades legislativas
 
 # Una vez al día mira en el BOE (datos abiertos, sin contraseña) si ha cambiado alguna de las leyes de
-# datos/normas-datos.js o de las que citan los supuestos, y lo escribe en datos/boe-datos.js, que es lo que enseña novedades.html.
+# datos/normas-datos.js o de las que citan los supuestos, y lo escribe en datos/boe-datos.js y datos/boe-anteriores.js, que es lo que enseña novedades.html.
 # Es gratis: GitHub no cobra las Actions de un repositorio público.
 # También se puede lanzar a mano: Actions → Novedades legislativas → Run workflow.
 on:
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       todo:
-        description: "Volver a mirar los últimos doce meses desde cero"
+        description: "Volver a mirarlo todo desde enero de 2024 (tarda más)"
         type: boolean
         default: false
 
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   boe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -41,7 +41,7 @@ jobs:
       - name: Guardar lo que haya cambiado
         id: guardar
         run: |
-          git add datos/boe-datos.js
+          git add datos/boe-datos.js datos/boe-anteriores.js
           if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

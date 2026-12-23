@@ -24,7 +24,7 @@
 <div class="hero">
     <div class="hero-inner">
         <h1>Novedades legislativas<strong>qué ha cambiado</strong></h1>
-        <p>Los artículos que han cambiado en el BOE de las leyes que citan los supuestos, en los últimos doce meses.</p>
+        <p>Los artículos que han cambiado en el BOE de las leyes que citan los supuestos, desde junio de 2026. También están los de 2025 y 2024.</p>
     </div>
 </div>
 
@@ -32,6 +32,7 @@
     <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
 
     <p class="nov-parado" id="nov-parado" role="status" hidden></p>
+    <div class="nov-epocas" id="nov-epocas" role="group" aria-label="De cuándo" hidden></div>
     <p class="nov-filtro" id="nov-filtro" hidden><label for="nov-norma">Ver los cambios de</label> <select id="nov-norma"><option value="">todas las leyes</option></select> <label class="nov-citadas"><input type="checkbox" id="nov-citadas"> Solo artículos que salen en las preguntas</label></p>
     <div id="novedades"></div>
     <noscript><p class="grupo-desc">Activa JavaScript para ver las novedades.</p></noscript>
@@ -49,6 +50,7 @@
 
 <script src="datos/normas-datos.js"></script>
 <script src="datos/boe-datos.js"></script>
+<script src="datos/boe-anteriores.js"></script>
 <script src="js/app-menu.js" defer></script>
 <script src="js/app-novedades.js" defer></script>
 </body>

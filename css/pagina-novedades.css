@@ -29,3 +29,8 @@
 :root[data-tema="oscuro"] .nov-texto { background: rgba(255,255,255,.06); }
 :root[data-tema="oscuro"] .nov-vigor.futura { color: #f0c27a; }
 :root[data-tema="oscuro"] .nov-parado { background: #3a2a10; color: #f0c27a; }
+.nov-epocas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; } .nov-epocas[hidden] { display: none; }
+.nov-epoca { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--tan); border-radius: 999px; background: var(--t-surface); color: var(--t-ink); cursor: pointer; }
+.nov-epoca span { margin-left: 8px; font-size: .85em; font-weight: 500; opacity: .75; }
+.nov-epoca[aria-pressed="true"] { background: var(--brown-dark); border-color: var(--brown-dark); color: #fff; }
+:root[data-tema="oscuro"] .nov-epoca[aria-pressed="true"] { background: #8fc4d9; border-color: #8fc4d9; color: #1d1410; }

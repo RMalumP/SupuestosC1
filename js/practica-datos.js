@@ -130,7 +130,7 @@
             }
             var g = sid ? porClave[sid] : { teoria: teoria, l: [] }; if (!sid) grupos.push(g);
             var tag = P.plano(q.tag).replace(/^Pregunta\s+\d+\s*·?\s*/i, '');
-            g.l.push(Object.assign({}, q, { statementId: sid, bloqueId: op.porTipo && teoria ? 'T' : 'P', origen: p.archivo, numero: p.i + 1, titulo: d.config.titulo,
+            g.l.push(Object.assign({}, q, { statementId: sid, bloqueId: op.porTipo && teoria ? 'T' : 'P', origen: p.archivo, numero: p.i + 1, titulo: d.config.titulo, legislacion: d.config.ambito,
                 tag: (f.letra ? f.letra + ' · ' : '') + f.titulo + (tag && tag !== f.titulo ? ' · ' + tag : ''), imgs: img(q.imgs), imgsLaw: img(q.imgsLaw) }));
             segundos += 60 * (parseFloat(d.config.minutos) || 30) / Math.max(1, (d.preguntas || []).length);
         });

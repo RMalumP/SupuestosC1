@@ -4,10 +4,11 @@
 QUÉ HA CAMBIADO EN EL BOE
 ═════════════════════════
 Mira en el servicio de datos abiertos del BOE (público, gratis y sin contraseña) si ha cambiado alguna de
-las leyes que se estudian y lo escribe en «datos/boe-datos.js», que es lo que enseña novedades.html.
+las leyes que se estudian, desde el 1 de enero de 2024, y lo escribe en «datos/boe-datos.js» (de junio de 2026 en adelante) y
+«datos/boe-anteriores.js» (lo de antes), que es lo que enseña novedades.html.
 
-    python Py/novedades_boe.py            lo que falte de los últimos doce meses
-    python Py/novedades_boe.py --todo     los últimos doce meses otra vez, desde cero
+    python Py/novedades_boe.py            lo que falte
+    python Py/novedades_boe.py --todo     todo otra vez, desde cero (con las leyes de ahora, unos diez minutos)
 
 Lo ejecuta solo, cada día, .github/workflows/novedades.yml.
 
@@ -17,6 +18,10 @@ Qué leyes mira: las de «Normas» (datos/normas-datos.js) y las que citan las p
 Qué pide de cada una: su «Análisis» (la última pestaña de la ley en boe.es), que dice qué norma la ha cambiado
 y en qué. Si hay algo reciente pide además el índice y los artículos cambiados, para enlazarlos, saber desde
 cuándo valen y qué preguntas los citan. Al final añade lo puesto a mano en el editor (Py/novedades_datos.py).
+
+El BOE tarda unos días en poner al día el texto de una ley. Para no esperar, mira también el sumario de los últimos
+días: si una disposición general dice que cambia alguna de las nuestras, sale como «pendiente de consolidar»
+hasta que el «Análisis» de la ley ya la nombre.
 """
 import json
 import re
@@ -38,13 +43,17 @@ from archivos import escribir_seguro  # noqa: E402
 
 CONSOLIDADA = "https://www.boe.es/datosabiertos/api/legislacion-consolidada"
 DOCUMENTO = "https://www.boe.es/diario_boe/xml.php?id="
-DIAS = 365                  # cuánto se queda una novedad en la página
+SUMARIO = "https://www.boe.es/datosabiertos/api/boe/sumario/"
 RECIENTE = 45               # días en que se vuelven a mirar los artículos: el BOE puede tardar en incorporar un cambio
+DIAS_SUMARIO = 4            # hoy y los tres anteriores: el BOE dice a qué afecta una norma unas horas después de publicarla
 CADA_CUANTO_ANOTAR = 7      # días: sin novedades no se toca el archivo, salvo una vez por semana (así se ve que sigue mirando)
 INTENTOS, PAUSA = 4, 0.2
 _ARTICULO = re.compile(r"art(?:[ií]culo|\.)? (\d+)(?: ?(bis|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies))?\b", re.I)
 _CAMBIA = re.compile(r"MODIFICA|DEROGA|AÑADE|SUPRIME|SUSTITUYE|PRORROGA|ACTUALIZA|DEJA|CORR|CONFORMIDAD|DESARROLLA", re.I)
-_SOLO_TRAMITE = re.compile(r"^(Recurso|Cuestión|SE PUBLICA)", re.I)
+_MODIFICA = re.compile(r"MODIFICA|DEROGA|AÑADE|SUPRIME|SUSTITUYE|PRORROGA|ACTUALIZA|DEJA|CORR", re.I)       # lo que cambia el texto de una ley
+_VERBO = re.compile(r"\b(?:MODIFICA|DEROGA|AÑADE|SUPRIME|SUSTITUYE|PRORROGA|ACTUALIZA)\b")
+_YA_MODIFICA = re.compile(r"^.*?(?:se modifica|se deroga|de modificación)|^(?!.*(?:se modifica|se deroga|de modificación)).*", re.I | re.S)      # deja lo que va detrás
+_SOLO_TRAMITE = re.compile(r"^(Recurso|Cuestión|Conflicto|SE PUBLICA)", re.I)
 # Cómo se citan las normas por su número → cómo se escribe aquí; y qué rangos del BOE valen para cada una
 _TIPOS = [(r"real decreto[- ]ley|rd[- ]?ley|rdl", "RDL"), (r"real decreto legislativo|rd ?legislativo|rdlegv?o?|rdlg", "RDLeg"),
           (r"ley orgánica|lo", "LO"), (r"real decreto|rd", "RD"), (r"ley", "Ley"), (r"orden", "Orden")]
@@ -118,17 +127,31 @@ def versiones(norma, bloque, pide):
 
 
 def documento(codigo, pide):
-    """{titulo, fecha, vigor, dice: {norma: qué le hace}} de cualquier norma publicada, esté consolidada o no."""
+    """{titulo, fecha, vigor, dice: {norma: qué le hace}, modifica: [normas], leida: si el BOE ya dice a qué afecta}
+    de cualquier norma publicada, esté consolidada o no."""
     x = pide(DOCUMENTO + codigo)
     m = x.find(".//metadatos")
     if m is None or not _de(m, "titulo") or not _de(m, "fecha_publicacion"):
         raise NoEsta(codigo)
-    dice = {}
+    dice, modifica = {}, []
     for a in x.iter("anterior"):
+        if _MODIFICA.search(_de(a, "palabra")):
+            modifica.append(a.get("referencia") or "")
         if _CAMBIA.search(_de(a, "palabra")):
-            dice.setdefault(a.get("referencia") or "", []).append(" ".join([_de(a, "palabra").capitalize(), _de(a, "texto").lstrip(", ")]))
+            dice.setdefault(a.get("referencia") or "", []).append(" ".join([_de(a, "palabra").capitalize(), _VERBO.sub(lambda m: m[0].lower(), _de(a, "texto")).replace(" ,", ",").lstrip(", ")]))
     return {"titulo": _de(m, "titulo").rstrip("."), "fecha": _de(m, "fecha_publicacion")[:8],
-            "vigor": _de(m, "fecha_vigencia")[:8], "dice": {k: ". ".join(v)[:600] for k, v in dice.items()}}
+            "vigor": _de(m, "fecha_vigencia")[:8], "dice": {k: ". ".join(v)[:600] for k, v in dice.items()},
+            "modifica": modifica, "leida": x.find(".//anterior") is not None}
+
+
+def sumario(dia, pide):
+    """Los códigos de las disposiciones generales (sección I) de un día. Los días sin BOE, ninguno."""
+    try:
+        x = pide(SUMARIO + dia.strftime("%Y%m%d"))
+    except NoEsta:
+        return []
+    l = [_de(i, "identificador") for s in x.iter("seccion") if s.get("codigo") == "1" for i in s.iter("item")]
+    return [c for c in l if nd.CODIGO.fullmatch(c)]
 
 
 def buscar(citada, pide):
@@ -196,7 +219,7 @@ def _orden(codigo):
 class Mirada:
     def __init__(self, antes, normas, cuantas, a_mano, pide, hoy, todo):
         self.pide, self.cuantas, self.a_mano, self.fallos = pide, cuantas, a_mano, []
-        self.hoy, self.tope = hoy, (hoy - timedelta(days=DIAS)).strftime("%Y%m%d")
+        self.hoy, self.tope = hoy, nd.DESDE
         self.reciente = (hoy - timedelta(days=RECIENTE)).strftime("%Y%m%d")
         self.puestas = [k for k, v in a_mano.items() if v.get("puesta")]
         self.antes = {"novedades": {}, "citadas": {}} if todo else antes
@@ -204,6 +227,7 @@ class Mirada:
         self.fichas = {}                     # código → {titulo, fecha, vigor}
         self.cambia = {}                     # código → {norma: {"dice", "nueva", "arts": {bloque: [nombre, vigor, número]}}}
         self.posicion = {}
+        self.numeros = {c: n["boe"] for n in normas for s in n["siglas"] for c in numeradas(s)}      # «RD 84/1996» → código
 
     def ficha(self, codigo):
         """Título y fechas de una norma: lo que ya se sabía o lo que diga el BOE."""
@@ -228,11 +252,12 @@ class Mirada:
                     continue
             res[c] = codigo
             if codigo:
+                self.numeros.setdefault(c, codigo)
                 self.siglas.setdefault(codigo, c)
         return res
 
     def norma(self, norma):
-        """Todo lo que le ha pasado a una norma desde hace un año."""
+        """Todo lo que le ha pasado a una norma desde nd.DESDE."""
         antes = {k: c for k, x in self.antes["novedades"].items() for c in x["cambia"] if c["norma"] == norma}
         dicen, nuevo = analisis(norma, self.pide), False
         for codigo in sorted((k for k in dicen if _orden(k)[0] >= int(self.tope[:4])), key=_orden, reverse=True):
@@ -265,6 +290,33 @@ class Mirada:
                 if publicado >= self.tope and quien != norma and nd.CODIGO.fullmatch(quien):
                     self.ficha(quien)
                     self.poner(quien, norma)["arts"][ident] = [nombre_corto(titulo), vigor, numero(titulo)]
+
+    def sin_consolidar(self):
+        """Lo publicado estos días, y lo que ya se anotó, que cambia una de las nuestras y todavía no está en su «Análisis»."""
+        miradas = set()
+        try:
+            for hace in range(DIAS_SUMARIO):
+                for codigo in sumario(self.hoy - timedelta(days=hace), self.pide):
+                    try:
+                        d = documento(codigo, self.pide)
+                    except NoEsta:
+                        continue                               # recién publicada, sin su ficha todavía
+                    miradas.add(codigo)
+                    # El mismo día puede no decir aún a qué afecta: mientras tanto, lo que nombre el título
+                    del_titulo = [] if d["leida"] or _SOLO_TRAMITE.match(d["titulo"]) else [self.numeros.get(n) for n in numeradas(_YA_MODIFICA.sub("", d["titulo"]))]
+                    for norma in d["modifica"] or del_titulo:
+                        self.pendiente(codigo, norma, d["dice"].get(norma, ""), d)
+        except OSError as e:
+            self.fallos.append(("Sumario del BOE", str(e)))
+        for codigo, x in self.antes["novedades"].items():      # si en mes y medio el BOE no la ha incorporado, es que no tocaba el texto
+            for c in x["cambia"]:
+                if c.get("pendiente") and codigo not in miradas and x["fecha"] >= self.reciente:
+                    self.pendiente(codigo, c["norma"], c.get("dice", ""), x)
+
+    def pendiente(self, codigo, norma, dice, ficha):
+        if norma in self.siglas and norma not in self.cambia.get(codigo, {}):
+            self.fichas.setdefault(codigo, {k: ficha[k] for k in ("titulo", "fecha", "vigor")})
+            self.poner(codigo, norma).update(dice=dice, pendiente=True)
 
     def dejar(self, norma):
         """No se ha podido mirar: se queda lo que hubiera."""
@@ -301,12 +353,12 @@ class Mirada:
             for norma in (n for n in self.siglas if n in de):
                 c, orden = de[norma], self.posicion.get(norma, {})
                 x = {"norma": norma, "sigla": self.siglas[norma]}
-                x.update({k: c[k] for k in ("dice", "nueva") if c.get(k)})
+                x.update({k: c[k] for k in ("dice", "nueva", "pendiente") if c.get(k)})
                 x["arts"] = [[i] + a + [self.cuantas.get((norma, a[2]), 0) if a[2] else 0]
                              for i, a in sorted(c["arts"].items(), key=lambda y: orden.get(y[0], 0))]
                 cambia.append(x)
             n = res[codigo] = {"titulo": f["titulo"], "fecha": f["fecha"], "vigor": f["vigor"], "cambia": cambia}
-            n.update(self.a_mano.get(codigo, {}))                       # puesta, texto, oculta
+            n.update(nd.de_la_web(self.a_mano.get(codigo, {})))
         return res
 
 
@@ -324,12 +376,13 @@ def mirar(antes, normas, cuantas, a_mano=None, numeros=(), pide=pedir, hoy=None,
             if norma in de_normas or not isinstance(e, NoEsta):
                 m.fallos.append((m.siglas[norma], str(e) if not isinstance(e, NoEsta) else "el BOE no la tiene consolidada"))
                 mal += norma in de_normas
+    m.sin_consolidar()
     for codigo in m.puestas:
         try:
             m.puesta(codigo)
         except (OSError, NoEsta) as e:
             m.fallos.append((codigo, "puesta a mano, no se ha encontrado en el BOE (%s)" % e))
-    return {"mirado": hoy.isoformat(), "citadas": citadas_, "novedades": m.novedades()}, m.fallos, mal
+    return {"mirado": hoy.isoformat(), "citadas": citadas_, "solo": nd.con_solo(m.a_mano), "novedades": m.novedades()}, m.fallos, mal
 
 
 def hay_que_escribir(antes, ahora):
@@ -342,8 +395,7 @@ def hay_que_escribir(antes, ahora):
 
 
 def main(args):
-    ruta = ph.RAIZ / nd.AUTOMATICO
-    antes = nd.leer(ruta.read_text(encoding="utf-8") if ruta.is_file() else "")
+    antes = nd.leer_robot(ph.RAIZ, todo=True)
     normas = [n for n in normas_enlaces.leer()[1] if nd.CODIGO.fullmatch(n["boe"])]
     a_mano = nd.leer_a_mano(normas_enlaces.ARCHIVO.read_text(encoding="utf-8"))
     ahora, fallos, mal = mirar(antes, normas, citas(), a_mano, citadas(), todo="--todo" in args)
@@ -355,7 +407,8 @@ def main(args):
     if not hay_que_escribir(antes, ahora):
         print("Sin novedades.")
         return 0
-    escribir_seguro(ruta, nd.componer(ahora))
+    for archivo, texto in zip((nd.AUTOMATICO, nd.ANTERIORES), nd.partir(ahora)):
+        escribir_seguro(ph.RAIZ / archivo, texto)
     print("Escrito %s: %d novedades, mirando %d normas y %d citadas en los supuestos." % (
         nd.AUTOMATICO, len(ahora["novedades"]), len(normas), sum(bool(x) for x in ahora["citadas"].values())))
     return 0

@@ -27,6 +27,7 @@ const PRECACHE_BASE = [
   "js/app-subrayado.js",
   "css/subrayado.css",
   "js/app-comparar.js",
+  "js/app-cambios.js",
   "js/app-estudio.js",
   "js/practica-datos.js",
   "js/pagina-supuesto.js",
@@ -138,7 +139,7 @@ self.addEventListener("fetch", e => {
   if (!propio && req.destination !== "image") return;
   const cache = caches.open(CACHE);
   // Las novedades legislativas cambian solas cada día, sin versión nueva: primero la red, y lo guardado si no hay conexión.
-  if (propio && new URL(req.url).pathname.endsWith("/datos/boe-datos.js")) {
+  if (propio && new URL(req.url).pathname.match(/\/datos\/boe-(datos|anteriores)\.js$/)) {
     e.respondWith(fetch(req, { cache: "no-cache" }).then(res => {
       if (res.ok) { const copia = res.clone(); e.waitUntil(cache.then(c => c.put(claveCache(req), copia))); return res; }
       throw new Error(res.status);

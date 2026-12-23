@@ -103,9 +103,16 @@ def normas(base, suyo, mio):
     """Junta tres textos de normas-datos.js. Devuelve (texto, choques)."""
     leidos = [normas_enlaces.leer_texto(t) for t in (base, suyo, mio)]
     lista, choques = listas(*[x[1] for x in leidos], "boe", lambda f: ", ".join(f["siglas"]) or f["boe"])
-    a_mano = [[dict(v, id=k) for k, v in novedades_datos.leer_a_mano(t).items()] for t in (base, suyo, mio)]
-    novedades, otros = listas(*a_mano, "id", lambda f: "la novedad %s" % f["id"])
-    novedades = {f["id"]: {k: v for k, v in f.items() if k != "id"} for f in novedades}
+    manos = [novedades_datos.leer_a_mano(t) for t in (base, suyo, mio)]
+    # Las preguntas ya revisadas se juntan una a una: cada editor puede haber mirado unas cuantas
+    fichas = [[dict({x: y for x, y in v.items() if x != "revisadas"}, id=k) for k, v in m.items()] for m in manos]
+    juntas, otros = listas(*fichas, "id", lambda f: "la novedad %s" % f["id"])
+    novedades = {f["id"]: {k: v for k, v in f.items() if k != "id"} for f in juntas}
+    for k in dict.fromkeys(list(manos[1]) + list(manos[2])):
+        r = novedades_datos.juntar_revisadas(*[(m.get(k) or {}).get("revisadas") for m in manos])
+        if r:
+            novedades.setdefault(k, {})["revisadas"] = r
+    novedades = {k: v for k, v in novedades.items() if v}
     return normas_enlaces.componer(lista, leidos[1][0], novedades), choques + [c for c in otros if c != "el orden"]
 
 

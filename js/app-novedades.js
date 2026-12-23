@@ -9,7 +9,14 @@
     var fecha = function (f, o) { return /^\d{8}$/.test(f || '') ? dia(f).toLocaleDateString('es-ES', o || { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
     var ahora = new Date(), hoy = String(ahora.getFullYear() * 10000 + (ahora.getMonth() + 1) * 100 + ahora.getDate());
     var ley = function (norma, bloque) { return 'https://www.boe.es/buscar/act.php?id=' + encodeURIComponent(norma) + (bloque ? '#' + encodeURIComponent(bloque) : ''); };
-    var lista = S.novedades(), nuevas = S.novedadesSinVer().map(function (n) { return n.codigo; }), sitio = $('novedades'), elegida = '', citadas = false;
+    /* Primero las recientes; las de antes, por años */
+    var recientes = S.novedades(), DESDE = (window.SUPC1_BOE || {}).desde || '20260601', epocas = [{ id: 'ahora', texto: 'Desde ' + fecha(DESDE, { month: 'long', year: 'numeric' }), lista: recientes }];
+    S.novedades(true).forEach(function (n) {
+        var a = n.fecha.slice(0, 4), e = epocas.filter(function (x) { return x.id === a; })[0];
+        if (!e) { e = { id: a, texto: a === DESDE.slice(0, 4) ? 'Antes, en ' + a : a, lista: [] }; epocas.push(e); }
+        e.lista.push(n);
+    });
+    var epoca = epocas[0], lista = recientes, nuevas = S.novedadesSinVer().map(function (n) { return n.codigo; }), sitio = $('novedades'), elegida = '', citadas = false;
     var sale = function (c) { return c.nueva || c.arts.some(function (a) { return a[4]; }); };      // está en alguna pregunta
 
     /* «En vigor desde…», o que todavía no lo está */
@@ -18,6 +25,7 @@
         var caja = el('div', 'nov-norma'), cab = el('p', 'nov-cab'), fechas = c.arts.map(function (a) { return a[2]; }).filter(function (f, i, l) { return f && l.indexOf(f) === i; });
         cab.appendChild(enlace(ley(c.norma), c.sigla, 'nov-sigla'));
         cab.appendChild(document.createTextNode(c.nueva ? ' · Norma nueva, citada en los supuestos.' : c.dice ? ' · ' + c.dice + '.' : c.arts.length ? '' : ' cambia')); caja.appendChild(cab);
+        if (c.pendiente) caja.appendChild(el('p', 'nov-pendiente', 'Pendiente de consolidar: el BOE todavía no ha puesto al día el texto de esta ley.'));
         if (fechas.length === 1) { var p = el('p'); p.appendChild(vigor(fechas[0])); caja.appendChild(p); }
         if (!c.arts.length) return caja;
         if (citadas) c = Object.assign({}, c, { arts: c.arts.filter(function (a) { return a[4]; }) });
@@ -50,20 +58,35 @@
             if (m !== mes) { mes = m; c = el('div', 'seccion-head'); c.appendChild(el('h2', null, m.charAt(0).toUpperCase() + m.slice(1))); c.appendChild(el('span', 'linea')); sitio.appendChild(c); }
             sitio.appendChild(tarjeta(n));
         });
-        if (!l.length) sitio.appendChild(el('p', 'grupo-desc', lista.length ? 'Ninguno con ese filtro.' : 'No hay ningún cambio anotado en los últimos doce meses.'));
+        if (!l.length) sitio.appendChild(el('p', 'grupo-desc', lista.length ? 'Ninguno con ese filtro.' : 'No hay ningún cambio anotado en esta época.'));
     }
 
     /* Ver solo una norma: primero las que más cambian */
-    var siglas = {}, veces = {}; lista.forEach(function (n) { n.cambia.forEach(function (c) { siglas[c.norma] = c.sigla; veces[c.norma] = (veces[c.norma] || 0) + 1; }); });
-    var claves = Object.keys(siglas).sort(function (a, b) { return veces[b] - veces[a] || siglas[a].localeCompare(siglas[b], 'es'); }), que = $('nov-norma');
-    claves.forEach(function (k) { var o = el('option', null, siglas[k] + ' (' + veces[k] + ')'); o.value = k; que.appendChild(o); });
-    que.addEventListener('change', function () { elegida = que.value; pintar(); }); $('nov-citadas').addEventListener('change', function (e) { citadas = e.target.checked; pintar(); }); $('nov-filtro').hidden = claves.length < 2;
+    var que = $('nov-norma'), sitioEpocas = $('nov-epocas');
+    function leyes() {
+        var siglas = {}, veces = {}; lista.forEach(function (n) { n.cambia.forEach(function (c) { siglas[c.norma] = c.sigla; veces[c.norma] = (veces[c.norma] || 0) + 1; }); });
+        var claves = Object.keys(siglas).sort(function (a, b) { return veces[b] - veces[a] || siglas[a].localeCompare(siglas[b], 'es'); });
+        while (que.options.length > 1) que.remove(1);
+        if (elegida && !siglas[elegida]) { siglas[elegida] = nombres[elegida]; veces[elegida] = 0; claves.push(elegida); }      // elegida en otra época
+        claves.forEach(function (k) { nombres[k] = siglas[k]; var o = el('option', null, siglas[k] + ' (' + veces[k] + ')'); o.value = k; que.appendChild(o); });
+        que.value = elegida;
+    }
+    var nombres = {};
+    function ver(e) {
+        epoca = e; lista = e.lista; leyes(); pintar();
+        sitioEpocas.querySelectorAll('button').forEach(function (b, i) { b.setAttribute('aria-pressed', String(epocas[i] === e)); });
+    }
+    epocas.forEach(function (e) { var b = el('button', 'nov-epoca', e.texto); b.type = 'button'; b.appendChild(el('span', null, String(e.lista.length))); b.addEventListener('click', function () { ver(e); }); sitioEpocas.appendChild(b); });
+    sitioEpocas.hidden = epocas.length < 2;
+    var deTodas = {}; epocas.forEach(function (e) { e.lista.forEach(function (n) { n.cambia.forEach(function (c) { deTodas[c.norma] = 1; }); }); }); $('nov-filtro').hidden = Object.keys(deTodas).length < 2;
+    que.addEventListener('change', function () { elegida = que.value; pintar(); }); $('nov-citadas').addEventListener('change', function (e) { citadas = e.target.checked; pintar(); });
 
     /* Qué se mira, y si hace días que no se puede */
     var B = window.SUPC1_BOE || {}, mirado = String(B.mirado || '').replace(/-/g, ''), normas = (window.NORMAS || []).map(function (n) { return n.siglas[0]; }), suyas = (window.NORMAS || []).map(function (n) { return n.boe; });
     Object.keys(B.citadas || {}).forEach(function (k) { var b = B.citadas[k]; if (b && suyas.indexOf(b) === -1) { suyas.push(b); normas.push(k); } });
     if (normas.length) $('nov-normas').textContent = normas.join(' · ');
     if (mirado && Date.now() - dia(mirado).getTime() > 12 * 86400000) { $('nov-parado').hidden = false; $('nov-parado').textContent = 'Desde el ' + fecha(mirado) + ' no se ha podido mirar el BOE: puede faltar algo.'; }
-    pintar(); S.set('novedades-vistas', lista.map(function (n) { return n.codigo; }));
+    var pedida = decodeURIComponent(location.hash.slice(1));
+    ver(epocas.filter(function (e) { return pedida && e.lista.some(function (n) { return n.codigo === pedida; }); })[0] || epocas[0]); S.set('novedades-vistas', recientes.map(function (n) { return n.codigo; }));
     if (location.hash) { var d = $(location.hash.slice(1)); if (d) d.scrollIntoView(); }
 })();

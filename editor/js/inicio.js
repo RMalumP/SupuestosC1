@@ -44,7 +44,7 @@ export async function inicio(cuerpo, ir, sigue) {
     const l = await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }, t => { q = t.trim(); enTodos.textContent = q ? 'Buscar «' + q + '» dentro de los supuestos' : 'Buscar dentro de los supuestos'; }).catch(e => h('p.error', e.message));
     if (!sigue()) return;                                            // mientras llegaba la lista ya se ha abierto uno
     const utiles = deLaWeb(ir).map(([texto, que, al]) => boton([h('b', texto), h('small', que)], al, { clase: 'util' })), [bPendiente, bCalendario] = utiles;
-    const rotular = () => { const n = pendiente.total(); vaciar(bPendiente, h('b', 'Pendiente' + (n ? ' (' + n + ')' : '')), h('small', n ? 'Errores, impugnaciones, dudosas y notas' : 'Lo que hay que mirar en todos')); }; rotular();
+    const rotular = () => { const n = pendiente.total(); vaciar(bPendiente, h('b', 'Pendiente' + (n ? ' (' + n + ')' : '')), h('small', n ? 'Errores, impugnaciones, leyes que cambian, dudosas y notas' : 'Lo que hay que mirar en todos')); }; rotular();
     pendiente.alMirar(() => { if (!bPendiente.isConnected) return; rotular(); l.repintar(); }); if (l.rutas) pendiente.mirar(l.rutas);
     const viejas = h('div'), hueco = h('div'), alProgramar = () => { vaciar(hueco, avisoProgramadas(alProgramar)); vaciar(bCalendario, h('b', 'Calendario' + (proyecto.esperan().length ? ' (' + proyecto.esperan().length + ')' : '')), h('small', proxima() || 'Lo publicado y lo que saldrá solo')); l.repintar && l.repintar(); };
     if (proyecto.p.programadas) alProgramar(); proyecto.mirarProgramadas().then(() => { if (bCalendario.isConnected) alProgramar(); }).catch(() => { /* sin conexión: se verá la próxima vez */ });
