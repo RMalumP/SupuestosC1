@@ -160,7 +160,8 @@ def definiciones():
 
 @publica
 def supuestos():
-    """La lista de «Abrir»: cada supuesto con su título y el sitio del menú donde está."""
+    """La lista de «Abrir»: cada supuesto con su título y el sitio del menú donde está. Las preguntas y el día en
+    que salió son los de su tarjeta del menú («» si no los lleva): no se abre ningún supuesto."""
     _ruta, _texto, menu = _menu()
     en_menu = {}
     nombres = dict(menu_datos.destinos(menu))
@@ -175,7 +176,8 @@ def supuestos():
         it = en_menu.get(archivo, {})
         res.append({"ruta": "supuestos/%s.html" % archivo, "archivo": archivo,
                     "titulo": it.get("titulo") or archivo, "ref": it.get("ref") or "",
-                    "desc": it.get("desc") or "", "grupo": it.get("grupo") or "Sin poner en el menú",
+                    "desc": it.get("desc") or "", "preguntas": menu_datos.partir_desc(it.get("desc"))[0],
+                    "publicado": it.get("publicado") or "", "grupo": it.get("grupo") or "Sin poner en el menú",
                     "oculto": bool(it.get("oculto")), "enMenu": archivo in en_menu})
     return res
 

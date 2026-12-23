@@ -1267,9 +1267,13 @@
      · Pulsar un aviso lleva a su pregunta.
      · El bloque, el enunciado, los hechos y la etiqueta de una pregunta están en una línea,
        encima; «Cambiar» los abre. «Leer» enseña el enunciado ahí mismo.
+     · «Pregunta · Respuestas · Motivación · Consejo», debajo del título, lleva a cada parte.
+     · Ctrl+K (Menú → «Buscar una orden…»): se escribe lo que se busca y sale, esté en el grupo
+       del menú que esté.
      · Al seleccionar un texto, los botones de formato salen al lado. En el móvil, abajo.
-     · En pantallas anchas, «Así se ve» enseña al lado la pregunta tal como quedará, y cambia
-       mientras se escribe. En las demás está el botón «Vista previa» («Vista», en el móvil).
+     · En pantallas anchas, «Así se ve» enseña al lado lo que se está editando tal como quedará
+       (la pregunta, el enunciado, la portada del examen o sus opciones), y cambia mientras se
+       escribe. El sol o la luna lo enseñan en claro o en oscuro: la web no cambia. En las demás está el botón «Vista previa» («Vista», en el móvil).
      · Al volver a la ventana mira si alguien ha publicado: si no tienes nada abierto lo trae
        solo, y si no, avisa.
      · Las versiones anteriores salen de GitHub (lo publicado), no de la carpeta .historial.
@@ -1316,7 +1320,8 @@
        entre líneas para que quepa más.
      · «Repaso de estilo…» (Menú → Herramientas): comillas, espacios de más, tildes, palabras
        repetidas, respuestas con punto y sin punto, signos sin cerrar y correctas que se adivinan
-       por largas. Enseña el antes y el después, y corrige de una vez lo que dejes marcado.
+       por largas. Enseña el antes y el después, y corrige de una vez lo que dejes marcado. Los
+       títulos escritos todo en mayúsculas los propone en letra normal, pero hay que marcarlos.
      · «Repartirlas mejor», en Estadísticas: cambia de sitio las respuestas de las menos preguntas
        posibles para que la correcta no caiga siempre en la misma letra. No toca las que tienen
        una respuesta o una motivación que nombra a las otras («la opción B», «ninguna de las
