@@ -663,6 +663,9 @@ class Extras(unittest.TestCase):
         normas = [{"siglas": ["LPAC"], "boe": "BOE-A-2015-10565"}]
         citas = hd.citas_sin_norma(d, normas)
         self.assertEqual([c[0] for c in citas], [2])
+        d["preguntas"][0]["law"] = "El artículo 83 del Texto Refundido de la Ley de Ejemplo de la Seguridad Social; art. 5 de otra"
+        citas = hd.citas_sin_norma(d, [{"siglas": ["Ley de Ejemplo de la Seguridad Social"], "boe": "BOE-A-2015-1"}])
+        self.assertEqual([c for c in citas if c[0] == 1], [(1, "art. 5 de otra")])       # la sigla empieza a tiempo, aunque no quepa entera
 
     def test_plantillas(self):
         for nombre in hd.PLANTILLAS:
@@ -916,6 +919,8 @@ class FuncionesNuevas(unittest.TestCase):
 
     def test_f4_citas_al_boe_como_la_pagina(self):
         normas = [{"siglas": ["LGSS", "TRLGSS"], "boe": "BOE-A-2015-11724"}, {"siglas": ["LPAC"], "boe": "BOE-A-2015-10565"}]
+        self.assertEqual([c[0] for c in hd.enlaces_boe("El art. 82), remite al artículo 607 LPAC, y el artículo 36.3 y del artículo 65 de la LGSS", normas)],
+                         ["art. 607 LPAC", "art. 36 LGSS"])                              # no salta de una cita a otra, salvo con una «y»
         citas = hd.enlaces_boe("Según el <b>art. 12</b> de la LGSS y el artículo 21 LPAC; art. 3 sin norma.", normas)
         self.assertEqual([c[0] for c in citas], ["art. 12 LGSS", "art. 21 LPAC"])
         self.assertTrue(citas[0][3].endswith("id=BOE-A-2015-11724#a12"))
@@ -1332,6 +1337,42 @@ class NovedadesDelBoe(unittest.TestCase):
         self.assertEqual(n("art. 7 del <b>Real Decreto</b> 625/2014, RD-ley 3/2026 y Orden TAS/2865/2003"), {"RD 625/2014", "RDL 3/2026", "Orden TAS/2865/2003"})
         self.assertEqual(n("la Ley Orgánica 6/1985, el RDL 8/2015 y la Ley 7/85; orden 12/2020"), {"LO 6/1985", "RDL 8/2015"})
         self.assertIn("RD 625/2014", self.nb.citadas())
+
+    def test_el_editor_reconoce_las_mismas_por_su_numero(self):
+        import normas_enlaces as ne
+        import puente_herramientas as ph
+        textos = [" ; ".join([p.get(k) or "" for k in ("law", "tip", "q")] + p["a"]) for _f, d in ph._todos() for p in d["preguntas"]]
+        textos += ["RD-ley 3/2026, RD  Legislativo 4/2000, RDLgvo 4/2000, orden tas/1/2007, Orden 12/2020, LO 6/1985, Ley 7/85"]
+        for t in textos:
+            self.assertEqual({c for _e, c in ne.numeradas(t)}, self.nb.numeradas(t))
+        self.assertEqual(ne.siglas_de("RDLeg 4/2000"), ["RDLeg 4/2000", "Real Decreto Legislativo 4/2000"])
+        self.assertEqual(ne.siglas_de("Ley 7/1985"), ["Ley 7/1985"])
+
+    def test_citas_mal_escritas(self):
+        import normas_enlaces as ne
+        sabidas = ne.conocidas([{"siglas": ["Orden PJC/297/2026", "Orden de cotización"]}, {"siglas": ["RGR", "Real Decreto 1415/2004"]}, {"siglas": ["TRLGSS", "RDL 8/2015"]}],
+                               {"RDLeg 4/2000": "BOE-A-2000-12140", "RD 643/2026": "", "RDL 1415/2004": ""})
+        self.assertEqual(sabidas, {"Orden PJC/297/2026", "RD 1415/2004", "RDL 8/2015", "RDLeg 4/2000"})
+        for texto, mal in (("<b>Art 5. Orden PJC7297/2026.</b>", [("Orden PJC7297/2026", "Orden PJC/297/2026")]), ("PJC297/2026", [("PJC297/2026", "Orden PJC/297/2026")]),
+                           ("Orden PJC/297-2026", [("Orden PJC/297-2026", "Orden PJC/297/2026")]), ("Orden XYZ 12/2020", [("Orden XYZ 12/2020", "")]),
+                           ("art. 80 del RDL 1415/2004", [("RDL 1415/2004", "RD 1415/2004")]), ("Real Decreto 4/2000", [("Real Decreto 4/2000", "RDLeg 4/2000")]),
+                           ("Real Decreto Legislativo 8/2015 y RDL 8/2015", []), ("Orden PJC/297/2026, RD 1415/2004, RD 643/2026, RDL 99/2020", []),
+                           ("STS123/2020, RD84/1996, Orden de 13 de febrero de 1967, orden 12/2020", [])):
+            self.assertEqual(ne.mal_escritas(texto, sabidas), mal, texto)
+
+    def test_no_avisa_sin_motivo_en_los_supuestos(self):
+        """Hoy no hay ninguna. Se deja margen porque los textos los cambia la gente y una puede estar mal de verdad."""
+        import herramientas_datos as hd
+        import normas_enlaces as ne
+        import puente_herramientas as ph
+        mal = [(f.name, x) for f, d in ph._todos() for x in hd.citas_mal_escritas(d, ne.leer()[1], ne.leer_citadas())]
+        self.assertLess(len(mal), 6, mal)
+
+    def test_apodos_que_solo_cambian_en_las_mayusculas(self):
+        import normas_enlaces as ne
+        self.assertEqual(ne.partir_siglas("Ley 19/2021, ley 19/2021, LIMV, LIMV"), ["Ley 19/2021", "ley 19/2021", "LIMV"])     # al enlazar se distinguen
+        siglas = [s for n in ne.leer()[1] for s in n["siglas"]]
+        self.assertEqual(len(siglas), len(set(siglas)))
 
     def test_normas_conserva_lo_puesto_a_mano(self):
         import normas_enlaces as ne

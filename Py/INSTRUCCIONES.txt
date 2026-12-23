@@ -1063,6 +1063,11 @@
      caracteres, uno de los apodos. Los cambios se escriben al guardar la lista
      (el editor avisa al salir si quedan sin guardar). Si añades una norma, sube
      VERSION en config/version.js al publicar.
+     En los apodos cuentan las mayúsculas: «Ley 19/2021» y «ley 19/2021» son dos.
+     En el editor web, la misma ventana enseña abajo las que citan las preguntas por
+     su número y aún no están en la lista, para añadirlas de una en una o todas.
+     Los avisos dicen también si una cita parece mal escrita: «Orden PJC7297/2026»,
+     o un «RDL 1415/2004» que en realidad es un Real Decreto.
 
   TOTAL ABSOLUTO EN EL ENVÍO
      En la pestaña de envío hay un apartado «Enviar el TOTAL de todos los
@@ -1308,7 +1313,8 @@
      · «Se aprueba sin leer», en Estadísticas y en «Pendiente» (en su filtro, sin sumar como
        tarea): los supuestos que se aprueban marcando siempre la respuesta más larga.
      · «Tema», en cada pregunta; y «Temas de las preguntas…» (menú y portada) para ponerlo a
-       muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida».
+       muchas a la vez y enseñar «Cómo vas por temas» y «Simulacro a medida». Si no tiene, se
+       propone el de las que citan lo mismo, cuando está claro: se pone con un botón.
      · Los aciertos se cuentan por la respuesta que marcaron: si después se cambia el orden o la
        correcta, los exámenes de antes cuentan con lo de ahora.
      · Tema oscuro, en el menú. Y, en «Letra y espacio…», el tamaño de la letra y menos espacio

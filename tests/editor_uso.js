@@ -38,6 +38,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     /* ── ordenador ── */
     const o = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(o.ctx, BASE); await entrar(pg); await abrir(pg, 'supuesto_1');
     await probar('un aviso lleva a su pregunta', async () => {
+        await pg.evaluate(async () => { const { doc, tocar } = await import('/editor/js/documento.js'); doc.datos.preguntas[8].law = 'Art. 5 de la Ley Inventada.'; tocar(); });      // el supuesto ya no trae ninguno
         await pg.click('.b-avisos'); const f = pg.locator('dialog .hallazgo:has-text("Ir a la pregunta")').last(), n = +/Ir a la pregunta (\d+)/.exec(await f.textContent())[1]; await f.click(); await enPregunta(pg, n); return !await pg.$('dialog[open]') && n > 1 || n;
     });
     await probar('lo del bloque y el enunciado, en una línea; se cambia con «Cambiar»', async () => {

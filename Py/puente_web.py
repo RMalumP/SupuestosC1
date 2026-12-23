@@ -21,6 +21,7 @@ import json
 import re
 import tempfile
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import datos_html as dh
@@ -31,6 +32,7 @@ import informe
 import menu_datos
 import temas_datos
 import normas_enlaces
+import novedades_datos
 import operaciones
 import publicar
 import revision
@@ -90,6 +92,17 @@ def _normas():
         return normas_enlaces.leer(RAIZ / "datos" / "normas-datos.js")[1]
     except (OSError, ValueError):
         return []
+
+
+def _citadas():
+    """Las normas que citan los supuestos por su número, con su código del BOE: {«RD 625/2014»: «BOE-A-…»}."""
+    f = RAIZ / novedades_datos.AUTOMATICO
+    return _leer_citadas(f, f.stat().st_mtime_ns if f.is_file() else 0)
+
+
+@lru_cache(maxsize=1)
+def _leer_citadas(ruta, _cuando):                 # se pide cada vez que se para de escribir
+    return normas_enlaces.leer_citadas(ruta)
 
 
 def _plantilla():
@@ -254,7 +267,7 @@ def lista_preguntas(datos, filtro="Todas", texto=""):
     Se pide cada vez que se para de escribir: aquí no se buscan preguntas parecidas entre sí, que
     es lento (eso lo hace «comprobar»)."""
     _entrada(datos)
-    hallazgos = revision.revisar(datos, normas=_normas(), carpeta=RAIZ / "supuestos")
+    hallazgos = revision.revisar(datos, normas=_normas(), carpeta=RAIZ / "supuestos", citadas=_citadas())
     filtros = operaciones.opciones_de_filtro(datos)
     if filtro not in filtros:
         filtro = "Todas"
@@ -290,7 +303,7 @@ def sugerir_hechos(datos, i):
 def comprobar(datos):
     _entrada(datos)
     estructura.ajustar(datos)
-    hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos")
+    hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos", citadas=_citadas())
     errores, avisos = revision.errores(hallazgos), revision.avisos(hallazgos)
     return {"texto": informe.texto(datos, errores, avisos), "errores": len(errores), "avisos": len(avisos),
             "hallazgos": _hallazgos(hallazgos)}

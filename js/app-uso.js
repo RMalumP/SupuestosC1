@@ -64,7 +64,8 @@
         if (!reglas.length) return;
         var alt = reglas.map(function (r) { return r.sig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); })
                         .sort(function (a, b) { return b.length - a.length; }).join('|');
-        reglas.re = new RegExp('\\b([Aa]rt(?:ículos?|s?\\.?)?\\.?\\s*(\\d+)[^;:]{0,45}?\\b(' + alt + ')(?![\\wÀ-ÿ]))', 'g');
+        // Sin pasar de una cita a otra («art. 82), remite al artículo 607 de la LEC»), salvo con una «y». Igual que «_enlazador» de Py/herramientas_datos.py
+        reglas.re = new RegExp('\\b([Aa]rt(?:ículos?|s?\\.?)?\\.?\\s*(\\d+)(?:\\by (?:(?:d|en )?el )?[Aa]rt|(?!\\b[Aa]rt)[^;:]){0,45}?\\b(' + alt + ')(?![\\wÀ-ÿ]))', 'g');
     }
     function enlazarNormas(raiz) {
         if (raiz.dataset.normas) return; raiz.dataset.normas = '1';

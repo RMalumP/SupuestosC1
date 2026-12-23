@@ -32,9 +32,14 @@ export async function temasDePreguntas() {
         const m = h('input', { type: 'checkbox', checked: marcadas.has(clave(x)), 'aria-label': 'Marcar: ' + resumen(x.texto, 80), onchange: e => { if (e.target.checked) marcadas.add(clave(x)); else marcadas.delete(clave(x)); contar(); } });
         return h('div.fila-lista', { onclick: e => { if (!e.target.closest('button, input')) m.click(); } }, m, h('span.dos-renglones', h('span', resumen(x.texto, 260)), h('small', x.titulo + '  ·  pregunta ' + (x.n + 1) + (x.nivel ? '  ·  nivel ' + x.nivel : '') + (x.ley ? '  ·  ' + resumen(x.ley, 90) : ''))), x.tema ? boton(x.tema, () => { ver = x.tema; tope = TANDA; pintar(); }, { clase: 'chip', title: 'Ver solo las de «' + (t.temas.find(y => y.id === x.tema) || { nombre: x.tema }).nombre + '»' }) : h('span.chip.pendiente', 'sin tema'));
     }
+    /* A las que no tienen tema, el propuesto por Python si está claro */
+    function conPropuesta(x, f) {
+        const o = !x.tema && x.propuesto && opcionesDeTema().find(y => y[0] === x.propuesto.tema);
+        if (o) f.querySelector('.chip').replaceWith(boton('Poner ' + o[1], async () => { const antes = [...marcadas].filter(k => k !== clave(x)); marcadas.clear(); marcadas.add(clave(x)); await poner(x.propuesto.tema); const hecho = !marcadas.size; antes.forEach(k => marcadas.add(k)); if (hecho) pintar(); }, { clase: 'enlace propuesto', title: 'Propuesto: ' + x.propuesto.por, disabled: ocupada })); return f;
+    }
     function pintar() {
         contar(); const v = suyas(), y = sitio.scrollTop;
-        vaciar(sitio, v.length ? v.slice(0, tope).map(fila) : h('p.vacio', ver === 'sin' ? 'Aquí ya tienen tema todas. ✔' : 'Ninguna coincide.'), v.length > tope && boton('Ver más (' + (v.length - tope) + ')', () => { tope += TANDA * 2; pintar(); }, { clase: 'ver-mas' })); sitio.scrollTop = y;
+        vaciar(sitio, v.length ? v.slice(0, tope).map(x => conPropuesta(x, fila(x))) : h('p.vacio', ver === 'sin' ? 'Aquí ya tienen tema todas. ✔' : 'Ninguna coincide.'), v.length > tope && boton('Ver más (' + (v.length - tope) + ')', () => { tope += TANDA * 2; pintar(); }, { clase: 'ver-mas' })); sitio.scrollTop = y;
     }
     /* Las del supuesto abierto se cambian en el editor (se pueden deshacer); las demás, en su archivo */
     async function poner(tema) {
