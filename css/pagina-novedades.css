@@ -87,3 +87,6 @@
   .nov-leyes > *, .nov-rapidos > *, .nov-epoca { flex: 0 0 auto; white-space: nowrap; }
   .nov-rapidos { display: flex; width: 100%; }
 }
+.nov-panel > * { min-width: 0; }
+.nov-panel { grid-template-columns: minmax(0, 1fr); }
+.nov-buscar, .nov-desde input[type=date] { max-width: 100%; box-sizing: border-box; }
