@@ -31,14 +31,25 @@
 <div class="container">
     <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
 
-    <section data-apartado="practicar:hoy" id="hoy">
+    <nav class="prac-atajos" aria-label="Formas de practicar">
+        <a href="#hoy"><strong>Repaso de hoy</strong><span id="atajo-hoy">Lo que fallaste</span></a>
+        <a href="#articulo"><strong>Por artículo</strong><span>Elige ley y artículo</span></a>
+        <a href="#simulacro" id="atajo-sim" hidden><strong>Simulacro</strong><span>Temas y nº de preguntas</span></a>
+    </nav>
+
+    <section class="prac-panel" data-apartado="practicar:hoy" id="hoy">
         <div class="seccion-head"><h2>Repaso de hoy</h2><span class="linea"></span></div>
         <div id="practicar-hoy"></div>
     </section>
 
-    <section data-apartado="practicar:articulo" id="articulo">
+    <section class="prac-panel" data-apartado="practicar:articulo" id="articulo">
         <div class="seccion-head"><h2>Por artículo</h2><span class="linea"></span></div>
         <p class="grupo-desc">Todas las preguntas que citan un artículo, estén en el supuesto que estén.</p>
+        <div class="filtro-parte" role="group" aria-label="Qué leyes ver">
+            <button type="button" data-parte="" aria-pressed="true">Todas</button>
+            <button type="button" data-parte="general" aria-pressed="false">General</button>
+            <button type="button" data-parte="especifica" aria-pressed="false">Específica</button>
+        </div>
         <form id="art-form" class="art-form" role="search">
             <label>Norma <select id="art-norma" disabled><option>Leyendo los supuestos…</option></select></label>
             <label>Artículo <input id="art-num" type="text" inputmode="numeric" placeholder="305" autocomplete="off" disabled></label>
@@ -47,7 +58,7 @@
         <div id="art-resultado" aria-live="polite"></div>
     </section>
 
-    <section id="simulacro" hidden>
+    <section class="prac-panel" id="simulacro" hidden>
         <div class="seccion-head"><h2>Simulacro a medida</h2><span class="linea"></span></div>
         <p class="grupo-desc">Elige temas y cuántas preguntas quieres. Salen al azar y se corrigen al final.</p>
         <form id="sim-form" class="sim-form"></form>
