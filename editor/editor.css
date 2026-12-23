@@ -179,7 +179,7 @@ html.arrastrando, html.arrastrando * { cursor: grabbing !important; user-select:
 .fichita.suave { border-color: transparent; background: none; color: var(--suave); padding-inline: 0; }
 .panel-hechos { gap: 8px; }
 .caso { background: var(--fondo2); border: 1px solid var(--linea); border-radius: var(--radio); padding: 9px 14px; font-size: .9rem; } .caso-cab { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; } .caso-cab > span { flex: none; display: flex; gap: 10px; }
-.caso-datos { color: var(--suave); align-items: center; } .caso-datos > span:first-child { flex: 0 1 auto; min-width: 0; } .caso-datos .enlace { flex: none; font-size: inherit; } .caso-entero { display: grid; gap: 8px; margin-top: 6px; max-height: 42vh; overflow: auto; } .caso-entero ul { margin: 0; padding-left: 18px; }
+.caso-datos { color: var(--suave); align-items: center; } .caso-datos > span:first-child { flex: 0 1 auto; min-width: 0; } .caso-datos .enlace { flex: none; font-size: inherit; } .tema-propuesto { margin: 4px 0 0; } .caso-entero { display: grid; gap: 8px; margin-top: 6px; max-height: 42vh; overflow: auto; } .caso-entero ul { margin: 0; padding-left: 18px; }
 .hoja { gap: 10px; } details.grupo:not([open]) { gap: 0; }
 .texto-q .escribir, .texto-q .crudo { font-weight: 600; font-size: 1.05rem; } .texto-q .escribir:not(:focus):not(.vacia) { border-color: transparent; } .texto-q .escribir:hover:not(:focus) { border-color: var(--linea); }
 .bajo-respuestas { gap: 4px 16px; font-size: .9rem; } .bajo-respuestas .casilla { padding: 0; align-items: center; } .bajo-respuestas .casilla input { margin: 0; }
@@ -274,6 +274,7 @@ textarea { resize: vertical; display: block; } details > .menudo { margin-top: 8
 .normas-partes { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.2fr); gap: 18px; margin-top: 12px; } .normas-partes > div { min-width: 0; }
 .normas-lista { margin-bottom: 10px; } .normas-lista .lista { max-height: 60vh; } 
 .normas > .menudo { max-width: none; } .normas .problemas { margin-bottom: 10px; }
+.normas-citadas { margin-top: 18px; } .normas-citadas ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 40vh; overflow: auto; } .normas-citadas li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0; border-bottom: 1px solid var(--linea); } .normas-citadas li span { color: var(--suave); font-size: .9rem; }
 .cuenta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); } .cuenta > div:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; } .cuenta > .fila { justify-content: flex-end; }
 .cuenta .chips { align-items: center; } .cuenta.apagada b { color: var(--suave); } .cuenta + .fila { margin-top: 12px; } .cambios { margin: 0; padding-left: 18px; font-size: .9rem; }
 .pruebas .cuenta .botones { flex-wrap: wrap; justify-content: flex-end; align-items: center; } .pruebas a.boton { padding: 7px 10px; } .pruebas-ocultos { display: grid; gap: 2px; margin: 4px 0 0 27px; }

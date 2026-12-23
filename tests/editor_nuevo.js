@@ -108,7 +108,8 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         tocar('Y OTRA VEZ'); await volver(); await pg.waitForSelector('.aviso-cambio >> text=Alguien ha publicado'); await pg.click('.aviso-cambio >> text=Traerlos'); await pg.waitForFunction(() => document.querySelector('.cab-titulo').textContent === 'Y OTRA VEZ');
     });
     await probar('una cita sin norma se añade a Normas desde el aviso', async () => {
-        await abrir(pg, 'supuesto_1'); await pestana(pg, 'preguntas'); await pg.click('.b-avisos'); await pg.waitForSelector('dialog .hallazgos'); await pg.click('dialog >> text=Añadir a Normas >> nth=0'); await pg.waitForSelector('.con-normas .problemas, .normas .problemas'); const t = await pg.textContent('.normas .problemas'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return /Pon con qué nombre sale la norma en «/.test(t) || t;
+        await abrir(pg, 'supuesto_1'); await pestana(pg, 'preguntas'); await pg.evaluate(async () => { const { doc, tocar } = await import('/editor/js/documento.js'); doc.datos.preguntas[0].law = 'Art. 5 de la Ley Inventada.'; tocar(); });
+        await pg.click('.b-avisos'); await pg.waitForSelector('dialog .hallazgos'); await pg.click('dialog >> text=Añadir a Normas >> nth=0'); await pg.waitForSelector('.con-normas .problemas, .normas .problemas'); const t = await pg.textContent('.normas .problemas'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return /Pon con qué nombre sale la norma en «/.test(t) || t;
     });
     ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of (4|501)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores);
     await ctx.close();

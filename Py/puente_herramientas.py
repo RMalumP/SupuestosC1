@@ -31,6 +31,7 @@ import imagenes
 import importar_word
 import impugnaciones_datos as imp
 import menu_datos
+import normas_enlaces
 import piezas
 import publicar as pub
 import respuestas_datos
@@ -39,7 +40,7 @@ import simulacro
 import sincronizar_local as sl
 import temas_datos
 import titulos_datos
-from puente_web import RAIZ, _abierto, _con_cambios, _en_blanco, _en_proyecto, _entrada, _menu, _normas, _plantilla, foto, huella, publica
+from puente_web import RAIZ, _abierto, _citadas, _con_cambios, _en_blanco, _en_proyecto, _entrada, _menu, _normas, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
 _leidos = {}                                  # ruta → (huella, datos): no releer lo que no ha cambiado
@@ -664,6 +665,7 @@ def impugnaciones_de(csv, datos, ruta):
 @publica
 def temas_todos(abierto=None):
     """Las preguntas de todos los supuestos con su tema: {activo, simulacro, temas, preguntas: [{ruta, titulo, nivel, n, texto, ley, tema}]}.
+    Las que no lo tienen llevan además «propuesto»: {tema, por} o None (tema_propuesto).
     abierto: {ruta, datos} del que se está editando, que manda sobre lo guardado."""
     res = temas_datos.leer_texto((RAIZ / temas_datos.ARCHIVO).read_text(encoding="utf-8"))
     res["preguntas"] = []
@@ -674,7 +676,65 @@ def temas_todos(abierto=None):
         res["preguntas"] += [{"ruta": _rel(f), "titulo": _titulo(f, d), "nivel": niveles.get(f.stem, ""), "n": n, "texto": p.get("q") or "",
                               "ley": " · ".join(x for x in (p.get("tag"), p.get("law")) if x)[:300], "tema": p.get("tema") or ""}
                              for n, p in enumerate(d["preguntas"])]
+    if not all(x["tema"] for x in res["preguntas"]):
+        con = _con_tema(abierto)
+        for x, (ruta, n, arts, _tema) in zip(res["preguntas"], con):
+            if not x["tema"]:
+                x["propuesto"] = _proponer(con, ruta, n, arts)
     return res
+
+
+# Se propone con las preguntas que ya tienen tema. Medido con las 446 de diciembre de 2026, quitando cada una y las que son
+# iguales: sin contar su supuesto propone 270 y acierta 253 (94 %); contando las demás de su supuesto, 332 y 328 (99 %).
+SEGURO, CASI_TODAS, MIN_SUPUESTO = 0.75, 0.8, 4
+
+
+def _con_tema(abierto=None):
+    """[(ruta, nº, artículos que cita, tema)] de todas las preguntas, en el orden de temas_todos."""
+    normas, res = _normas(), []
+    for f, d in _todos():
+        if abierto and abierto["ruta"] == _rel(f):
+            d = abierto["datos"]
+        res += _suyas(_rel(f), d, normas)
+    return res
+
+
+def _suyas(ruta, datos, normas):
+    return [(ruta, n, {(c["norma"], c["n"]): c["cita"] for c in _citados(" ; ".join(p.get(k) or "" for k in ("law", "tag", "q")), normas)},
+             p.get("tema") or "") for n, p in enumerate(datos["preguntas"])]
+
+
+def _proponer(con, ruta, n, arts):
+    """{tema, por: el motivo} para una pregunta sin tema, o None si no está claro. Cada artículo que cita reparte un voto
+    entre los temas de las preguntas de otros supuestos que también lo citan; si casi todas las demás del suyo son de un
+    mismo tema, otro voto para ese."""
+    votos, por, suyas = {}, {}, [t for r, k, _a, t in con if r == ruta and k != n and t]
+    for a, cita in arts.items():
+        temas = [t for r, _k, l, t in con if r != ruta and t and a in l]
+        for t in set(temas):
+            votos[t] = votos.get(t, 0) + temas.count(t) / (len(temas) + 0.5)
+            por.setdefault(t, []).append((temas.count(t), cita))
+    if len(suyas) >= MIN_SUPUESTO:
+        t = max(sorted(set(suyas)), key=suyas.count)
+        if suyas.count(t) >= CASI_TODAS * len(suyas):
+            votos[t] = votos.get(t, 0) + 1
+            por.setdefault(t, []).append((0, ""))
+    if not votos:
+        return None
+    tema = max(sorted(votos), key=votos.get)
+    if votos[tema] < 0.5 or votos[tema] < SEGURO * sum(votos.values()):
+        return None
+    cuantas, cita = max(por[tema])
+    return {"tema": tema, "por": "casi todas las de este supuesto son de ese tema" if not cuantas else
+            "%s también %s el %s" % ("otra pregunta de ese tema" if cuantas == 1 else "otras %d preguntas de ese tema" % cuantas,
+                                     "cita" if cuantas == 1 else "citan", cita)}
+
+
+@publica
+def tema_propuesto(datos, i, ruta=None):
+    """El tema que parece tener una pregunta del supuesto abierto: {tema, por} o None si no está claro."""
+    suyas = _suyas(ruta, datos, _normas())
+    return _proponer(suyas + [x for x in _con_tema() if x[0] != ruta], ruta, i, suyas[i][2])
 
 
 @publica
@@ -851,7 +911,7 @@ def _citados(texto, normas):
     siglas = "|".join(re.escape(s) for s in sorted(reglas, key=len, reverse=True))
     patron = re.compile(r"\b[Aa]rt(ículos?|s?\.?)?\.?\s*(\d(?:(?!\bart)[^;:]){0,45}?)\b(" + siglas + r")(?![\wÀ-ÿ])")
     res, vistos = [], set()
-    for m in patron.finditer(re.sub(r"<[^>]+>", "", texto or "")):
+    for m in patron.finditer(normas_enlaces.sin_marcas(texto)):
         varios = (m[1] or "").rstrip(".").endswith("s")
         for k, x in enumerate(_ARTICULO.finditer(m[2])):
             if k and not (varios and x["otro"]):              # «art. 41.1 y 2»: el 2 es un apartado
@@ -895,6 +955,23 @@ def citas_de_todos():
     return {"normas": [{"boe": n["boe"], "nombre": n["siglas"][0], "nota": n.get("nota", "")} for n in normas if n.get("boe")], "preguntas": res}
 
 
+@publica
+def normas_citadas():
+    """Las que citan las preguntas por su número y no están en «Normas», las más citadas primero:
+    [{cita: «RD 625/2014», siglas: las formas de citarla, boe: su código o "" si no se sabe, preguntas: cuántas la citan}]"""
+    normas, codigos, de = _normas(), _citadas(), {}
+    puestas, siglas = {n["boe"] for n in normas}, {s for n in normas for s in n["siglas"]}
+    for f, d in _todos():
+        for n, p in enumerate(d["preguntas"]):
+            for _escrita, c in normas_enlaces.numeradas(" ; ".join(p.get(k) or "" for k in ("law", "tip", "q"))):
+                boe = codigos.get(c) or ""
+                if boe not in puestas and boe not in normas_enlaces.DEROGADAS and c not in siglas:
+                    x = de.setdefault(boe or c, {"cita": c, "siglas": [], "boe": boe, "preguntas": set()})      # «RDL 8/2015» y «RDLeg 8/2015» son la misma
+                    x["siglas"] += [s for s in normas_enlaces.siglas_de(c) if s not in x["siglas"]]
+                    x["preguntas"].add((f.name, n))
+    return sorted((dict(x, preguntas=len(x["preguntas"])) for x in de.values()), key=lambda x: (not x["boe"], -x["preguntas"], x["cita"]))
+
+
 # ── lo que queda por mirar, en todos los supuestos ──────────────────
 _ETIQUETA = re.compile(r"(?<!\S)#([\w-]{2,30})")          # las etiquetas propias van en la nota: «Mirar el plazo #difícil»
 
@@ -911,7 +988,7 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
     abierta = lambda clave: ((estados or {}).get(clave) or {}).get("estado", "pendiente") == "pendiente"   # noqa: E731
     normas, res = _normas(), {}
     for f, d in _todos():
-        hallazgos = revision.revisar(d, normas=normas, carpeta=RAIZ / "supuestos")
+        hallazgos = revision.revisar(d, normas=normas, carpeta=RAIZ / "supuestos", citadas=_citadas())
         dudosas = _recuento(_examenes_de(examenes, d["config"].get("titulo"), f.stem), d) if examenes else []
         l = (notas or {}).get(f.stem) or {}
         donde = notas_situar(d, l) if l else {}

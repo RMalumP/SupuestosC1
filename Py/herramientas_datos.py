@@ -11,7 +11,7 @@ Parte del editor de supuestos. No usa tkinter, así que se prueba sin pantalla.
   importar_csv    lo mismo desde un CSV
   problemas_por_pregunta   qué preguntas tienen fallos (para marcarlas en la lista)
   guardar_recuperacion / leer_recuperacion   autoguardado
-  errores_graves, duplicados, estadisticas, citas_sin_norma, plantillas   revisión y ayudas
+  errores_graves, duplicados, estadisticas, citas_sin_norma, citas_mal_escritas, plantillas   revisión y ayudas
 """
 import difflib
 import csv
@@ -21,6 +21,7 @@ import re
 from pathlib import Path
 
 import datos_html
+import normas_enlaces
 import revision
 
 LETRAS = "ABCDEFG"
@@ -471,15 +472,24 @@ _RE_CITA = re.compile(r"\b(?:art\.?|artículo|artículos|arts\.)\s*(\d+(?:\.\d+)
 def citas_sin_norma(datos, normas):
     """Citas «art. N» en las motivaciones sin ninguna norma conocida a menos de 45 caracteres
     (la página no las enlazará). `normas` es la lista de normas_enlaces. [(n.º de pregunta, cita)]"""
-    siglas = [s.lower() for n in normas for s in n.get("siglas", []) if s]
+    siglas, patron = [s.lower() for n in normas for s in n.get("siglas", []) if s], _enlazador(normas)[0]
     res = []
     for i, p in enumerate(datos["preguntas"], 1):
-        texto = re.sub(r"<[^>]+>", "", p.get("law", "") or "")
+        texto = normas_enlaces.sin_marcas(p.get("law"))
+        enlazadas = {m.start() for m in patron.finditer(texto)} if patron else ()      # con un nombre largo, que no cabe en la cola
         for m in _RE_CITA.finditer(texto):
             cola = m.group("cola").lower()
-            if not any(s in cola for s in siglas):
+            if m.start() not in enlazadas and not any(s in cola for s in siglas):
                 res.append((i, m.group(0).strip()))
     return res
+
+
+def citas_mal_escritas(datos, normas, citadas=None):
+    """Normas citadas con el número o el rango mal («Orden PJC7297/2026», «RDL 1415/2004»): [(n.º de pregunta, cómo está
+    escrita, cuál debe de ser o "")]. No se miran las respuestas: una falsa puede citar cualquier cosa."""
+    sabidas = normas_enlaces.conocidas(normas, citadas)
+    return [(i, escrita, suya) for i, p in enumerate(datos["preguntas"], 1)
+            for escrita, suya in normas_enlaces.mal_escritas(" ; ".join(p.get(k) or "" for k in ("law", "tip", "q", "tag")), sabidas)]
 
 
 # ── plantillas de pregunta ───────────────────────────────────────────
@@ -508,16 +518,24 @@ def pregunta_de_plantilla(nombre, bloque_id="B1", statement_id=None):
 
 
 # ── F4 · citas de la motivación que se enlazan al BOE ────────────────
+def _enlazador(normas):
+    """(patrón de las citas que se enlazan, {sigla: código del BOE}); sin normas, (None, {})"""
+    reglas = [(s, n.get("boe")) for n in normas or [] for s in n.get("siglas", []) if s and n.get("boe")]
+    if not reglas:
+        return None, {}
+    alt = "|".join(re.escape(s) for s, _b in sorted(reglas, key=lambda r: -len(r[0])))
+    # Sin pasar de una cita a otra: «art. 82), remite al artículo 607 de la LEC» no es el 82 de la LEC. Con una «y» sí:
+    # «artículo 36 y artículo 65 del RD 84/1996». Igual que en js/app-uso.js
+    return re.compile(r"\b([Aa]rt(?:ículos?|s?\.?)?\.?\s*(\d+)(?:\by (?:(?:d|en )?el )?[Aa]rt|(?!\b[Aa]rt)[^;:]){0,45}?\b(" + alt + r")(?![\wÀ-ÿ]))"), dict(reglas)
+
+
 def enlaces_boe(texto, normas):
     """Las mismas citas que la página convierte en enlace (js/app-uso.js):
     «art. 12 … LGSS» → [(cita, artículo, siglas, dirección del BOE)], sin repetir."""
-    reglas = [(s, n.get("boe")) for n in normas or [] for s in n.get("siglas", []) if s and n.get("boe")]
-    if not reglas:
+    patron, boe_de = _enlazador(normas)
+    if not patron:
         return []
-    alt = "|".join(re.escape(s) for s, _b in sorted(reglas, key=lambda r: -len(r[0])))
-    patron = re.compile(r"\b([Aa]rt(?:ículos?|s?\.?)?\.?\s*(\d+)[^;:]{0,45}?\b(" + alt + r")(?![\wÀ-ÿ]))")
-    boe_de = dict(reglas)
-    plano = re.sub(r"<[^>]+>", "", texto or "")
+    plano = normas_enlaces.sin_marcas(texto)
     res, vistos = [], set()
     for m in patron.finditer(plano):
         art, sig = m.group(2), m.group(3)

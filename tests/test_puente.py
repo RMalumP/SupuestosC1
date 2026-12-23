@@ -443,6 +443,34 @@ class Normas(unittest.TestCase):
         finally:
             ruta.write_bytes(antes)
 
+    def test_las_citadas_que_faltan(self):
+        ruta = COPIA / "datos" / "normas-datos.js"
+        antes = ruta.read_bytes()
+        try:
+            ya = llamar("normas_citadas")
+            self.assertEqual(ya, sorted(ya, key=lambda x: not x["boe"]))                # las que no tienen código, al final
+            for boe in ("BOE-A-2014-7684", "BOE-A-2021-21007"):
+                llamar("norma_quitar", i=next(i for i, n in enumerate(llamar("normas_leer")) if n["boe"] == boe))
+            faltan = [x for x in llamar("normas_citadas") if x not in ya]
+            self.assertEqual({x["cita"]: x["siglas"] for x in faltan}, {"RD 625/2014": ["RD 625/2014", "Real Decreto 625/2014"], "Ley 19/2021": ["Ley 19/2021"]})
+            self.assertGreater(faltan[0]["preguntas"], 5)
+            n = len(llamar("normas_leer"))
+            self.assertIn("ya los usa", fallo("normas_anadir", nuevas=[{"siglas": x["siglas"], "boe": x["boe"]} for x in faltan] + [{"siglas": ["LGSS"], "boe": "BOE-A-2020-1"}]))
+            self.assertEqual(len(llamar("normas_leer")), n)                             # o todas o ninguna
+            r = llamar("normas_anadir", nuevas=[{"siglas": x["siglas"], "boe": x["boe"]} for x in faltan])
+            self.assertEqual((len(r["normas"]), r["i"], list(r["cambios"])), (n + 2, None, ["datos/normas-datos.js"]))
+            self.assertEqual(llamar("normas_citadas"), ya)
+        finally:
+            ruta.write_bytes(antes)
+
+    def test_avisa_de_las_citas_mal_escritas(self):
+        d = llamar("abrir", ruta="supuestos/supuesto_1.html")["datos"]
+        d["preguntas"][0]["law"] = "Art 5. Orden PJC7297/2026. Lo demás, en el art. 80 del RDL 1415/2004."
+        for r in (llamar("lista_preguntas", datos=d), llamar("comprobar", datos=d)):
+            suyos = [h["texto"] for h in r["hallazgos"] if h["pregunta"] == 0 and "cita" in h["texto"]]
+            self.assertEqual(suyos, ["Pregunta 1: la cita «Orden PJC7297/2026» parece mal escrita. ¿Es «Orden PJC/297/2026»?",
+                                     "Pregunta 1: la cita «RDL 1415/2004» parece mal escrita. ¿Es «Real Decreto 1415/2004»?"])
+
 
 class Novedades(unittest.TestCase):
     def test_anadir_comentar_ocultar_y_quitar(self):
@@ -1208,6 +1236,35 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.op("preguntas_cambiar", indices=[1], tema="")
         self.assertNotIn("tema", self.d["preguntas"][1])
 
+    def test_tema_propuesto(self):
+        for q in self.d["preguntas"]:
+            q.pop("tema", None)
+        q = self.d["preguntas"][0]
+        nada = {"law": "", "tag": "", "q": "¿Qué día es?"}
+        q.update(nada, law="Art. 169 LGSS")
+        r = llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA)
+        self.assertEqual(r["tema"], "S8")
+        self.assertRegex(r["por"], r"^otras \d+ preguntas de ese tema también citan el art\. 169 LGSS$")
+        q.update(nada)
+        self.assertIsNone(llamar("tema_propuesto", datos=self.d, i=0))                        # no cita nada, y las demás no tienen tema
+        for x in self.d["preguntas"][1:]:
+            x["tema"] = "S11"
+        self.assertEqual(llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA), {"tema": "S11", "por": "casi todas las de este supuesto son de ese tema"})
+        q["law"] = "Art. 169 LGSS"
+        self.assertIsNone(llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA))        # una cosa por la otra: no está claro
+        l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
+        self.assertEqual([(x["ruta"], x["n"], x["propuesto"]) for x in l if "propuesto" in x], [(self.RUTA, 0, None)])
+
+    def test_los_temas_propuestos_aciertan(self):
+        """Con todas las clasificadas: se quita cada una y su supuesto, y se mira si propone el que lleva."""
+        ph = sys.modules["puente_herramientas"]
+        con, bien, mal = ph._con_tema(), 0, 0
+        for ruta, n, arts, tema in con:
+            r = ph._proponer([x for x in con if x[0] != ruta], ruta, n, arts)
+            bien, mal = bien + bool(r and r["tema"] == tema), mal + bool(r and r["tema"] != tema)
+        self.assertGreater(bien, 200)
+        self.assertGreater(bien / (bien + mal), 0.9)
+
     def test_las_citas_de_la_web_son_las_mismas(self):
         """«Por artículo» busca con js/practica-datos.js: tiene que encontrar lo mismo que el editor."""
         ph = sys.modules["puente_herramientas"]
@@ -1221,6 +1278,32 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), aqui)
         self.assertGreater(sum(bool(x) for x in aqui), 200)
+
+    def test_lo_que_cita_la_ley_de_1994_va_al_articulo_de_hoy(self):
+        """El examen oficial copia reglamentos con la numeración de la LGSS de 1994: el texto no cambia, el enlace sí."""
+        import re
+        ph = sys.modules["puente_herramientas"]
+        normas, d = puente._normas(), next(d for f, d in ph._todos() if f.stem == "supuesto_EX03E")
+        lgss = lambda i: [c["n"] for c in ph._citados(d["preguntas"][i - 1]["law"], normas) if c["norma"] == "BOE-A-2015-11724"]   # noqa: E731
+        self.assertEqual({i: lgss(i) for i in (42, 45, 60, 62, 78, 81)},
+                         {42: ["29"], 45: ["29"], 60: ["229"], 62: ["224"], 78: ["29", "33", "35"], 81: ["22", "29"]})
+        self.assertIn("artículo 26 del texto refundido de la Ley General de la Seguridad Social", re.sub(r"<[^>]+>", "", d["preguntas"][41]["law"]))
+        self.assertNotIn("BOE-A-1994-14960", [n["boe"] for n in normas] + [x["boe"] for x in llamar("normas_citadas")])
+
+    def test_los_enlaces_del_examen_son_los_mismos(self):
+        """Lo que js/app-uso.js convierte en enlace al corregir y lo que dice el editor (herramientas_datos.enlaces_boe)."""
+        import re
+        ph, herr = sys.modules["puente_herramientas"], sys.modules["herramientas_datos"]
+        normas = puente._normas()
+        textos = [re.sub(r"<[^>]+>", "", p.get("law") or "") for _f, d in ph._todos() for p in d["preguntas"]]
+        guion = ("const js=require('fs').readFileSync(process.argv[1],'utf8'),hacer=/reglas\\.re = (new RegExp\\(.*\\));/.exec(js)[1];let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{"
+                 "const {siglas,textos}=JSON.parse(s),alt=siglas.sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')).join('|'),re=eval(hacer);"
+                 "console.log(JSON.stringify(textos.map(t=>[...t.matchAll(re)].map(m=>[m[2],m[3]]))))})")
+        r = subprocess.run(["node", "-e", guion, str(RAIZ / "js" / "app-uso.js")], input=json.dumps({"siglas": [s for n in normas for s in n["siglas"]], "textos": textos}),
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        patron = herr._enlazador(normas)[0]
+        self.assertEqual(json.loads(r.stdout), [[[m[2], m[3]] for m in patron.finditer(t)] for t in textos])
 
     def test_las_notas_siguen_a_su_pregunta(self):
         import re

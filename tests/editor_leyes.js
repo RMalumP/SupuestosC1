@@ -3,7 +3,7 @@
 const { montar, pagina, entrar, ayudas } = require('./editor_web.js');
 
 module.exports = async function ({ navegador, BASE, registrar }) {
-    const a = ayudas('leyes', registrar), { ver, probar, doc, abrir, ventana } = a, LGSS = 'BOE-A-2015-11724';
+    const a = ayudas('leyes', registrar), { ver, probar, doc, abrir, ventana, escribir } = a, LGSS = 'BOE-A-2015-11724';
     const m = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(m.ctx, BASE), boe = m.boe; await entrar(pg);
     Object.assign(boe.cambios, { [LGSS + '/147']: ['20261020', 'El plazo será de quince días.'], [LGSS + '/305']: ['20260901', 'Cambió antes que casi todos.'] });
     const secciones = () => pg.$$eval('.leyes .cab-parte h3', l => l.map(x => x.textContent));
@@ -34,6 +34,21 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await w.locator('textarea').fill('Duerme bien.'); await w.locator('text=Añadir').click(); await pg.waitForSelector('.apartado-fila >> text=Consejos'); await pg.locator('.apartado-fila', { hasText: 'Consejos' }).locator('text=Editar…').click(); const e = pg.locator('dialog[open]').last(); await e.locator('textarea').fill('Descansa.'); await e.locator('text=Guardar').click(); await pg.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1);
         const t = await pg.evaluate(async () => { const { p } = await import('/editor/js/proyecto.js'); return new TextDecoder().decode(p.locales.get('datos/supuestos-datos.js').bytes); }); await ventana(pg, 'Cerrar');
         return (t.includes('G.SUPC1_APARTADOS = {"ocultos": ["estudio:guardadas"]') && t.includes('{"id": "consejos", "sitio": "estudio:nueva", "titulo": "Consejos", "texto": "Descansa."}')) || t.slice(0, 4000);
+    });
+    await probar('Normas: las citadas que faltan se añaden de una en una o todas, con el código que ya se sabe', async () => {
+        /* se quitan tres para que falten */
+        await pg.click('.util >> text=Normas'); await pg.waitForSelector('.normas .fila-lista'); const filas = () => pg.locator('.normas .fila-lista').count(), antes = await filas(), sin = '.normas-citadas li:has(a)';
+        for (const [k, x] of ['RD 625/2014', 'LISOS', 'Ley 19/2021', 'RD 1299/2006'].entries()) { await pg.click('.normas .fila-lista:has-text("' + x + '")'); await pg.click('.normas >> text=Quitar'); await ventana(pg, 'Quitar'); await pg.waitForFunction(n => document.querySelectorAll('.normas .fila-lista').length === n, antes - k - 1); }
+        await pg.waitForFunction(s => document.querySelectorAll(s).length === 3, sin); const t = await pg.textContent('.normas-citadas'); if (!/sin poner aquí \(\d+\)/.test(t) || !/RD 625\/2014La citan \d+ preguntas/.test(t)) return t;       // LISOS no se cita por su número
+        const pedidas = boe.peticiones.length; await pg.click('.normas-citadas [aria-label="Añadir RD 625/2014"]'); await pg.waitForFunction(s => document.querySelectorAll(s).length === 2, sin); await pg.click('.normas-citadas >> text=Añadir todas'); await pg.waitForFunction(s => !document.querySelector(s), sin); if (boe.peticiones.length !== pedidas) return 'ha pedido algo al BOE';
+        await pg.click('.normas-citadas [aria-label^="Escribir el código de"] >> nth=0'); const s = await pg.inputValue('.normas .grupo input >> nth=0'), texto = await pg.evaluate(async () => { const { p } = await import('/editor/js/proyecto.js'); return new TextDecoder().decode(p.locales.get('datos/normas-datos.js').bytes); }); await ventana(pg, 'Cerrar');
+        return /\d/.test(s) && texto.includes('{ siglas: ["RD 625/2014", "Real Decreto 625/2014"], boe: "BOE-A-2014-7684" }') && texto.includes('boe: "BOE-A-2021-21007"') || [s, texto.slice(-900)];
+    });
+    await probar('una cita mal escrita avisa en la ficha, y el tema propuesto se pone con un botón, aquí y en «Temas de las preguntas»', async () => {
+        await abrir(pg, 'supuesto_T8IT'); const q = async n => (await doc(pg)).datos.preguntas[n], tema = '[data-foco=tema]', propone = '.tema-propuesto button';
+        await escribir(pg, 0, 'Según la Orden PJC7297/2026, ¿cuánto es?'); await pg.waitForSelector('.derecha .problemas >> text=¿Es «Orden PJC/297/2026»?'); if (await pg.isHidden(tema)) await pg.click('[data-foco=datos]');
+        await pg.selectOption(tema, ''); await pg.waitForSelector(propone); const t = await pg.textContent('.tema-propuesto'); if (!/Poner .+ · Incapacidad temporal y permanente/.test(t) || !/\(.+ese tema/.test(t)) return t; await pg.click(propone); if ((await q(0)).tema !== 'S8' || await pg.inputValue(tema) !== 'S8' || await pg.isVisible(propone)) return 'no lo pone';
+        await pg.selectOption(tema, ''); await pg.waitForSelector(propone); await a.menu(pg, 'Temas de las preguntas'); await pg.click('.temas .filtros >> text=/^Sin tema/'); await pg.click('.temas .fila-lista .propuesto'); await pg.waitForSelector('.temas .vacio >> text=ya tienen tema todas'); await ventana(pg, 'Cerrar'); return (await q(0)).tema === 'S8';
     });
     ver('sin errores de JavaScript', !pg.errores.filter(e => !/status of (4|50)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores); await m.ctx.close();
 };

@@ -12,6 +12,8 @@
        Igual que «_citados» de Py/puente_herramientas.py (la prueba compara los dos): si se cambia uno, el otro también. */
     var SUFIJO = '(?:\\s*(?:bis|ter|qu[aá]ter|quinquies|sexies|septies|octies))?', L = 'A-Za-zÀ-ÖØ-öø-ÿ0-9_';
     var limpia = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    // «sin_marcas» de Py/normas_enlaces.py: una cita con la numeración de la LGSS de 1994 cuenta como la del artículo de hoy
+    var deHoy = function (_, n) { return 'artículo' + (n.indexOf('-') < 0 ? '' : 's') + ' ' + n.replace(/-/g, ' y ') + ' LGSS'; };
     function buscador(normas) {
         var boe = {};
         (normas || []).forEach(function (n) { (n.siglas || []).forEach(function (s) { if (s && n.boe) boe[s] = n.boe; }); });
@@ -19,7 +21,7 @@
         var patron = siglas && new RegExp('(^|[^' + L + '])[Aa]rt(ículos?|s?\\.?)?\\.?\\s*(\\d(?:(?!(?<![' + L + '])art)[^;:]){0,45}?)(?<![' + L + '])(' + siglas + ')(?![' + L + '])', 'g');
         var articulo = new RegExp('(?:^|(,|(?<![' + L + '])(?:y|e|o|al?)(?![' + L + ']))\\s*)(\\d+)((?![' + L + '])' + SUFIJO + ')((?:\\.\\d+(?!\\d*\\/)|\\.?[a-zñ]\\)|\\.[a-zñ](?![' + L + ']))*)', 'gi');
         return function (texto) {
-            var res = [], vistos = {}, m, x, t = String(texto || '').replace(/<[^>]+>/g, '');
+            var res = [], vistos = {}, m, x, t = String(texto || '').replace(/<span class="lgss-(\d+(?:-\d+)*)">[\s\S]*?<\/span>/g, deHoy).replace(/<[^>]+>/g, '');
             if (!patron) return res;
             patron.lastIndex = 0;
             while ((m = patron.exec(t))) {

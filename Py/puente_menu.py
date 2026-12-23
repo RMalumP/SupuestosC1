@@ -275,6 +275,15 @@ def norma_poner(i, siglas, boe, nota=""):
 
 
 @publica
+def normas_anadir(nuevas):
+    """Varias de una vez: [{siglas, boe}]. O entran todas o no entra ninguna."""
+    def cambio(normas):
+        for n in nuevas:
+            normas_enlaces.poner(normas, None, ", ".join(n["siglas"]), n["boe"])
+    return _con_normas(cambio)
+
+
+@publica
 def norma_quitar(i):
     return _con_normas(lambda normas: normas.pop(i) and None)
 
