@@ -1,6 +1,6 @@
 /* NOVEDADES LEGISLATIVAS · lo que sale en novedades.html. Lo busca en el BOE un trabajo de GitHub (Py/novedades_boe.py), cada día
    y al publicar «Normas»; aquí se añade una norma con su dirección, se comenta o se oculta (Py/novedades_datos.py). */
-import { h, ventana, vaciar, boton, campo, entrada, confirmar, estado } from './ui.js';
+import { h, ventana, vaciar, boton, campo, entrada, confirmar, estado, resumen } from './ui.js';
 import { lista } from './lista.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
@@ -23,7 +23,7 @@ export async function novedades() {
     function pintar() {
         const arriba = izq.firstChild ? izq.firstChild.scrollTop : 0;
         vaciar(izq, lista({ etiqueta: 'Novedades', elegida: d.lista.findIndex(x => x.codigo === elegida), vacio: 'Todavía no hay ninguna.', alElegir: (i, teclas) => { elegida = d.lista[i].codigo; mal.hidden = true; pintar(); if (teclas) izq.firstChild.focus(); else if (matchMedia('(max-width: 859px)').matches) der.scrollIntoView({ block: 'start' }); },
-            filas: d.lista.map(x => ({ clase: x.oculta ? 'oculta' : '', hijos: [h('span.dos-renglones', h('span', x.titulo), h('small', x.buscada ? [enFecha(x.fecha), resumenDe(x)].filter(Boolean).join('  ·  ') : 'Se busca en el BOE al publicar')), x.oculta ? h('span.chip', 'oculta') : x.puesta ? h('span.chip.subido', 'añadida') : x.texto ? h('span.chip', 'comentada') : null] })) })); izq.firstChild.scrollTop = arriba;
+            filas: d.lista.map(x => ({ clase: x.oculta ? 'oculta' : '', hijos: [h('span.dos-renglones', h('span', resumen(x.titulo, 140)), h('small', x.buscada ? [enFecha(x.fecha), resumenDe(x)].filter(Boolean).join('  ·  ') : 'Se busca en el BOE al publicar')), x.oculta ? h('span.chip', 'oculta') : x.puesta ? h('span.chip.subido', 'añadida') : x.texto ? h('span.chip', 'comentada') : null] })) })); izq.firstChild.scrollTop = arriba;
         mirado.textContent = d.mirado ? 'El BOE se mira solo una vez al día. Última anotación: ' + enFecha(d.mirado.replace(/-/g, '')) + '.' : 'El BOE se mirará solo una vez al día; todavía no se ha hecho ninguna vez.'; ficha();
     }
     function ficha() {

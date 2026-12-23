@@ -1,14 +1,14 @@
 name: Novedades legislativas
 
-# Una vez al día mira en el BOE (datos abiertos, sin contraseña) si ha cambiado alguna de las normas de
-# datos/normas-datos.js y lo escribe en datos/boe-datos.js, que es lo que enseña novedades.html.
+# Una vez al día mira en el BOE (datos abiertos, sin contraseña) si ha cambiado alguna de las leyes de
+# datos/normas-datos.js o de las que citan los supuestos, y lo escribe en datos/boe-datos.js, que es lo que enseña novedades.html.
 # Es gratis: GitHub no cobra las Actions de un repositorio público.
 # También se puede lanzar a mano: Actions → Novedades legislativas → Run workflow.
 on:
   # También al publicar desde el editor una norma nueva o una novedad puesta a mano: se rellena en un par de minutos.
   push:
-    branches: [claude/plantillas_editor, claude/serene-shannon-nxkz93]   # la segunda, solo para probarlo
-    paths: [datos/normas-datos.js, .github/workflows/novedades.yml]
+    branches: [claude/plantillas_editor]
+    paths: [datos/normas-datos.js]
   schedule:
     - cron: "38 9 * * *"
   workflow_dispatch:

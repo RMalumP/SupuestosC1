@@ -1278,7 +1278,7 @@ class NovedadesDelBoe(unittest.TestCase):
         self.assertEqual(set(r["novedades"]), {"BOE-A-2026-24700", "BOE-A-2026-900"})          # ni la de hace más de un año ni la convalidación
         x = r["novedades"]["BOE-A-2026-24700"]
         self.assertEqual((x["titulo"], x["fecha"]), ("Real Decreto-ley 42/2026, de 24 de noviembre, de prueba", "20261125"))
-        self.assertEqual(x["cambia"], [{"norma": self.LGSS, "sigla": "LGSS", "dice": "Se modifica, con los efectos indicados, los arts. 177 y 305 bis",
+        self.assertEqual(x["cambia"], [{"norma": self.LGSS, "sigla": "LGSS", "dice": "Se modifican, con los efectos indicados, los arts. 177 y 305 bis",
                                         "arts": [["a177", "Artículo 177", "20270101", "177", 3], ["a305bis", "Artículo 305 bis", "20270101", "305 bis", 0]]}])
         self.assertEqual(r["novedades"]["BOE-A-2026-900"]["cambia"][0]["dice"], "Se deja sin efecto la modificación del art. 5")
         self.assertNotIn(self.nb.CONSOLIDADA + "/id/%s/texto/indice" % self.ET_, self.pedidas)   # sin cambios no se pide su índice
@@ -1321,6 +1321,11 @@ class NovedadesDelBoe(unittest.TestCase):
         self.analisis = {"BOE-A-2026-24700": ""}
         r, fallos, _m = self.mirar()
         self.assertEqual((fallos, r["novedades"]["BOE-A-2026-24700"]["cambia"]), ([], [{"norma": "BOE-A-2026-24700", "sigla": "RDL 42/2026", "nueva": True, "arts": []}]))
+
+    def test_como_se_llama_un_articulo(self):
+        for titulo, nombre, n in (("Art 12.", "Artículo 12", "12"), ("Artículo 305 bis. De algo", "Artículo 305 bis", "305 bis"), ("Artículo 153 quáter", "Artículo 153 quáter", "153 quater"),
+                                  ("Disposición final única. Entrada", "Disposición final única", ""), ("Artículo único", "Artículo único", "")):
+            self.assertEqual((self.nb.nombre_corto(titulo), self.nb.numero(titulo)), (nombre, n))
 
     def test_las_que_citan_los_supuestos(self):
         n = self.nb.numeradas

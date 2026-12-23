@@ -42,7 +42,7 @@ DIAS = 365                  # cuánto se queda una novedad en la página
 RECIENTE = 45               # días en que se vuelven a mirar los artículos: el BOE puede tardar en incorporar un cambio
 CADA_CUANTO_ANOTAR = 7      # días: sin novedades no se toca el archivo, salvo una vez por semana (así se ve que sigue mirando)
 INTENTOS, PAUSA = 4, 0.2
-_ARTICULO = re.compile(r"art[ií]culo (\d+)(?: ?(bis|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies))?\b", re.I)
+_ARTICULO = re.compile(r"art(?:[ií]culo|\.)? (\d+)(?: ?(bis|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies))?\b", re.I)
 _CAMBIA = re.compile(r"MODIFICA|DEROGA|AÑADE|SUPRIME|SUSTITUYE|PRORROGA|ACTUALIZA|DEJA|CORR|CONFORMIDAD|DESARROLLA", re.I)
 _SOLO_TRAMITE = re.compile(r"^(Recurso|Cuestión|SE PUBLICA)", re.I)
 # Cómo se citan las normas por su número → cómo se escribe aquí; y qué rangos del BOE valen para cada una
@@ -86,9 +86,10 @@ def _de(e, nombre):
 def frase(relacion, texto):
     """Lo que dice el BOE, en minúsculas y sin repetir quién lo cambia: «SE MODIFICA» + «, con efectos de…, el art. 177, por
     Real Decreto-ley 42/2026, de 24 de noviembre» → «Se modifica, con efectos de…, el art. 177»."""
-    t = re.sub(r",? por (?=(?:Ley|Real|Orden|Resoluci|Sentencia|Reforma|Decreto|Acuerdo)[^;]*$)[^;]*$", "", texto.replace("[sic]", ""))
+    t = re.sub(r"(?:,? por|:) (?=(?:Ley|Real|Orden|Resoluci|Sentencia|Reforma|Decreto|Acuerdo)[^;]*$)[^;]*$", "", texto.replace("[sic]", ""))
     t = re.sub(r"\bSE [A-ZÁÉÍÓÚÑ]+(?: (?:SIN EFECTO|DE CONFORMIDAD|EN RELACIÓN))?|\bCORRECCIÓN\b", lambda m: m[0].lower(), relacion + " " + t)
     t = re.sub(r"\s+", " ", re.sub(r"\s+([,;.:])", r"\1", t)).strip(" .,;")
+    t = re.sub(r"\b(se (?:modifica|añade|deroga|suprime))(?=(?:,[^,;]*,| con efectos[^,;]*,)? (?:los|las|determinad[oa]s)\b)", r"\1n", t)      # «se modifica los arts.»
     return (t[:1].upper() + t[1:])[:600]
 
 
@@ -143,7 +144,7 @@ def buscar(citada, pide):
 # ── lo que dicen los supuestos ──────────────────────────────────────
 def nombre_corto(titulo):
     """«Artículo 305. Extensión del campo…» → «Artículo 305»."""
-    t = titulo.strip("[] ").split(". ")[0].rstrip(". ")
+    t = re.sub(r"^art(?:[ií]culo)?\.? (?=\d)", "Artículo ", titulo.strip("[] "), flags=re.I).split(". ")[0].rstrip(". ")
     return (t[:1].upper() + t[1:])[:90]
 
 
@@ -219,7 +220,7 @@ class Mirada:
         res = {}
         for c in numeros:
             codigo = self.antes["citadas"].get(c)
-            if codigo is None:
+            if codigo is None or not codigo and int(c[-4:]) >= self.hoy.year - 1:       # una reciente puede no estar todavía
                 try:
                     codigo = buscar(c, self.pide)
                 except (OSError, NoEsta) as e:

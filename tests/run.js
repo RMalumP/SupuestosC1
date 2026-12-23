@@ -98,7 +98,7 @@ const normalizar = t => decodeURIComponent((t || '').replace(/\+/g, ' ')).replac
 
 /* ───────── 1. carga ───────── */
 async function carga() {
-    const paginas = ['index.html', 'mi-estudio.html', 'practicar.html', 'repaso.html?hoy', 'resultados/resultados.html']
+    const paginas = ['index.html', 'mi-estudio.html', 'practicar.html', 'novedades.html', 'repaso.html?hoy', 'resultados/resultados.html']
         .concat(supuestos.map(s => 'supuestos/' + s), plantillas.map(s => 'Py/' + s));
     const ctx = await contexto();
     for (const p of paginas) {

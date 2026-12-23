@@ -21,5 +21,12 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('buscar quién cita un artículo, y se va a la pregunta', async () => { await pg.fill('.leyes input[aria-label="Artículo"]', '357'); await pg.click('.leyes section:last-of-type .fila-lista:has-text("Los otros Alcántara") >> nth=0'); await pg.waitForFunction(() => /^Pregunta 2 /.test((document.querySelector('.titulo-ficha') || document.body).textContent)); return /357/.test((await doc(pg)).datos.preguntas[1].law); });
     await probar('si el BOE no contesta, queda el enlace para abrirlo allí', async () => { boe.caido = true; await pg.click('.boe >> text=art. 359 LGSS'); await pg.waitForSelector('.articulo .error'); return /#a359$/.test(await pg.getAttribute('.articulo a', 'href')); });
+    await probar('novedades legislativas: se añade con su dirección, se comenta, se oculta y sale en «Publicar»', async () => {
+        await pg.click('.cab-volver'); await pg.click('.util >> text=Novedades legislativas'); await pg.waitForSelector('.novedades .lista'); const campo = '.novedades [aria-label="Dirección o código del BOE"]';
+        await pg.fill(campo, 'no es nada'); await pg.click('.novedades >> text=Añadir'); await pg.waitForSelector('.novedades .error >> text=No encuentro un código');
+        await pg.fill(campo, 'https://www.boe.es/diario_boe/txt.php?id=BOE-A-2099-77'); await pg.press(campo, 'Enter'); await pg.waitForSelector('.nov-ficha >> text=BOE-A-2099-77'); await pg.fill('.nov-ficha textarea', 'Cambia el plazo.'); await pg.click('.nov-ficha >> text=Ocultar en la web'); await pg.waitForSelector('.novedades .oculta >> text=BOE-A-2099-77');
+        const t = await pg.evaluate(async () => { const { p } = await import('/editor/js/proyecto.js'); return [...p.locales.keys()].join() + '|' + new TextDecoder().decode(p.locales.get('datos/normas-datos.js').bytes); }); await ventana(pg, 'Cerrar');
+        return t.includes('"BOE-A-2099-77": {"puesta": true, "texto": "Cambia el plazo.", "oculta": true}') || t.slice(-300);
+    });
     ver('sin errores de JavaScript', !pg.errores.filter(e => !/status of (4|50)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores); await m.ctx.close();
 };

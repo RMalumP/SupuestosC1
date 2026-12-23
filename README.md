@@ -30,6 +30,7 @@ El sitio está disponible en:
 - **Mi estudio:** estadísticas personales, banco de preguntas falladas (con «Practicar falladas»), favoritas, marcadas, subrayados y notas.
 - **Repaso de hoy y Practicar:** las preguntas falladas vuelven cuando toca, de todos los supuestos juntas, y se pueden practicar todas las que citan un artículo.
 - **Compararse con los demás** al corregir: la nota media y cuántos aciertan cada pregunta, sin nombres.
+- **Novedades legislativas:** qué artículos han cambiado en el BOE de las leyes que citan los supuestos, puesto al día solo, y las preguntas que los citan para practicarlas.
 - **Copia de tus datos en un archivo** e **imprimir un supuesto sin hacer**, con su hoja de respuestas.
 - **Atajos de teclado** (A–G, flechas, M, H, N, ?) y deslizar el dedo para cambiar de pregunta; enlaces automáticos al BOE en la motivación de las respuestas.
 
@@ -43,6 +44,7 @@ El sitio está disponible en:
 - **Publicar cambios:** sube el número de `VERSION` en `sw.js`; así los usuarios ven el aviso «Hay una versión nueva».
 - **Sincronizar entre dispositivos (Google Drive, apagado hasta poner el «clientId» en `sync-config.js`):** cada persona guarda su copia en una carpeta oculta de su propio Drive; ventana explicativa antes de empezar. Ver `Py/INSTRUCCIONES.txt`.
 - **Compararse con los demás:** `.github/workflows/comparar.yml` rehace cada lunes `datos/comparar-datos.js` con los exámenes ya hechos (también a mano: `python3 Py/comparar.py`).
+- **Novedades legislativas** (`novedades.html`): `.github/workflows/novedades.yml` mira cada día en el BOE si ha cambiado alguna de las leyes de `datos/normas-datos.js` o de las que citan los supuestos, y lo escribe en `datos/boe-datos.js` (también a mano: `python3 Py/novedades_boe.py`). En el editor («Novedades legislativas») se añaden otras con su dirección del BOE, se comentan y se ocultan.
 - **Temas de las preguntas:** se ponen en el editor web (menú → «Temas de las preguntas…»). «Cómo vas por temas» y «Simulacro a medida» no salen en la web hasta activarlos ahí mismo.
 - **Pruebas y validación:** `python3 Py/validar_supuestos.py` revisa los supuestos y el menú; `npm test` abre las páginas en un navegador y comprueba envíos, aspecto y funciones (ver `tests/LEEME.txt`). En GitHub corren solas en cada subida.
 - **Datos anónimos de intentos a medias:** preparado pero apagado; se activa en `telemetria-config.js` (pasos en `Py/INSTRUCCIONES.txt`).

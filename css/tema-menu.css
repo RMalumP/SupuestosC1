@@ -251,7 +251,7 @@ button.btn-practicar { border: 0; cursor: pointer; font-family: inherit; }
 .repaso-hoy span { font-size: 0.9rem; opacity: 0.85; }
 .repaso-hoy[hidden] { display: none; }
 .menu-hoy { margin: 0 0 16px; }
-.chip.nuevo { margin-left: 8px; background: #2f6f93; color: #fff; vertical-align: middle; font-size: 0.72rem; }
+.chip.nuevo { margin-left: 8px; background: #2f6f93; color: #fff; vertical-align: middle; font-size: 0.72rem; white-space: nowrap; }
 
 /* Logotipo propio: en oscuro, la versión clara */
 .logo-wrap img { filter: none; }
