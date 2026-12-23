@@ -135,6 +135,38 @@ def bloque_tipo(datos, i, tipo):
     return {"bloque": i}
 
 
+def bloque_cuantas(datos, i, n):
+    """Cuántas preguntas lleva el bloque: las que sobran pasan al principio del siguiente, y las que faltan
+    vienen de él. El último se las cambia con el anterior."""
+    bloques, b = datos["bloques"], _uno(datos["bloques"], i, "ningún bloque")
+    if len(bloques) == 1:
+        raise NoSePuede("Hace falta otro bloque con el que repartirlas.")
+    ultimo = i == len(bloques) - 1
+    otro = bloques[i - 1 if ultimo else i + 1]
+    if otro["tipo"] != b["tipo"]:
+        raise NoSePuede("«%s» no es del mismo tipo: las preguntas se cambian de bloque en su ficha." % otro["titulo"])
+    suyas, las = ([q for q in datos["preguntas"] if q["bloqueId"] == x["id"]] for x in (b, otro))
+    n = max(0, int(n))
+    sobran, faltan = max(0, len(suyas) - n), max(0, n - len(suyas))
+    if faltan > len(las):
+        raise NoSePuede("En «%s» no quedan más preguntas que pasar." % otro["titulo"])
+    for q in suyas[:sobran] if ultimo else suyas[len(suyas) - sobran:]:
+        q["bloqueId"] = otro["id"]
+    for q in las[len(las) - faltan:] if ultimo else las[:faltan]:
+        q["bloqueId"] = b["id"]
+    ordenar_preguntas(datos)
+    return {"bloque": i}
+
+
+def bloque_a_todos(datos, i):
+    """Pone en los demás bloques los puntos y las opciones de este (no el nombre, el tipo, el color ni la reserva)."""
+    b = _uno(datos["bloques"], i, "ningún bloque")
+    for x in datos["bloques"]:
+        x.update({k: b[k] for k in ("acierto", "fallo", "blanco", "porIntento", "modo", "opcionUnaEnUna",
+                                    "cabeceraSobreEnunciado") if k in b})
+    return {"bloque": i, "mensaje": "Los demás bloques llevan ya los puntos y las opciones de «%s»." % b["titulo"]}
+
+
 # ── enunciados ──────────────────────────────────────────────────────
 def enunciado_anadir(datos):
     ident = _libre({e["id"] for e in datos["enunciados"]}, "E")
@@ -402,5 +434,5 @@ OPERACIONES = {f.__name__: f for f in (
     enunciado_anadir, enunciado_duplicar, enunciado_borrar, enunciado_mover, enunciado_renombrar,
     hecho_anadir, hecho_borrar, hecho_mover, hito_anadir, hito_borrar, hito_mover,
     pregunta_anadir, pregunta_duplicar, pregunta_borrar, pregunta_mover, pregunta_bloque,
-    pregunta_enunciado, pregunta_llevar, preguntas_cambiar, bloque_llevar, enunciado_llevar, hecho_llevar,
-    hito_llevar, respuesta_llevar)}
+    pregunta_enunciado, pregunta_llevar, preguntas_cambiar, bloque_llevar, bloque_cuantas, bloque_a_todos,
+    enunciado_llevar, hecho_llevar, hito_llevar, respuesta_llevar)}

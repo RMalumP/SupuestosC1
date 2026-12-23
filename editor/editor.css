@@ -186,6 +186,10 @@ html.arrastrando, html.arrastrando * { cursor: grabbing !important; user-select:
 .dato { font-weight: 700; color: var(--verde); } .dato.falta { color: var(--rojo); }
 .fijo { background: var(--fijo); padding: 8px 12px; border-radius: 6px; }
 .puntos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+/* todos los bloques, abiertos en la misma pantalla */
+.bloques-abiertos { display: grid; gap: 10px; } .bloque-abierto { border-left: 6px solid var(--tinte); padding: 12px 14px; gap: 10px; } .bloque-abierto .asa { color: var(--suave); padding: 6px 2px; } .bloque-abierto input.crece { font-weight: 600; min-width: 0; }
+.bloque-datos { display: flex; flex-wrap: wrap; gap: 8px 9px; align-items: end; } .bloque-datos > * { display: grid; gap: 3px; } .bloque-datos > * > span:first-child { font-size: .82rem; font-weight: 600; color: var(--suave); } .bloque-datos .fila { gap: 4px; } .bloque-datos select { width: auto; padding-inline: 8px 4px; } .bloque-datos .corto { width: 3.7em; padding-inline: 8px; } .bloque-datos button { min-width: 30px; padding-inline: 6px; }
+.bloque-casillas { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .88rem; }
 .punto { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; } .punto small { font-weight: 400; color: var(--suave); }
 .problemas { border: 1px solid var(--ambar-linea); background: var(--ambar-fondo); border-radius: var(--radio); padding: 8px 14px; display: grid; gap: 4px; font-size: .9rem; } .problemas + div:empty { display: none; }
 .problemas .aviso { color: var(--ambar); } .problemas .menudo { color: inherit; opacity: .85; } .problemas .enlace { padding: 0 4px; } .problemas.impugnada { border-color: var(--rojo-linea); background: var(--rojo-fondo); } .problemas.nota { border-color: var(--azul); background: var(--azul-claro); } .problemas + .problemas { margin-top: 8px; }

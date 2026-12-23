@@ -267,6 +267,24 @@ class Estructura(unittest.TestCase):
         r = llamar("operar", datos=d, operacion=op, **a)
         return r["datos"], r["ir"]
 
+    def test_repartir_preguntas_entre_bloques(self):
+        d = llamar("abrir", ruta="supuestos/supuesto_T2.html")["datos"]
+        cuantas = lambda x: [sum(q["bloqueId"] == b["id"] for q in x["preguntas"]) for b in x["bloques"]]
+        orden = [q["q"] for q in d["preguntas"]]
+        self.assertEqual(cuantas(d), [7, 4, 4])
+        for i, n, queda in ((0, 9, [9, 2, 4]), (0, 7, [7, 4, 4]), (2, 6, [7, 2, 6]), (2, 0, [7, 8, 0]), (2, 4, [7, 4, 4])):
+            d, _ir = self.operar(d, "bloque_cuantas", i=i, n=n)
+            self.assertEqual((cuantas(d), [q["q"] for q in d["preguntas"]]), (queda, orden))
+        with self.assertRaises(Exception):
+            self.operar(d, "bloque_cuantas", i=0, n=12)
+        d["bloques"][1]["tipo"] = "test"
+        with self.assertRaises(Exception):
+            self.operar(d, "bloque_cuantas", i=0, n=8)
+        d["bloques"][0].update(acierto=2.0, fallo=0.5, modo="cadena", reserva=True)
+        d, _ir = self.operar(d, "bloque_a_todos", i=0)
+        self.assertEqual([(b["acierto"], b["fallo"], b["modo"], "reserva" in b) for b in d["bloques"]],
+                         [(2.0, 0.5, "cadena", True), (2.0, 0.5, "cadena", False), (2.0, 0.5, "cadena", False)])
+
     def test_bloques(self):
         d = self.datos()
         self.assertEqual([b["id"] for b in d["bloques"]], ["B1", "B2", "B3"])

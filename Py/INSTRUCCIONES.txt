@@ -1365,6 +1365,8 @@
        Las ven todos los editores; cada uno quita las suyas y la cuenta maestra, cualquiera.
      · «Que salga solo a una hora», al publicar: sale aunque no haya nadie con el editor abierto.
        Si entretanto ha cambiado en la web lo mismo, no se pisa: no sale, y la portada lo avisa.
+     · «Todos a la vez» (Examen): todos los bloques abiertos en la misma pantalla. Nombre, tipo, color,
+       puntos y opciones se cambian ahí, y también cuántas preguntas lleva cada uno.
      · «Oculto en la web» (menú de un supuesto abierto, y «Dejarlo oculto» en la ventana de publicar):
        se guarda y se publica, pero no sale en el menú de la web. Se abre con su enlace.
      · «Direcciones de prueba» (portada y menú, solo la cuenta maestra): supuestosc1.com/prueba1 a
