@@ -65,7 +65,7 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
 
     /* ── apartados de la web: ocultos y propios ── */
     await caso('apartados: lo ocultado no se ve, los propios salen en su sitio y un enlace raro no se pone', async () => {
-        const c = await contexto(), A = { ocultos: ['portada:calculadora', 'portada:plazos', 'portada:novedades', 'estudio:resumen', 'estudio:favoritas', 'practicar:hoy', 'impugnaciones:foro'], propios: [
+        const c = await contexto(), A = { ocultos: ['portada:calculadora', 'portada:plazos', 'portada:sugerencias', 'portada:novedades', 'estudio:resumen', 'estudio:favoritas', 'practicar:hoy', 'impugnaciones:foro'], propios: [
             { id: 'canal', sitio: 'portada:nueva', seccion: 'La comunidad', titulo: 'Canal <b>', texto: 'Avisos', enlace: 'https://example.org/', letra: 'TG' }, { id: 'malo', sitio: 'portada:resultados-y-estudio', titulo: 'Malo', enlace: 'javascript:alert(1)' }, { id: 'no', sitio: 'portada:nueva', seccion: 'X', titulo: 'Oculto', texto: 'x', oculto: true },
             { id: 'consejos', sitio: 'estudio:nueva', titulo: 'Consejos', texto: 'Uno.\n\nDos.', enlace: 'practicar.html', boton: 'Ir' }, { id: 'abajo', sitio: 'estudio:repasar', titulo: 'Abajo', texto: 'x' }, { id: 'fin', sitio: 'impugnaciones:final', titulo: 'Normas del foro', texto: 'x', enlace: 'practicar.html' }] };
         await c.route('**/datos/supuestos-datos.js*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: await res.text() + '\nself.SUPC1_APARTADOS = ' + JSON.stringify(A) + ';' }); });
