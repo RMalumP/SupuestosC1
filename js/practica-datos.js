@@ -89,6 +89,16 @@
     P.temasActivos = T.activo === true;
     P.temasVisibles = P.temasActivos || S.get('ver-temas', false) === true;
     P.nombreTema = function (id) { var t = P.temas.filter(function (x) { return x.id === id; })[0]; return t ? t.nombre : id; };
+    // Nivel de una pregunta: el del grupo del menú donde está su supuesto. Los exámenes oficiales no tienen
+    P.NIVELES = [['', 'Todos'], ['iniciales', 'Inicial'], ['avanzados', 'Avanzado']];
+    P.nivel = function (p) { var g = P.ficha(p.archivo).grupo; return g === 'iniciales' || g === 'avanzados' ? g : ''; };
+    P.deNivel = function (l, nivel) { return nivel ? l.filter(function (p) { return P.nivel(p) === nivel; }) : l; };
+    // Desplegable «Nivel»: → {l: etiqueta con el select dentro, s: el select}
+    P.elegirNivel = function (valor, al) {
+        var l = document.createElement('label'), s = document.createElement('select'); l.textContent = 'Nivel ';
+        P.NIVELES.forEach(function (n) { var o = document.createElement('option'); o.value = n[0]; o.textContent = n[1]; s.appendChild(o); });
+        s.value = valor; s.addEventListener('change', function () { al(s.value); }); l.appendChild(s); return { l: l, s: s };
+    };
     // Cómo ha ido la última vez con una pregunta: true, false o null si no se ha hecho
     var resp = {};
     P.ultima = function (p) {

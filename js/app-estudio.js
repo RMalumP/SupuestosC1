@@ -251,21 +251,23 @@
     window.addEventListener('hashchange', function () { abrir(location.hash.slice(1)); });
 
     /* ── Cómo vas por temas ── (no sale hasta que se activa en el editor) */
-    var pintados = false;
+    var pintados = false, nivel = S.get('temas-nivel', '');
     function pintarTemas() {
         var cont = $('estudio-temas'); if (pintados) return; pintados = true;
         vaciar(cont); cont.appendChild(el('p', 'grupo-desc', 'Mirando tus respuestas…'));
         P.leerVarios(P.visibles).then(function (l) {
             vaciar(cont);
             if (!P.temasActivos) cont.appendChild(el('p', 'aviso-prueba', 'Esto todavía no lo ve nadie más: se activa en el editor, en «Temas de las preguntas». '));
+            var elige = P.elegirNivel(nivel, function (v) { nivel = v; S.set('temas-nivel', v); pintados = false; pintarTemas(); $('estudio-temas').dataset.foco = '1'; }); elige.l.className = 'temas-nivel'; cont.appendChild(elige.l);
+            if (cont.dataset.foco) { delete cont.dataset.foco; elige.s.focus({ preventScroll: true }); }
             var de = {}, sin = 0;
-            P.sinRepetir(P.preguntas(l)).forEach(function (p) {
+            P.sinRepetir(P.deNivel(P.preguntas(l), nivel)).forEach(function (p) {
                 if (!p.tema) { sin++; return; }
                 var t = de[p.tema] = de[p.tema] || { total: 0, hechas: 0, bien: 0 }, u = P.ultima(p);
                 t.total++; if (u !== null) { t.hechas++; if (u) t.bien++; }
             });
             var filas = P.temas.filter(function (t) { return de[t.id]; }).map(function (t) { var x = de[t.id]; return { id: t.id, nombre: t.nombre, x: x, pc: x.hechas ? Math.round(100 * x.bien / x.hechas) : null }; });
-            if (!filas.length) { cont.appendChild(el('p', 'grupo-desc vacio', l.length ? 'Ninguna pregunta tiene tema todavía.' : 'No se han podido cargar las preguntas. Comprueba tu conexión.')); pintados = l.length > 0; return; }
+            if (!filas.length) { cont.appendChild(el('p', 'grupo-desc vacio', l.length ? nivel ? 'No hay preguntas con tema de ese nivel.' : 'Ninguna pregunta tiene tema todavía.' : 'No se han podido cargar las preguntas. Comprueba tu conexión.')); pintados = l.length > 0; return; }
             cont.appendChild(el('p', 'grupo-desc', 'De las preguntas que has hecho de cada tema, cuántas acertaste la última vez. Primero, los que llevas peor.'));
             filas.sort(function (a, b) { return (a.pc === null ? 101 : a.pc) - (b.pc === null ? 101 : b.pc); }).forEach(function (f) {
                 var li = el('div', 'tema-fila'), cab = el('div', 'tema-cab'), b = el('div', 'tema-barra'), r = el('span');
@@ -273,7 +275,7 @@
                 r.style.width = (f.pc || 0) + '%'; r.className = f.pc === null ? '' : f.pc >= 70 ? 'bien' : f.pc >= 50 ? 'regular' : 'mal'; b.appendChild(r);
                 li.appendChild(cab); li.appendChild(b);
                 var pie = el('div', 'item-meta'); pie.appendChild(el('span', null, 'Hechas ' + f.x.hechas + ' de ' + f.x.total));
-                if (f.x.bien < f.x.total) { var a = el('a', 'btn-practicar', 'Practicar'); a.href = 'repaso.html?flojas&temas=' + f.id; a.setAttribute('aria-label', 'Practicar ' + f.nombre); pie.appendChild(a); }
+                if (f.x.bien < f.x.total) { var a = el('a', 'btn-practicar', 'Practicar'); a.href = 'repaso.html?flojas&temas=' + f.id + (nivel ? '&nivel=' + nivel : ''); a.setAttribute('aria-label', 'Practicar ' + f.nombre); pie.appendChild(a); }
                 li.appendChild(pie); cont.appendChild(li);
             });
             if (sin && !P.temasActivos) cont.appendChild(el('p', 'grupo-desc', 'Quedan ' + sin + ' preguntas sin tema.'));

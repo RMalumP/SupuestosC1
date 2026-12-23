@@ -52,14 +52,16 @@
     /* ── Simulacro a medida ── (no sale hasta que se activa en el editor) */
     function simulacro(preguntas) {
         if (!P.temasVisibles) return;
-        var de = {}; preguntas.forEach(function (p) { if (p.tema) de[p.tema] = (de[p.tema] || 0) + 1; });
+        var de = {}, nivel = '', numeros = {};
+        function mirar() { de = {}; P.sinRepetir(P.deNivel(preguntas, nivel)).forEach(function (p) { if (p.tema) de[p.tema] = (de[p.tema] || 0) + 1; }); }
+        mirar();
         var form = $('sim-form'), temas = P.temas.filter(function (t) { return de[t.id]; }), casillas = []; $('simulacro').hidden = false;
         if (!P.temasActivos) form.appendChild(el('p', 'aviso-prueba', 'Esto todavía no lo ve nadie más: se activa en el editor, en «Temas de las preguntas».'));
         if (!temas.length) { form.appendChild(el('p', 'grupo-desc', 'Ninguna pregunta tiene tema todavía.')); return; }
         var caja = el('fieldset', 'sim-temas'), leyenda = el('legend', null, 'Temas'); caja.appendChild(leyenda);
         temas.forEach(function (t) {
             var l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = t.id; c.checked = true; c.addEventListener('change', contar); casillas.push(c);
-            l.appendChild(c); l.appendChild(el('span', null, t.nombre + ' ')); l.appendChild(el('small', null, String(de[t.id]))); caja.appendChild(l);
+            l.appendChild(c); l.appendChild(el('span', null, t.nombre + ' ')); l.appendChild(numeros[t.id] = el('small', null, String(de[t.id]))); caja.appendChild(l);
         });
         var todos = el('button', 'btn-link', 'Quitar todos'); todos.type = 'button';
         todos.addEventListener('click', function () { var si = !casillas.some(function (c) { return c.checked; }); casillas.forEach(function (c) { c.checked = si; }); contar(); });
@@ -68,19 +70,22 @@
         var tocado = false; m.i.addEventListener('input', function () { tocado = true; });
         n.i.addEventListener('input', function () { if (!tocado) m.i.value = Math.max(1, Math.round((+n.i.value || 0) * 1.5)); contar(); });
         function contar() {
-            var suma = casillas.reduce(function (s, c) { return s + (c.checked ? de[c.value] : 0); }, 0), pide = +n.i.value || 0;
+            var suma = casillas.reduce(function (s, c) { return s + (c.checked ? de[c.value] || 0 : 0); }, 0), pide = +n.i.value || 0;
             todos.textContent = suma ? 'Quitar todos' : 'Marcar todos'; ir.disabled = !suma || !(pide > 0);
             hay.textContent = !suma ? 'Marca al menos un tema.' : pide > suma ? 'De esos temas solo hay ' + cuantas(suma) + ': saldrán todas.' : 'Se sortean entre ' + cuantas(suma) + '.';
         }
-        form.addEventListener('submit', function (e) {
-            e.preventDefault(); location.href = 'repaso.html?temas=' + casillas.filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',') + '&n=' + (+n.i.value) + '&min=' + (+m.i.value || 0);
+        var niveles = P.elegirNivel('', function (v) {      // sin preguntas de ese nivel, el tema se queda a la vista pero apagado
+            nivel = v; mirar(); casillas.forEach(function (c) { numeros[c.value].textContent = String(de[c.value] || 0); c.disabled = !de[c.value]; }); contar();
         });
-        fila.appendChild(n.l); fila.appendChild(m.l); [caja, todos, fila, hay, ir].forEach(function (x) { form.appendChild(x); }); contar();
+        form.addEventListener('submit', function (e) {
+            e.preventDefault(); location.href = 'repaso.html?temas=' + casillas.filter(function (c) { return c.checked && !c.disabled; }).map(function (c) { return c.value; }).join(',') + '&n=' + (+n.i.value) + '&min=' + (+m.i.value || 0) + (nivel ? '&nivel=' + nivel : '');
+        });
+        fila.appendChild(niveles.l); fila.appendChild(n.l); fila.appendChild(m.l); [caja, todos, fila, hay, ir].forEach(function (x) { form.appendChild(x); }); contar();
     }
 
     P.leerVarios(P.visibles).then(function (l) {
         if (!l.length) return sinDatos('No se han podido leer los supuestos. Comprueba tu conexión y recarga la página.');
-        var todas = P.sinRepetir(P.preguntas(l)); simulacro(todas);
+        var todas = P.sinRepetir(P.preguntas(l)); simulacro(P.preguntas(l));
         try { indexar(todas); } catch (e) { return sinDatos('Tu navegador es demasiado antiguo para buscar por artículo.'); }
         var normas = Object.keys(indice).sort(function (a, b) { return Object.keys(indice[b]).length - Object.keys(indice[a]).length; });
         vaciar(norma); normas.forEach(function (b) { var o = el('option', null, P.nombreNorma(b)); o.value = b; norma.appendChild(o); });

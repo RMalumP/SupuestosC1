@@ -35,7 +35,7 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
     });
 
     /* ── los temas: nadie los ve hasta activarlos ── */
-    const conTemas = await contexto(); await conTemas.route('**/supuestos/supuesto_*.html', async r => { const res = await r.fetch(); let n = 0; r.fulfill({ response: res, body: (await res.text()).replace(/"tip": "/g, x => '"tema": "' + (n++ % 2 ? 'S3' : 'S4') + '", ' + x) }); });
+    const conTemas = await contexto(); await conTemas.route('**/supuestos/supuesto_*.html', async r => { const res = await r.fetch(); let n = 0; r.fulfill({ response: res, body: (await res.text()).replace(/,\s*"tema": "\w+"/g, '').replace(/"tip": "/g, x => '"tema": "' + (n++ % 2 ? 'S3' : 'S4') + '", ' + x) }); });
     await caso('temas ocultos: no salen en «Mi estudio» ni en «Practicar»; con el enlace del editor, sí', async () => {
         const p = await nueva('mi-estudio.html#temas', conTemas), a = [await p.isVisible('#pest-temas'), await p.isVisible('#temas')];
         await ir(p, 'mi-estudio.html?temas=ver#temas'); await p.waitForSelector('.tema-fila, #estudio-temas .item, #estudio-temas .aviso-prueba'); const b = await p.isVisible('#pest-temas'), t = await p.textContent('#estudio-temas'); await ir(p, 'practicar.html'); await p.waitForSelector('#sim-form .sim-temas'); const c = await p.isVisible('#simulacro');
@@ -44,6 +44,12 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
     await caso('simulacro a medida: los temas, las preguntas y los minutos que se piden', async () => {
         const p = await nueva('practicar.html', conTemas); await p.waitForSelector('#sim-form .sim-temas'); await p.click('#sim-form .btn-link'); await p.check('#sim-form input[value=S4]'); const n = p.locator('#sim-form input[type=number]'); await n.nth(0).fill('12'); await n.nth(1).fill('25'); await p.click('#sim-form [type=submit]'); await examen(p);
         const r = await p.evaluate(() => ({ n: questions.length, temas: [...new Set(questions.map(q => q.tema))].join(), min: EXAM_CONFIG.minutos, alMomento: instantFeedback, repaso: document.body.classList.contains('es-repaso') })); return (r.n === 12 && r.temas === 'S4' && r.min === 25 && !r.alMomento && !r.repaso) || r;
+    });
+    await caso('el nivel, inicial o avanzado: cuenta, se elige y solo salen de esos supuestos', async () => {
+        const p = await nueva('practicar.html', conTemas); await p.waitForSelector('#sim-form .sim-temas'); const cuantas = async () => parseInt(await p.textContent('#sim-form label:has(input[value=S4]) small'), 10), todas = await cuantas(); await p.selectOption('#sim-form select', 'iniciales'); const ini = await cuantas(); await p.selectOption('#sim-form select', 'avanzados'); const ava = await cuantas();
+        await p.click('#sim-form [type=submit]'); await examen(p); const de = await p.evaluate(() => [...new Set(questions.map(q => q.origen))]), malos = await p.evaluate(l => l.filter(a => SUPUESTOS_DATOS.lista.find(i => i.archivo === a).grupo !== 'avanzados'), de);
+        await ir(p, 'mi-estudio.html?temas=ver#temas'); await p.waitForSelector('.tema-fila'); await p.selectOption('.temas-nivel select', 'iniciales'); await p.waitForFunction(() => /nivel=iniciales/.test((document.querySelector('.tema-fila a') || {}).href)); await p.reload(); await p.waitForSelector('.tema-fila'); const queda = await p.inputValue('.temas-nivel select');
+        return (ini > 0 && ava > 0 && ini < todas && ava < todas && de.length > 1 && !malos.length && queda === 'iniciales') || { todas, ini, ava, de, malos, queda };
     });
     await conTemas.close();
 
@@ -68,7 +74,7 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
         const p = await nueva('index.html', c); await p.evaluate(() => SupC1.set('impug-vistos', { desde: Date.now() - 2 * 36e5 })); await ir(p, 'impugnaciones/impugnaciones.html'); await p.waitForSelector('#imp-pub .imp-ficha');
         await p.click('#tab-foro'); const orden = await p.$$eval('.imp-hilo', l => l.map(x => x.id + (x.open ? '+' : '')).join()), nuevo = await p.textContent('#hilo-ABCDEF1 .imp-cuenta'); await p.click('#tab-pub'); await p.click('#imp-pub >> text=2 comentarios en el foro');
         await p.waitForSelector('#hilo-ABCDEF1 .admin >> text=Contesto yo'); const leido = await p.evaluate(() => SupC1.get('impug-vistos').ABCDEF1 > 0), literal = (await p.innerText('#msgs-ABCDEF1')).includes('Hola <i>');
-        await p.fill('#hilo-ABCDEF1 textarea', 'Mi mensaje'); await p.click('#hilo-ABCDEF1 [type=submit]'); await p.waitForSelector('.mio >> text=enviado'); await p.click('#hilo-ABCDEF2 summary'); const cerrado = await p.isVisible('#hilo-ABCDEF2 >> text=Hilo cerrado');
+        await p.fill('#hilo-ABCDEF1 textarea', 'Mi mensaje'); await p.click('#hilo-ABCDEF1 [type=submit]'); await p.waitForSelector('.mio >> text=enviado'); await p.click('#hilo-ABCDEF2 summary'); const cerrado = await p.waitForSelector('#hilo-ABCDEF2 >> text=Hilo cerrado').then(() => true);
         await p.fill('#imp-buscar', 'JUBILACION'); const quedan = await p.locator('.imp-hilo').count(); await p.fill('#imp-buscar', 'nada de nada'); const vacio = await p.isVisible('#imp-foro .imp-vacio'); await c.close();
         return (orden === 'hilo-ABCDEF1,hilo-ABCDEF2' && /1 nuevo/.test(nuevo) && leido && literal && mandado && mandado.hilo === 'ABCDEF1' && mandado.mensaje === 'Mi mensaje' && /^\[ABCDEF1\] Uno · pregunta 1$/.test(mandado.titulo) && cerrado && quedan === 1 && vacio) || { orden, nuevo, leido, literal, mandado, cerrado, quedan, vacio };
     });

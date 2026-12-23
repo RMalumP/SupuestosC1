@@ -30,6 +30,7 @@ import ida_y_vuelta
 import imagenes
 import importar_word
 import impugnaciones_datos as imp
+import menu_datos
 import piezas
 import publicar as pub
 import respuestas_datos
@@ -38,7 +39,7 @@ import simulacro
 import sincronizar_local as sl
 import temas_datos
 import titulos_datos
-from puente_web import RAIZ, _abierto, _con_cambios, _en_blanco, _en_proyecto, _entrada, _normas, _plantilla, foto, huella, publica
+from puente_web import RAIZ, _abierto, _con_cambios, _en_blanco, _en_proyecto, _entrada, _menu, _normas, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
 _leidos = {}                                  # ruta → (huella, datos): no releer lo que no ha cambiado
@@ -662,14 +663,15 @@ def impugnaciones_de(csv, datos, ruta):
 # ── el tema de cada pregunta ────────────────────────────────────────
 @publica
 def temas_todos(abierto=None):
-    """Las preguntas de todos los supuestos con su tema: {activo, temas, preguntas: [{ruta, titulo, n, texto, ley, tema}]}.
+    """Las preguntas de todos los supuestos con su tema: {activo, temas, preguntas: [{ruta, titulo, nivel, n, texto, ley, tema}]}.
     abierto: {ruta, datos} del que se está editando, que manda sobre lo guardado."""
     res = temas_datos.leer_texto((RAIZ / temas_datos.ARCHIVO).read_text(encoding="utf-8"))
     res["preguntas"] = []
+    niveles = {it["archivo"]: {"iniciales": "inicial", "avanzados": "avanzado"}.get(it.get("grupo"), "") for it in menu_datos.aplanar(_menu()[2])}
     for f, d in _todos():
         if abierto and abierto["ruta"] == _rel(f):
             d = abierto["datos"]
-        res["preguntas"] += [{"ruta": _rel(f), "titulo": _titulo(f, d), "n": n, "texto": p.get("q") or "",
+        res["preguntas"] += [{"ruta": _rel(f), "titulo": _titulo(f, d), "nivel": niveles.get(f.stem, ""), "n": n, "texto": p.get("q") or "",
                               "ley": " · ".join(x for x in (p.get("tag"), p.get("law")) if x)[:300], "tema": p.get("tema") or ""}
                              for n, p in enumerate(d["preguntas"])]
     return res

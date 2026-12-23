@@ -1,7 +1,7 @@
 /* REPASO · monta un examen con preguntas de varios supuestos. La dirección dice cuáles:
      repaso.html?hoy                         las falladas que tocan hoy
      repaso.html?norma=BOE-A-2015-11724&art=305   las que citan ese artículo
-     repaso.html?temas=S3,S4&n=20            simulacro a medida (y «min=30» para poner el tiempo)
+     repaso.html?temas=S3,S4&n=20            simulacro a medida («min=30» pone el tiempo; «nivel=iniciales» o «avanzados», solo de ese nivel)
      repaso.html?temas=S6&flojas             de esos temas, las que no se han acertado la última vez
    Nada de esto cuenta como intento ni se envía: solo se anota cómo va cada pregunta. */
 (function () {
@@ -49,15 +49,15 @@
         });
     }
     function deTemas(temas) {
-        var flojas = q.has('flojas'), n = Math.min(200, parseInt(q.get('n'), 10) || 20), min = Math.min(300, parseInt(q.get('min'), 10) || 0);
+        var flojas = q.has('flojas'), nivel = (P.NIVELES.filter(function (x) { return x[0] && x[0] === q.get('nivel'); })[0] || [''])[0], n = Math.min(200, parseInt(q.get('n'), 10) || 20), min = Math.min(300, parseInt(q.get('min'), 10) || 0);
         return P.leerVarios(P.visibles).then(function (l) {
-            var mias = P.sinRepetir(P.barajar(P.preguntas(l)).filter(function (p) { return temas.indexOf(p.tema) >= 0; }));
+            var mias = P.sinRepetir(P.deNivel(P.barajar(P.preguntas(l)), nivel).filter(function (p) { return temas.indexOf(p.tema) >= 0; }));
             if (flojas) {      // primero las falladas y después las que no se han hecho nunca; las acertadas, no
                 mias = mias.filter(function (p) { return P.ultima(p) === false; }).concat(mias.filter(function (p) { return P.ultima(p) === null; }));
             }
             if (!mias.length) return mensaje(!l.length ? SIN_LEER : flojas ? 'Has acertado todas las de este tema la última vez que las hiciste. ¡Bien!' : 'Todavía no hay preguntas de esos temas.', [['Mi estudio', 'mi-estudio.html#temas']]);
             empezar(mias.slice(0, n), l, { titulo: flojas ? 'Repaso · ' + temas.map(P.nombreTema).join(' y ') : 'Simulacro a medida', corregirAlMomento: flojas, minutos: min, barajar: !flojas, porTipo: !flojas,
-                ambito: flojas ? 'Las que fallaste y las que no has hecho' : temas.length === 1 ? P.nombreTema(temas[0]) : temas.length + ' temas', volver: flojas ? 'mi-estudio.html#temas' : 'practicar.html#simulacro' });
+                ambito: flojas ? 'Las que fallaste y las que no has hecho' : temas.length === 1 ? P.nombreTema(temas[0]) : temas.length + ' temas' + (nivel ? ' · Nivel ' + (nivel === 'iniciales' ? 'inicial' : 'avanzado') : ''), volver: flojas ? 'mi-estudio.html#temas' : 'practicar.html#simulacro' });
         });
     }
 

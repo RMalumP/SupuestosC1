@@ -30,7 +30,7 @@ export async function temasDePreguntas() {
     }
     function fila(x) {
         const m = h('input', { type: 'checkbox', checked: marcadas.has(clave(x)), 'aria-label': 'Marcar: ' + resumen(x.texto, 80), onchange: e => { if (e.target.checked) marcadas.add(clave(x)); else marcadas.delete(clave(x)); contar(); } });
-        return h('div.fila-lista', { onclick: e => { if (!e.target.closest('button, input')) m.click(); } }, m, h('span.dos-renglones', h('span', resumen(x.texto, 260)), h('small', x.titulo + '  ·  pregunta ' + (x.n + 1) + (x.ley ? '  ·  ' + resumen(x.ley, 90) : ''))), x.tema ? boton(x.tema, () => { ver = x.tema; tope = TANDA; pintar(); }, { clase: 'chip', title: 'Ver solo las de «' + (t.temas.find(y => y.id === x.tema) || { nombre: x.tema }).nombre + '»' }) : h('span.chip.pendiente', 'sin tema'));
+        return h('div.fila-lista', { onclick: e => { if (!e.target.closest('button, input')) m.click(); } }, m, h('span.dos-renglones', h('span', resumen(x.texto, 260)), h('small', x.titulo + '  ·  pregunta ' + (x.n + 1) + (x.nivel ? '  ·  nivel ' + x.nivel : '') + (x.ley ? '  ·  ' + resumen(x.ley, 90) : ''))), x.tema ? boton(x.tema, () => { ver = x.tema; tope = TANDA; pintar(); }, { clase: 'chip', title: 'Ver solo las de «' + (t.temas.find(y => y.id === x.tema) || { nombre: x.tema }).nombre + '»' }) : h('span.chip.pendiente', 'sin tema'));
     }
     function pintar() {
         contar(); const v = suyas(), y = sitio.scrollTop;

@@ -1144,11 +1144,14 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual(llamar("definiciones")["temas"], t["temas"])
         guardado = {r: (COPIA / r).read_bytes() for r in ("supuestos/supuesto_T8IT.html", "datos/temas-datos.js")}
         try:
-            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="S4")
+            r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="G13")          # de este tema no hay ninguna
             self.assertEqual(list(r["cambios"]), ["supuestos/supuesto_T8IT.html"])
-            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "S4"]
+            con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "G13"]
             self.assertEqual(con, [("supuestos/supuesto_T8IT.html", 0), ("supuestos/supuesto_T8IT.html", 3)])
             llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="")
+            self.assertEqual([x["n"] for x in llamar("temas_todos")["preguntas"] if not x["tema"]], [0, 3])
+            self.assertEqual({x["nivel"] for x in llamar("temas_todos")["preguntas"]}, {"inicial", "avanzado", ""})
+            llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="S8")
             self.assertEqual((COPIA / "supuestos/supuesto_T8IT.html").read_bytes(), guardado["supuestos/supuesto_T8IT.html"])
             self.assertEqual(list(llamar("temas_activar", activo=True)["cambios"]), ["datos/temas-datos.js"])
             self.assertTrue(llamar("temas_todos")["activo"])
@@ -1156,10 +1159,10 @@ class LoDelEditorNuevo(unittest.TestCase):
             for r, b in guardado.items():
                 (COPIA / r).write_bytes(b)
         # en el supuesto abierto, con lo que todavía no se ha guardado
-        self.op("preguntas_cambiar", indices=[1, 2], tema="S3")
-        self.assertEqual([q.get("tema") for q in self.d["preguntas"][:4]], [None, "S3", "S3", None])
+        self.op("preguntas_cambiar", indices=[1, 2], tema="G13")
+        self.assertEqual([q.get("tema") == "G13" for q in self.d["preguntas"][:4]], [False, True, True, False])
         l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
-        self.assertEqual((len(l), sum(x["tema"] == "S3" for x in l)), (total, 2))
+        self.assertEqual((len(l), sum(x["tema"] == "G13" for x in l)), (total, 2))
         self.op("preguntas_cambiar", indices=[1], tema="")
         self.assertNotIn("tema", self.d["preguntas"][1])
 
