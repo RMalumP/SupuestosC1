@@ -61,7 +61,7 @@
     function pintar() {
         while (sitio.firstChild) sitio.removeChild(sitio.firstChild);
         var mes = '', l = lista.filter(function (n) { return (!elegida && !citadas || n.cambia.some(entra)) && buscada(n); });
-        resumen(l);
+        resumen(l); activos();
         l.forEach(function (n) {
             var m = fecha(n.fecha, { month: 'long', year: 'numeric' }) || 'Sin fecha', c;
             if (m !== mes) { mes = m; c = el('div', 'seccion-head'); c.appendChild(el('h2', null, m.charAt(0).toUpperCase() + m.slice(1))); c.appendChild(el('span', 'linea')); sitio.appendChild(c); }
@@ -103,6 +103,13 @@
     var quitar = el('button', 'btn-link nov-quitar', 'Quitar fecha'); quitar.type = 'button'; quitar.addEventListener('click', function () { ponDesde(''); ver(epocas[0]); }); $('nov-rapidos').appendChild(quitar);
     var tBusca; $('nov-buscar').addEventListener('input', function (e) { clearTimeout(tBusca); tBusca = setTimeout(function () { busca = sinAcento(e.target.value.trim()); pintar(); }, 150); });
 
+    /* En el móvil el panel se pliega; el botón dice qué filtros hay puestos */
+    $('nov-plegar').addEventListener('click', function () { var pl = $('nov-panel').classList.toggle('plegado'); this.setAttribute('aria-expanded', String(!pl)); });
+    function activos() {
+        var l = []; if (desde) l.push('desde el ' + fecha(desde, { day: 'numeric', month: 'short' })); else if (epoca) l.push(epoca.texto.toLowerCase());
+        if (elegida) l.push(nombres[elegida] || ''); if (citadas) l.push('en preguntas'); if (busca) l.push('«' + busca + '»');
+        $('nov-activos').textContent = l.length ? '· ' + l.join(' · ') : '';
+    }
     /* Las leyes que más cambian, como botones; y el resumen de lo que se ve */
     function chipsLeyes() {
         var sitioL = $('nov-leyes'), veces = {}, siglas = {};

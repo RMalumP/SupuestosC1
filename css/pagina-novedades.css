@@ -90,3 +90,16 @@
 .nov-panel > * { min-width: 0; }
 .nov-panel { grid-template-columns: minmax(0, 1fr); }
 .nov-buscar, .nov-desde input[type=date] { max-width: 100%; box-sizing: border-box; }
+.nov-plegar { display: none; }
+@media (max-width: 640px) {
+  .nov-plegar { display: flex; align-items: center; gap: 6px; width: 100%; font: inherit; font-weight: 700; min-height: 44px; padding: 6px 4px; border: 0; background: transparent; color: var(--t-ink); cursor: pointer; text-align: left; }
+  .nov-plegar::after { content: "▾"; margin-left: auto; transition: transform .15s; }
+  .nov-plegar[aria-expanded="true"]::after { transform: rotate(180deg); }
+  .nov-plegar span { font-weight: 500; font-size: .88rem; color: var(--t-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nov-panel { padding: 8px 14px; gap: 10px; }
+  .nov-panel.plegado > :not(.nov-plegar):not(.nov-epocas) { display: none; }
+  .nov-resumen { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .nov-dato { padding: 6px 6px; border-top-width: 3px; text-align: center; }
+  .nov-dato strong { font-size: 1.1rem; }
+  .nov-dato span { font-size: .68rem; line-height: 1.2; display: block; }
+}
