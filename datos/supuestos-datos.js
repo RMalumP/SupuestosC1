@@ -51,7 +51,12 @@
   {"seccion": "generales", "grupo": "avanzados", "archivo": "supuesto_1", "letra": "1", "ref": "S001", "titulo": "Supuesto 1 · Los otros Alcántara", "desc": "15 preguntas · 30 minutos · Legislación a 4 de septiembre de 2026 · Temas variados"},
   {"seccion": "generales", "grupo": "avanzados", "archivo": "supuesto_2", "letra": "2", "ref": "S002", "titulo": "Supuesto 2 · Un repasito antes de empezar", "desc": "15 preguntas · 30 minutos · Legislación a 11 de septiembre de 2026 · Temas variados"},
   {"seccion": "generales", "grupo": "avanzados", "archivo": "supuesto_3", "letra": "3", "ref": "S003", "titulo": "Supuesto 3 · Un mix de versiones del Tribunal", "desc": "15 preguntas · 30 minutos · Legislación a 21 de septiembre de 2026 · Temas variados"},
-  {"seccion": "examenes", "archivo": "supuesto_EX03E", "letra": "3E", "ref": "E03E", "titulo": "Examen extraordinario · 12 de septiembre de 2026", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva"}
+  {"seccion": "examenes", "archivo": "supuesto_EX03E", "letra": "3E", "ref": "E03E", "titulo": "Examen extraordinario · 12 de septiembre de 2026", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva"},
+  {"seccion": "examenes", "archivo": "supuesto_EX01O", "letra": "1O", "ref": "ORD24", "titulo": "Examen ordinario · 30 de noviembre de 2024", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva", "oculto": true},
+  {"seccion": "examenes", "archivo": "supuesto_EX01E", "letra": "1E", "ref": "EXT25", "titulo": "Examen extraordinario · 26 de octubre de 2025", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva", "oculto": true},
+  {"seccion": "examenes", "archivo": "supuesto_EX02O", "letra": "2O", "ref": "ORD25", "titulo": "Examen ordinario · 13 de septiembre de 2025", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva", "oculto": true},
+  {"seccion": "examenes", "archivo": "supuesto_EX02E", "letra": "2E", "ref": "EXT24", "titulo": "Examen extraordinario · 25 de enero de 2025", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva", "oculto": true},
+  {"seccion": "examenes", "archivo": "supuesto_EX03O", "letra": "3O", "ref": "ORD26", "titulo": "Examen ordinario · 28 de junio de 2026", "desc": "91 preguntas · 120 minutos · Cuestionario teórico (70) + supuesto práctico, con sus preguntas de reserva", "oculto": true}
   ];
   // <<< SUPUESTOS
 

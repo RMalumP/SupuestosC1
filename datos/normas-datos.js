@@ -70,7 +70,28 @@ window.NORMAS = [
     { siglas: ["LO 1/2004", "Ley Orgánica 1/2004"], boe: "BOE-A-2004-21760", general: true },   // LO 1/2004, violencia de género
     { siglas: ["LO 3/2018", "Ley Orgánica 3/2018"], boe: "BOE-A-2018-16673", general: true },   // LO 3/2018, protección de datos personales
     { siglas: ["Ley 15/2022"], boe: "BOE-A-2022-11589", general: true },   // Ley 15/2022, igualdad de trato y no discriminación
-    { siglas: ["Ley 4/2023"], boe: "BOE-A-2023-5366", general: true }   // Ley 4/2023, igualdad de las personas trans y derechos LGTBI
+    { siglas: ["Ley 4/2023"], boe: "BOE-A-2023-5366", general: true },   // Ley 4/2023, igualdad de las personas trans y derechos LGTBI
+    { siglas: ["Código Civil"], boe: "BOE-A-1889-4763", general: true },   // Código Civil
+    { siglas: ["LO 4/2001", "Ley Orgánica 4/2001"], boe: "BOE-A-2001-21090", general: true },   // LO 4/2001, derecho de petición
+    { siglas: ["LO 3/2007", "Ley Orgánica 3/2007"], boe: "BOE-A-2007-6115", general: true },   // LO 3/2007, igualdad efectiva de mujeres y hombres
+    { siglas: ["RD 203/2021", "Real Decreto 203/2021"], boe: "BOE-A-2021-5032", general: true },   // RD 203/2021, funcionamiento del sector público por medios electrónicos
+    { siglas: ["RD 208/1996", "Real Decreto 208/1996"], boe: "BOE-A-1996-4997", general: true },   // RD 208/1996, información administrativa y atención al ciudadano
+    { siglas: ["RD 204/2024", "Real Decreto 204/2024"], boe: "BOE-A-2024-3790", general: true },   // RD 204/2024, estructura del Ministerio de la Presidencia, Justicia y Relaciones con las Cortes
+    { siglas: ["RDL 1/2013", "RDLeg 1/2013", "Real Decreto Legislativo 1/2013"], boe: "BOE-A-2013-12632", general: true },   // RDL 1/2013, derechos de las personas con discapacidad
+    { siglas: ["Ley 4/2026"], boe: "BOE-A-2026-20528", general: true },   // Ley 4/2026, cambios en las leyes de discapacidad y de dependencia
+    { siglas: ["RD 1300/1995", "Real Decreto 1300/1995"], boe: "BOE-A-1995-19848" },   // RD 1300/1995, incapacidades laborales
+    { siglas: ["RD 1148/2011", "Real Decreto 1148/2011"], boe: "BOE-A-2011-13119" },   // RD 1148/2011, cuidado de menores con cáncer u otra enfermedad grave
+    { siglas: ["RD 1539/2003", "Real Decreto 1539/2003"], boe: "BOE-A-2003-23401" },   // RD 1539/2003, jubilación anticipada por discapacidad del 65 %
+    { siglas: ["RD 8/2008", "Real Decreto 8/2008"], boe: "BOE-A-2008-1264" },   // RD 8/2008, prestación por razón de necesidad
+    { siglas: ["RD 1335/2005", "Real Decreto 1335/2005"], boe: "BOE-A-2005-19151" },   // RD 1335/2005, prestaciones familiares
+    { siglas: ["RD 1131/2002", "Real Decreto 1131/2002"], boe: "BOE-A-2002-23037" },   // RD 1131/2002, tiempo parcial y jubilación parcial
+    { siglas: ["RD 145/2024", "Real Decreto 145/2024"], boe: "BOE-A-2024-2251" },   // RD 145/2024, salario mínimo de 2024
+    { siglas: ["Orden PJC/51/2024", "PJC/51/2024"], boe: "BOE-A-2024-1691" },   // Orden PJC/51/2024, cotización de 2024
+    { siglas: ["Ley 42/2006"], boe: "BOE-A-2006-22865" },   // Ley 42/2006, Presupuestos de 2007 (tarifa de primas de accidentes de trabajo)
+    { siglas: ["Orden de 15 de abril de 1969"], boe: "BOE-A-1969-575" },   // Orden de 15 de abril de 1969, invalidez
+    { siglas: ["Orden de 31 de julio de 1972"], boe: "BOE-A-1972-1210" },   // Orden de 31 de julio de 1972, desarrollo del Decreto 1646/1972
+    { siglas: ["Decreto 1646/1972"], boe: "BOE-A-1972-944" },   // Decreto 1646/1972, prestaciones del Régimen General
+    { siglas: ["Decreto 3158/1966"], boe: "BOE-A-1966-21116" }   // Decreto 3158/1966, cuantía de las prestaciones del Régimen General
 ];
 
 /* Novedades legislativas: lo puesto a mano en el editor y las preguntas ya revisadas (Py/novedades_datos.py) */
