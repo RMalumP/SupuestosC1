@@ -32,8 +32,20 @@
     <a class="back-link boton" href="index.html">&larr; Volver al menú de supuestos</a>
 
     <p class="nov-parado" id="nov-parado" role="status" hidden></p>
-    <div class="nov-epocas" id="nov-epocas" role="group" aria-label="De cuándo" hidden></div>
-    <p class="nov-filtro" id="nov-filtro" hidden><label for="nov-norma">Ver los cambios de</label> <select id="nov-norma"><option value="">todas las leyes</option></select> <label class="nov-citadas"><input type="checkbox" id="nov-citadas"> Solo artículos que salen en las preguntas</label></p>
+    <section class="nov-panel" aria-label="Filtrar las novedades">
+        <div class="nov-epocas" id="nov-epocas" role="group" aria-label="De cuándo" hidden></div>
+        <div class="nov-desde" role="group" aria-labelledby="nov-desde-et">
+            <span id="nov-desde-et" class="nov-et">O lo que ha cambiado desde</span>
+            <input type="date" id="nov-desde" aria-label="Cambios desde el día">
+            <span class="nov-rapidos" id="nov-rapidos"></span>
+        </div>
+        <div class="nov-filtro-fila">
+            <input type="search" id="nov-buscar" class="nov-buscar" placeholder="Buscar: ley, artículo, palabra…" aria-label="Buscar en las novedades">
+            <p class="nov-filtro" id="nov-filtro" hidden><label for="nov-norma">Ley</label> <select id="nov-norma"><option value="">todas las leyes</option></select> <label class="nov-citadas"><input type="checkbox" id="nov-citadas"> Solo artículos que salen en las preguntas</label></p>
+        </div>
+        <div class="nov-leyes" id="nov-leyes" role="group" aria-label="Leyes que más cambian"></div>
+    </section>
+    <div class="nov-resumen" id="nov-resumen" aria-live="polite"></div>
     <div id="novedades"></div>
     <noscript><p class="grupo-desc">Activa JavaScript para ver las novedades.</p></noscript>
 
@@ -52,6 +64,7 @@
 <script src="datos/boe-datos.js"></script>
 <script src="datos/boe-anteriores.js"></script>
 <script src="js/app-menu.js" defer></script>
+<script src="js/htmldiff.js" defer></script>
 <script src="js/app-novedades.js" defer></script>
 </body>
 </html>

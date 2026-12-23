@@ -45,6 +45,7 @@ const PRECACHE_BASE = [
   "novedades.html",
   "css/pagina-novedades.css",
   "js/app-novedades.js",
+  "js/htmldiff.js",
   "mi-estudio.html",
   "practicar.html",
   "repaso.html",
