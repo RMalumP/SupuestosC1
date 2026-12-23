@@ -76,8 +76,9 @@
      GET  /plantillas                  → {plantillas: [{id, que, titulo, detalle, nombre, mia, fecha}]}      GET /plantillas?id=…  → su contenido
      POST /plantillas        {id, que, titulo, detalle, datos}      POST /plantillas/quitar  {id}
    Direcciones de prueba: la web con otra versión o con supuestos ocultos a la vista, con PIN o sin él. Solo las lleva la maestra:
-     GET  /pruebas                     → {pruebas: [{n, activa, caduca, nombre, pin, rama, ocultos, capa, fecha}], ramas: [nombre]}
-     POST /pruebas           {n, activa, caduca, nombre, pin, rama, ocultos: "todos" | [supuesto], capa?: null | {id, archivos: [{ruta, sha}]}}  → la dirección
+     GET  /pruebas                     → {pruebas: [{n, activa, caduca, nombre, pin, rama, ocultos, temas, capa, fecha}], ramas: [nombre]}
+     POST /pruebas           {n, activa, caduca, nombre, pin, rama, ocultos: "todos" | [supuesto], temas?, capa?: null | {id, archivos: [{ruta, sha}]}}  → la dirección
+                                       («temas»: «Cómo vas por temas» y «Simulacro a medida», «» como en la web, «no» o encendidos con el simulacro de esa parte: «especifica», «general» o «todas»)
                                        («caduca»: cuándo se apaga sola, o null; «capa»: cambios sin publicar que se ven solo ahí; antes se mandan con /programar/archivo)
      GET  /prueba1/… a /prueba5/…      la web de prueba. Es lo único, con «/», que se ve sin sesión: basta la dirección y, si tiene, su PIN
 ════════════════════════════════════════════════════════════════ */
@@ -742,7 +743,7 @@ async function quitarPlantilla(env, persona, b) {
      b:ID:HUELLA  los archivos sin publicar que se le hayan puesto (como en lo programado)
    Se sirve la web de una rama, retocada: con los supuestos ocultos elegidos a la vista y sin mandar nada fuera. Va
    en la dirección de este servidor, así que lo que se guarda en el navegador no se mezcla con el progreso de verdad. */
-const PRUEBAS = 5, PIN_DIAS = 7, MAX_CAPA = 60, MAX_PRUEBA = 366 * DIA, SIN_NADA = { activa: false, caduca: null, nombre: '', pin: '', rama: '', ocultos: [], capa: null, fecha: 0 };
+const PRUEBAS = 5, PIN_DIAS = 7, MAX_CAPA = 60, MAX_PRUEBA = 366 * DIA, SIN_NADA = { activa: false, caduca: null, nombre: '', pin: '', rama: '', ocultos: [], temas: '', capa: null, fecha: 0 };
 const TIPOS_WEB = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff2: 'font/woff2' };
 const tipoWeb = ruta => TIPOS_WEB[(/\.(\w+)$/.exec(ruta) || [])[1]];
 const FUERA_DE_PRUEBA = /^(\.|editor\/|Py\/|servidor\/|tests\/|node_modules\/|package|404\.html$|sw\.js$)/;      // sin «sw.js» no queda copia en el aparato cuando se apaga la dirección
@@ -759,14 +760,15 @@ async function ponerPrueba(env, b) {
     if (pin && !/^\d{4,8}$/.test(pin)) throw new Fallo(400, 'pin', 'El PIN tiene que tener entre 4 y 8 cifras.');
     if (ocultos !== 'todos' && !(Array.isArray(ocultos) && ocultos.length <= 200 && ocultos.every(x => /^[\w-]{1,80}$/.test(x)))) throw new Fallo(400, 'ocultos', 'No se entiende qué supuestos ocultos se quieren ver.');
     if (rama && !await cabeza(env, rama)) throw new Fallo(404, 'no_existe', 'La versión «' + rama + '» ya no existe.');
-    const antes = await leerPrueba(env, n), caduca = b.caduca === undefined ? antes.caduca : b.caduca === null ? null : Math.round(b.caduca); let { capa } = antes;
+    const antes = await leerPrueba(env, n), temas = b.temas === undefined ? antes.temas : b.temas; if (!['', 'no', 'especifica', 'general', 'todas'].includes(temas)) throw new Fallo(400, 'temas', 'No se entiende qué temas se quieren ver.');
+    const caduca = b.caduca === undefined ? antes.caduca : b.caduca === null ? null : Math.round(b.caduca); let { capa } = antes;
     if (b.activa === true && caduca !== null && !(caduca > Date.now() && caduca <= Date.now() + MAX_PRUEBA * 1000)) throw new Fallo(400, 'caduca', 'Pon una caducidad que no haya pasado y de un año como mucho.');
     if (b.capa !== undefined) {
         const l = b.capa && b.capa.archivos;
         if (b.capa && !(ID.test(b.capa.id || '') && Array.isArray(l) && l.length && l.length <= MAX_CAPA && l.every(a => a && permitida(a.ruta) && (a.sha === null || HUELLA.test(a.sha || ''))))) throw new Fallo(400, 'capa', 'No se entienden los cambios que se quieren probar.');
         capa = b.capa ? { id: b.capa.id, fecha: Date.now(), archivos: l.map(a => ({ ruta: a.ruta, sha: a.sha })) } : null;
     }
-    const f = { n, activa: b.activa === true, caduca: Number.isFinite(caduca) ? caduca : null, nombre: recortar(b.nombre, 60), pin, rama, ocultos, capa, fecha: Date.now() }; await env.ALMACEN.put('x:' + n, JSON.stringify(f));
+    const f = { n, activa: b.activa === true, caduca: Number.isFinite(caduca) ? caduca : null, nombre: recortar(b.nombre, 60), pin, rama, ocultos, temas, capa, fecha: Date.now() }; await env.ALMACEN.put('x:' + n, JSON.stringify(f));
     if (antes.capa && (!capa || capa.id !== antes.capa.id)) await quitarBultos(env, { id: antes.capa.id, cambios: antes.capa.archivos });
     return f;
 }
@@ -816,6 +818,7 @@ function retocar(f, ruta, t) {
     if (ruta === MENU) return descubrir(t, f.ocultos);
     if (ruta === 'config/sync-config.js') return t + '\nif (window.SUPC1_SYNC) { window.SUPC1_SYNC.clientId = ""; window.SUPC1_SYNC.editor = ""; }      // página de prueba: ni Drive ni botón «Editar»\n';
     if (ruta === 'config/telemetria-config.js') return t + '\nif (window.SUPC1_TELEMETRIA) window.SUPC1_TELEMETRIA.activa = false;      // página de prueba\n';
+    if (ruta === 'datos/temas-datos.js' && f.temas) return t + '\nObject.assign(self.SUPC1_TEMAS, ' + JSON.stringify(f.temas === 'no' ? { activo: false } : { activo: true, simulacro: f.temas }) + ');      // página de prueba\n';
     if (!/\.html$/.test(ruta)) return t;
     return t.replace(/<body[^>]*>/i, x => x + '\n<div id="barra-prueba" role="note" style="position:relative;z-index:1;padding:7px 60px;background:#ffd54a;color:#2b2118;font:600 14px/1.35 system-ui,sans-serif;text-align:center">Prueba ' + f.n + (f.nombre ? ' · ' + escapar(f.nombre) : '') + '<span style="font-weight:400"> · Nada de lo que hagas aquí se envía ni cuenta en tu progreso</span></div>'
         /* si la página empieza con una cabecera fija, la barra va debajo: encima la descolocaría */

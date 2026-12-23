@@ -151,6 +151,8 @@ enciende y se apaga por separado, tiene **su PIN** (de 4 a 8 cifras) **o ninguno
 
 - **Otra versión de la web**: una rama de GitHub, para probar una función nueva antes de publicarla.
 - **Supuestos ocultos**: los que marques, o todos, salen en su menú.
+- **Los temas**: «Cómo vas por temas» y «Simulacro a medida», encendidos o apagados solo en esa prueba, y si el
+  simulacro lleva la parte específica, la general o las dos.
 - **Lo que tienes sin publicar**: se guarda una copia en el almacén del servidor y se ve solo ahí.
 
 A saber:
@@ -225,7 +227,8 @@ faltan solo estas cosas:
   servidor se los pide al servicio de datos abiertos del BOE, que es público y no necesita contraseña. Sin
   esto, queda el enlace para abrir el artículo en boe.es.
 - **Publicar a una hora**: además hay que poner el reloj (justo aquí encima).
-- **Direcciones de prueba** (justo aquí encima): sin esto, `/prueba1` no se abre.
+- **Direcciones de prueba** (justo aquí encima): sin esto, `/prueba1` no se abre. Con un servidor anterior se abren, pero los temas salen
+  en ellas como en la web.
 - **Contestar impugnaciones desde el editor**: sin esto se contestan en la hoja de Google, como antes.
 - **Qué ha tocado cada uno**: sin esto salen los cambios, pero no de quién es cada uno ni qué cambió.
 - **Plantillas propias**: los enunciados, bloques y preguntas que guardas para otra vez. Van al almacén.

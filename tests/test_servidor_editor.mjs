@@ -457,10 +457,18 @@ async function conPruebas() {
 test('pruebas: solo las lleva la maestra, y apagadas no enseñan nada', async () => {
     const s = await conPruebas(), l = (await s.pedir('GET', '/pruebas')).j; assert.equal(l.pruebas.length, 5); assert.ok(l.pruebas.every(f => !f.activa)); assert.ok(!l.ramas.includes(PRINCIPAL));
     assert.equal((await s.ver('/prueba1/')).estado, 404); assert.equal((await s.ver('/prueba9/')).estado, 404);
-    for (const mala of [{ n: 6 }, { n: '1' }, { pin: '12' }, { pin: 'abcd' }, { ocultos: ['../x'] }, { ocultos: null }, { capa: { id: 'x', archivos: [] } }, { capa: { id: 'abcdefghij12', archivos: [{ ruta: 'index.html', sha: 'a'.repeat(40) }] } }]) assert.equal((await s.poner_(mala)).estado, 400, JSON.stringify(mala));
+    for (const mala of [{ n: 6 }, { n: '1' }, { pin: '12' }, { pin: 'abcd' }, { ocultos: ['../x'] }, { ocultos: null }, { temas: 'otra' }, { temas: null }, { capa: { id: 'x', archivos: [] } }, { capa: { id: 'abcdefghij12', archivos: [{ ruta: 'index.html', sha: 'a'.repeat(40) }] } }]) assert.equal((await s.poner_(mala)).estado, 400, JSON.stringify(mala));
     assert.equal((await s.poner_({ rama: 'no-existe' })).estado, 404);
     await s.pedir('POST', '/cuentas', { correo: 'eva@correo.test', nombre: 'Eva', clave: 'clave de eva larga', directo: true }); s.poner((await s.pedir('POST', '/entrar', { correo: 'eva@correo.test', clave: 'clave de eva larga' })).j.sesion);
     assert.equal((await s.pedir('GET', '/pruebas')).estado, 403); assert.equal((await s.poner_({})).estado, 403); s.poner(''); assert.equal((await s.pedir('GET', '/pruebas')).estado, 401);
+});
+
+test('pruebas: los temas se encienden, se apagan y se reparten solo en esa dirección', async () => {
+    const s = await conPruebas(); s.gh.cambiar(PRINCIPAL, { 'datos/temas-datos.js': 'self.SUPC1_TEMAS = {"activo": false, "simulacro": "especifica", "temas": []};' });
+    const ver = async () => { const self = {}; new Function('self', (await s.ver('/prueba1/datos/temas-datos.js')).t)(self); return [self.SUPC1_TEMAS.activo, self.SUPC1_TEMAS.simulacro]; };
+    await s.poner_({}); assert.deepEqual(await ver(), [false, 'especifica']);
+    await s.poner_({ temas: 'todas' }); assert.deepEqual(await ver(), [true, 'todas']); await s.poner_({}); assert.deepEqual(await ver(), [true, 'todas'], 'sin decirlo, se queda como estaba');
+    await s.poner_({ temas: 'no' }); assert.deepEqual(await ver(), [false, 'especifica']); assert.equal((await s.poner_({ temas: '' })).j.temas, ''); assert.deepEqual(await ver(), [false, 'especifica']);
 });
 
 test('pruebas: la web con los ocultos elegidos, avisando de que es una prueba y sin poder mandar nada fuera', async () => {

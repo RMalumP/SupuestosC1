@@ -1366,8 +1366,8 @@
      · «Que salga solo a una hora», al publicar: sale aunque no haya nadie con el editor abierto.
        Si entretanto ha cambiado en la web lo mismo, no se pisa: no sale, y la portada lo avisa.
      · «Direcciones de prueba» (portada y menú, solo la cuenta maestra): supuestosc1.com/prueba1 a
-       /prueba5, con PIN o sin él, para ver la web con otra versión, con supuestos ocultos o con lo que
-       tienes sin publicar. Se apagan solas en la fecha que elijas. Está explicado en
+       /prueba5, con PIN o sin él, para ver la web con otra versión, con supuestos ocultos, con los
+       temas encendidos o con lo que tienes sin publicar. Se apagan solas en la fecha que elijas. Está explicado en
        servidor/LEEME-EDITOR.md.
      · «Calendario» (menú y portada): lo publicado cada día y lo que saldrá solo, donde se cambia de
        hora o se quita.
