@@ -48,14 +48,14 @@
 
     /* Novedades legislativas (datos/boe-datos.js): código, título, fecha… de la más nueva a la más antigua.
        anteriores: las de antes de junio de 2026 (datos/boe-anteriores.js, que solo carga novedades.html). De las leyes
-       marcadas en el editor («solo»), nada más que lo que citan las preguntas: igual que «que_se_ve» de Py/novedades_datos.py */
-    function queSeVe(n, solo) {
-        var queda = n.cambia.filter(function (c) { return solo.indexOf(c.norma) === -1 || c.nueva || c.arts.some(function (a) { return a[4]; }); });
+       marcadas en el editor («solo»), nada más que lo que citan las preguntas, y ninguna de la parte del temario que no se enseña («fuera»): igual que «que_se_ve» de Py/novedades_datos.py */
+    function queSeVe(n, solo, fuera) {
+        var queda = n.cambia.filter(function (c) { return fuera.indexOf(c.norma) === -1 && (solo.indexOf(c.norma) === -1 || c.nueva || c.arts.some(function (a) { return a[4]; })); });
         return queda.length || !n.cambia.length ? queda : n.puesta || n.texto ? n.cambia : null;
     }
     S.novedades = function (anteriores) {
         var B = window.SUPC1_BOE || {}, de = (anteriores ? window.SUPC1_BOE_ANTES || {} : B).novedades || {};
-        return Object.keys(de).map(function (k) { return Object.assign({ codigo: k }, de[k], { cambia: queSeVe(de[k], B.solo || []) }); })
+        return Object.keys(de).map(function (k) { return Object.assign({ codigo: k }, de[k], { cambia: queSeVe(de[k], B.solo || [], B.fuera || []) }); })
             .filter(function (n) { return n.cambia && !n.oculta; })
             .sort(function (x, y) { return x.fecha === y.fecha ? 0 : x.fecha < y.fecha ? 1 : -1; });
     };

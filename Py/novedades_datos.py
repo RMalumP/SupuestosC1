@@ -30,6 +30,8 @@ AUTOMATICO = "datos/boe-datos.js"
 ANTERIORES = "datos/boe-anteriores.js"     # lo publicado antes de RECIENTES: solo lo carga novedades.html
 DESDE, RECIENTES = "20240101", "20260601"  # desde cuándo se guarda, y desde cuándo sale nada más entrar
 MAX_TEXTO = 1500
+WEB = "web"                                     # lo que es de toda la página, en lo puesto a mano: {"web": {"partes": "todas"}}
+PARTES = ("especifica", "general", "todas")     # de qué leyes salen las novedades; sin nada, la primera
 CODIGO = re.compile(r"BOE-A-\d{4}-\d{1,6}")
 _A_MANO = re.compile(r"window\.NOVEDADES\s*=\s*(\{.*\})\s*;", re.S)
 
@@ -37,7 +39,7 @@ CABECERA = """/* LO QUE HA CAMBIADO EN EL BOE · lo escribe solo Py/novedades_bo
    para añadir, comentar u ocultar una novedad está el editor («Novedades legislativas»).
    Una línea por norma que cambia algo de las que se estudian, o puesta a mano. Lo publicado antes de «desde» está en boe-anteriores.js.
      mirado: último día anotado · citadas: las que citan los supuestos por su número, con su código del BOE (vacío, si no se ha encontrado)
-     solo: leyes de las que solo se avisa si cambia un artículo citado
+     solo: leyes de las que solo se avisa si cambia un artículo citado · partes: de qué parte del temario salen (se elige en el editor) · fuera: las leyes de la otra
      cambia: [{norma, sigla, dice (el «Análisis» del BOE), nueva, pendiente (el BOE aún no ha puesto al día el texto de la ley), arts: [[bloque del BOE, nombre, en vigor desde, artículo, preguntas que lo citan]]}] */
 """
 
@@ -53,7 +55,7 @@ def leer(texto):
     if not m and (texto or "").strip():
         raise ValueError("El archivo %s está mal escrito." % AUTOMATICO)
     d = json.loads(m.group(1)) if m else {}
-    return {"mirado": d.get("mirado") or "", "citadas": d.get("citadas") or {}, "solo": d.get("solo") or [], "novedades": d.get("novedades") or {}}
+    return {"mirado": d.get("mirado") or "", "citadas": d.get("citadas") or {}, "solo": d.get("solo") or [], "partes": d.get("partes") or PARTES[0], "fuera": d.get("fuera") or [], "novedades": d.get("novedades") or {}}
 
 
 def leer_robot(raiz, todo=False):
@@ -80,15 +82,15 @@ def _lineas(novedades):
 
 
 def componer(d):
-    return '%sself.SUPC1_BOE = {\n"mirado": %s,\n"desde": %s,\n"citadas": %s,\n"solo": %s,\n"novedades": {\n%s}\n};\n' % (
-        CABECERA, _linea(d["mirado"]), _linea(RECIENTES), _linea(d["citadas"]), _linea(d.get("solo") or []), _lineas(d["novedades"]))
+    return '%sself.SUPC1_BOE = {\n"mirado": %s,\n"desde": %s,\n"citadas": %s,\n"solo": %s,\n"partes": %s,\n"fuera": %s,\n"novedades": {\n%s}\n};\n' % (
+        CABECERA, _linea(d["mirado"]), _linea(RECIENTES), _linea(d["citadas"]), _linea(d.get("solo") or []), _linea(d.get("partes") or PARTES[0]), _linea(d.get("fuera") or []), _lineas(d["novedades"]))
 
 
 # ── lo puesto a mano ────────────────────────────────────────────────
 def leer_a_mano(texto):
     m = _A_MANO.search(texto or "")
     d = json.loads(m.group(1)) if m else {}
-    return {k: v for k, v in d.items() if CODIGO.fullmatch(k) and isinstance(v, dict)}
+    return {k: v for k, v in d.items() if (k == WEB or CODIGO.fullmatch(k)) and isinstance(v, dict)}
 
 
 def componer_a_mano(d):
@@ -127,20 +129,31 @@ def con_solo(a_mano):
     return sorted(k for k, v in a_mano.items() if v.get("solo"))
 
 
-def que_se_ve(novedad, solo):
-    """Lo que se enseña de lo que cambia una norma, sin las leyes de las que solo se avisa si cambia algo citado.
+def partes(a_mano):
+    p = (a_mano.get(WEB) or {}).get("partes")
+    return p if p in PARTES else PARTES[0]
+
+
+def fuera(a_mano, normas, mas=()):
+    """Las leyes que no salen, por ser de la otra parte del temario. mas: otras que se miran y no están en «Normas» (cuentan como específicas)."""
+    p, generales = partes(a_mano), {n["boe"] for n in normas if n.get("general")}
+    return sorted(generales) if p == "especifica" else [] if p == "todas" else sorted(({n["boe"] for n in normas} | set(mas)) - generales)
+
+
+def que_se_ve(novedad, solo, fuera_=()):
+    """Lo que se enseña de lo que cambia una norma, sin las leyes de la otra parte ni las de solo avisar si cambia algo citado.
     None: nada, y no hace falta avisar de ella. Igual que S.novedades (js/app-menu.js): si se cambia una, la otra también."""
     cambia = novedad.get("cambia") or []
-    queda = [c for c in cambia if c["norma"] not in solo or c.get("nueva") or any(a[4] for a in c["arts"])]
+    queda = [c for c in cambia if c["norma"] not in fuera_ and (c["norma"] not in solo or c.get("nueva") or any(a[4] for a in c["arts"]))]
     return queda if queda or not cambia else cambia if novedad.get("puesta") or novedad.get("texto") else None
 
 
-def lista(robot, a_mano):
+def lista(robot, a_mano, normas=()):
     """Lo que se ve en el editor, de lo más nuevo a lo más antiguo. Primero lo que falta por buscar en el BOE."""
-    res, solo = [], con_solo(a_mano)
+    res, solo, no = [], con_solo(a_mano), fuera(a_mano, normas, robot["citadas"].values())
     for codigo in dict.fromkeys(list(a_mano) + list(robot["novedades"])):
         r, m = robot["novedades"].get(codigo), a_mano.get(codigo) or {}
-        ve = que_se_ve(dict(m, cambia=(r or {}).get("cambia")), solo)
+        ve = que_se_ve(dict(m, cambia=(r or {}).get("cambia")), solo, no)
         if (r or m.get("puesta")) and ve is not None:
             res.append({"codigo": codigo, "titulo": (r or {}).get("titulo") or codigo, "fecha": (r or {}).get("fecha") or "",
                         "cambia": ve, "buscada": bool(r), "puesta": bool(m.get("puesta")),

@@ -110,11 +110,11 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
     });
     await caso('novedades: de una ley marcada solo lo que citan las preguntas, y lo que el BOE aún no ha consolidado lo dice', async () => {
         const c = await contexto(), f = new Date(), hoy = String(f.getFullYear() * 10000 + (f.getMonth() + 1) * 100 + f.getDate()), L = 'BOE-A-2015-11724', R = 'BOE-A-2006-20764', renta = (n, veces) => ({ norma: R, sigla: 'LIRPF', arts: [['a' + n, 'Artículo ' + n, hoy, String(n), veces]] });
-        const uno = (titulo, cambia, mas) => Object.assign({ titulo, fecha: hoy, vigor: hoy, cambia }, mas), datos = { mirado: '2026-12-01', citadas: {}, solo: [R], novedades: { a: uno('Renta sin citar', [renta(1, 0)]), b: uno('Renta citada', [renta(2, 3)]), c: uno('Renta comentada', [renta(3, 0)], { texto: 'Ojo.' }), d: uno('De todo', [renta(4, 0), { norma: L, sigla: 'LGSS', dice: 'Modifica el art. 5', pendiente: true, arts: [] }]) } };
+        const uno = (titulo, cambia, mas) => Object.assign({ titulo, fecha: hoy, vigor: hoy, cambia }, mas), datos = { mirado: '2026-12-01', citadas: {}, solo: [R], partes: 'todas', fuera: ['BOE-A-1978-31229'], novedades: { e: uno('De la otra parte', [{ norma: 'BOE-A-1978-31229', sigla: 'CE', nueva: true, arts: [] }]), a: uno('Renta sin citar', [renta(1, 0)]), b: uno('Renta citada', [renta(2, 3)]), c: uno('Renta comentada', [renta(3, 0)], { texto: 'Ojo.' }), d: uno('De todo', [renta(4, 0), { norma: L, sigla: 'LGSS', dice: 'Modifica el art. 5', pendiente: true, arts: [] }]) } };
         await c.route('**/datos/boe-datos.js', r => { r.fulfill({ contentType: 'text/javascript', body: 'self.SUPC1_BOE = ' + JSON.stringify(datos) + ';' }); });
         const p = await nueva('index.html', c); await p.waitForSelector('#tarjeta-novedades .chip.nuevo'); const chip = await p.textContent('#tarjeta-novedades .chip.nuevo'); await p.click('#tarjeta-novedades'); await p.waitForSelector('.nov');
-        const t = await p.$$eval('.nov', l => l.map(x => x.innerText)), de = t.find(x => /De todo/.test(x)); await c.close();
-        return (chip === '3 nuevas' && t.length === 3 && !t.some(x => /sin citar/.test(x)) && !/LIRPF/.test(de) && /Pendiente de consolidar/.test(de)) || { chip, t };
+        const partes = await p.textContent('#nov-partes'), t = await p.$$eval('.nov', l => l.map(x => x.innerText)), de = t.find(x => /De todo/.test(x)); await c.close();
+        return (chip === '3 nuevas' && t.length === 3 && partes === 'que citan los supuestos' && !t.some(x => /sin citar|otra parte/.test(x)) && !/LIRPF/.test(de) && /Pendiente de consolidar/.test(de)) || { chip, t };
     });
 
     /* ── la ley ha cambiado después de la fecha del supuesto ── */

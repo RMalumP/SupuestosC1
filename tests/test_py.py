@@ -1343,6 +1343,31 @@ class NovedadesDelBoe(unittest.TestCase):
         self.assertEqual([x["codigo"] for x in nd.lista(r, {self.LGSS: {"solo": True}})], ["BOE-A-2026-24700"])
         self.assertEqual(len(nd.lista(r, {})), 2)
 
+    def test_solo_las_leyes_de_una_parte_del_temario(self):
+        import normas_enlaces as ne
+        import novedades_datos as nd
+        self.NORMAS = [dict(n, general=True) if n["boe"] == self.ET_ else n for n in self.NORMAS]
+        otra = [n["boe"] for n in self.NORMAS if not n.get("general")]
+        for partes, fuera in (("", [self.ET_]), ("general", sorted(otra)), ("todas", [])):
+            r, _f, _m = self.mirar(a_mano={nd.WEB: {"partes": partes}} if partes else {})
+            self.assertEqual((r["partes"], r["fuera"], nd.leer(nd.componer(r))), (partes or "especifica", fuera, r))
+            self.assertEqual(len(nd.lista(r, {nd.WEB: {"partes": partes}}, self.NORMAS)), 0 if partes == "general" else 2)
+        self.assertEqual(len(nd.lista(r, {nd.WEB: {"partes": "general"}, "BOE-A-2026-900": {"texto": "Ojo"}}, self.NORMAS)), 1)      # la comentada sale siempre
+        self.assertEqual(nd.leer_a_mano(nd.componer_a_mano({nd.WEB: {"partes": "todas"}})), {nd.WEB: {"partes": "todas"}})
+        # En «Normas» se guarda la parte, y sin decirla se queda como estaba
+        normas = ne.leer_texto(ne.componer(self.NORMAS))[1]
+        self.assertEqual(normas, self.NORMAS)
+        i = next(k for k, n in enumerate(normas) if n["boe"] == self.ET_)
+        ne.poner(normas, i, "ET", self.ET_)
+        self.assertTrue(normas[i]["general"])
+        ne.poner(normas, i, "ET", self.ET_, general=False)
+        self.assertNotIn("general", normas[i])
+
+    def test_si_falla_una_ley_mirando_todo_de_nuevo_se_queda_lo_que_habia(self):
+        r, _f, _m = self.mirar()
+        self.caidas = ("analisis",)
+        self.assertEqual(self.mirar(r, todo=True)[0]["novedades"], r["novedades"])
+
     def test_un_cambio_que_el_boe_incorpora_tarde(self):
         r, _f, _m = self.mirar()
         self.bloques[self.LGSS][1] = ("a5", "Artículo 5", "20261124")                           # publicado antes que lo ya anotado

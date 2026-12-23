@@ -222,7 +222,7 @@ class Mirada:
         self.hoy, self.tope = hoy, nd.DESDE
         self.reciente = (hoy - timedelta(days=RECIENTE)).strftime("%Y%m%d")
         self.puestas = [k for k, v in a_mano.items() if v.get("puesta")]
-        self.antes = {"novedades": {}, "citadas": {}} if todo else antes
+        self.previo, self.antes = antes, {"novedades": {}, "citadas": {}} if todo else antes
         self.siglas = {n["boe"]: n["siglas"][0] for n in normas}
         self.fichas = {}                     # código → {titulo, fecha, vigor}
         self.cambia = {}                     # código → {norma: {"dice", "nueva", "arts": {bloque: [nombre, vigor, número]}}}
@@ -251,7 +251,7 @@ class Mirada:
                     self.fallos.append((c, str(e)))
                     continue
             res[c] = codigo
-            if codigo:
+            if codigo and codigo not in normas_enlaces.DEROGADAS:
                 self.numeros.setdefault(c, codigo)
                 self.siglas.setdefault(codigo, c)
         return res
@@ -322,10 +322,10 @@ class Mirada:
         """No se ha podido mirar: se queda lo que hubiera."""
         for de in self.cambia.values():
             de.pop(norma, None)
-        for codigo, x in self.antes["novedades"].items():
+        for codigo, x in self.previo["novedades"].items():
             for c in x["cambia"]:
                 if c["norma"] == norma and x["fecha"] >= self.tope:
-                    self.ficha(codigo)
+                    self.fichas.setdefault(codigo, {k: x.get(k, "") for k in ("titulo", "fecha", "vigor")})
                     self.cambia.setdefault(codigo, {})[norma] = dict(c, arts={a[0]: a[1:4] for a in c["arts"]})
 
     def puesta(self, codigo):
@@ -382,7 +382,8 @@ def mirar(antes, normas, cuantas, a_mano=None, numeros=(), pide=pedir, hoy=None,
             m.puesta(codigo)
         except (OSError, NoEsta) as e:
             m.fallos.append((codigo, "puesta a mano, no se ha encontrado en el BOE (%s)" % e))
-    return {"mirado": hoy.isoformat(), "citadas": citadas_, "solo": nd.con_solo(m.a_mano), "novedades": m.novedades()}, m.fallos, mal
+    return {"mirado": hoy.isoformat(), "citadas": citadas_, "solo": nd.con_solo(m.a_mano), "partes": nd.partes(m.a_mano),
+            "fuera": sorted(set(nd.fuera(m.a_mano, normas, m.siglas)) | (set(normas_enlaces.DEROGADAS) & set(citadas_.values()))), "novedades": m.novedades()}, m.fallos, mal
 
 
 def hay_que_escribir(antes, ahora):

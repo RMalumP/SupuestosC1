@@ -9,10 +9,10 @@
 ════════════════════════════════════════════════════════════════ */
 window.NORMAS = [
     { siglas: ["LGSS", "TRLGSS", "Ley General de la Seguridad Social", "RDL 8/2015", "Real Decreto Legislativo 8/2015"], boe: "BOE-A-2015-11724" },   // RDL 8/2015, Ley General de la Seguridad Social
-    { siglas: ["Constitución", "Constitucion", "CE"], boe: "BOE-A-1978-31229" },   // Constitución Española
-    { siglas: ["LPAC", "Ley 39/2015", "LPACAP", "ley 39/2015"], boe: "BOE-A-2015-10565" },   // Ley 39/2015, procedimiento administrativo común
-    { siglas: ["LRJSP", "Ley 40/2015"], boe: "BOE-A-2015-10566" },   // Ley 40/2015, régimen jurídico del sector público
-    { siglas: ["TREBEP", "EBEP", "Estatuto Básico del Empleado Público", "Real Decreto Legislativo 5/2015"], boe: "BOE-A-2015-11719" },   // RDL 5/2015, Estatuto Básico del Empleado Público
+    { siglas: ["Constitución", "Constitucion", "CE"], boe: "BOE-A-1978-31229", general: true },   // Constitución Española
+    { siglas: ["LPAC", "Ley 39/2015", "LPACAP", "ley 39/2015"], boe: "BOE-A-2015-10565", general: true },   // Ley 39/2015, procedimiento administrativo común
+    { siglas: ["LRJSP", "Ley 40/2015"], boe: "BOE-A-2015-10566", general: true },   // Ley 40/2015, régimen jurídico del sector público
+    { siglas: ["TREBEP", "EBEP", "Estatuto Básico del Empleado Público", "Real Decreto Legislativo 5/2015"], boe: "BOE-A-2015-11719", general: true },   // RDL 5/2015, Estatuto Básico del Empleado Público
     { siglas: ["LETA", "Ley 20/2007", "Estatuto del Trabajo Autónomo", "Estatuto del trabajo autónomo"], boe: "BOE-A-2007-13409" },   // Ley 20/2007, Estatuto del trabajo autónomo
     { siglas: ["ET", "Estatuto de los Trabajadores"], boe: "BOE-A-2015-11430" },   // RDL 2/2015, Estatuto de los Trabajadores
     { siglas: ["RIA", "Real Decreto 84/1996", "RD 84/1996", "Reglamento General de Inscripción", "Reglamento General sobre inscripción", "Reglamento general sobre inscripción"], boe: "BOE-A-1996-4447" },   // RD 84/1996, inscripción de empresas, afiliación, altas y bajas
@@ -50,27 +50,27 @@ window.NORMAS = [
     { siglas: ["Ley 44/2015"], boe: "BOE-A-2015-11071" },   // Ley 44/2015, sociedades laborales y participadas
     { siglas: ["RD 1221/1992", "Real Decreto 1221/1992"], boe: "BOE-A-1992-24743" },   // RD 1221/1992, patrimonio de la Seguridad Social
     { siglas: ["RD 696/2018", "Real Decreto 696/2018"], boe: "BOE-A-2018-9030" },   // RD 696/2018, gestión financiera de la Seguridad Social
-    { siglas: ["RD 501/2024", "Real Decreto 501/2024"], boe: "BOE-A-2024-10237" },   // RD 501/2024, estructura del Ministerio de Inclusión, Seguridad Social y Migraciones
-    { siglas: ["RD 1009/2023", "Real Decreto 1009/2023"], boe: "BOE-A-2023-24842" },   // RD 1009/2023, estructura de los departamentos ministeriales
+    { siglas: ["RD 501/2024", "Real Decreto 501/2024"], boe: "BOE-A-2024-10237", general: true },   // RD 501/2024, estructura del Ministerio de Inclusión, Seguridad Social y Migraciones
+    { siglas: ["RD 1009/2023", "Real Decreto 1009/2023"], boe: "BOE-A-2023-24842", general: true },   // RD 1009/2023, estructura de los departamentos ministeriales
     { siglas: ["Ley 40/2003"], boe: "BOE-A-2003-21052" },   // Ley 40/2003, familias numerosas
     { siglas: ["Ley 31/1995"], boe: "BOE-A-1995-24292" },   // Ley 31/1995, prevención de riesgos laborales
-    { siglas: ["Ley 53/1984"], boe: "BOE-A-1985-151" },   // Ley 53/1984, incompatibilidades del personal de las Administraciones Públicas
-    { siglas: ["Ley 3/2015"], boe: "BOE-A-2015-3444" },   // Ley 3/2015, alto cargo de la Administración General del Estado
-    { siglas: ["Ley 50/1997"], boe: "BOE-A-1997-25336" },   // Ley 50/1997, del Gobierno
-    { siglas: ["Ley 6/1997"], boe: "BOE-A-1997-7878" },   // Ley 6/1997, organización de la Administración General del Estado (derogada)
-    { siglas: ["Ley 7/1985"], boe: "BOE-A-1985-5392" },   // Ley 7/1985, bases del régimen local
-    { siglas: ["RD 951/2005", "Real Decreto 951/2005"], boe: "BOE-A-2005-14836" },   // RD 951/2005, mejora de la calidad en la Administración
-    { siglas: ["Ley 55/2003"], boe: "BOE-A-2003-23101" },   // Ley 55/2003, Estatuto Marco del personal de los servicios de salud
-    { siglas: ["Ley 29/1998", "LJCA"], boe: "BOE-A-1998-16718" },   // Ley 29/1998, jurisdicción contencioso-administrativa
+    { siglas: ["Ley 53/1984"], boe: "BOE-A-1985-151", general: true },   // Ley 53/1984, incompatibilidades del personal de las Administraciones Públicas
+    { siglas: ["Ley 3/2015"], boe: "BOE-A-2015-3444", general: true },   // Ley 3/2015, alto cargo de la Administración General del Estado
+    { siglas: ["Ley 50/1997"], boe: "BOE-A-1997-25336", general: true },   // Ley 50/1997, del Gobierno
+    { siglas: ["Ley 6/1997"], boe: "BOE-A-1997-7878", general: true },   // Ley 6/1997, organización de la Administración General del Estado (derogada)
+    { siglas: ["Ley 7/1985"], boe: "BOE-A-1985-5392", general: true },   // Ley 7/1985, bases del régimen local
+    { siglas: ["RD 951/2005", "Real Decreto 951/2005"], boe: "BOE-A-2005-14836", general: true },   // RD 951/2005, mejora de la calidad en la Administración
+    { siglas: ["Ley 55/2003"], boe: "BOE-A-2003-23101", general: true },   // Ley 55/2003, Estatuto Marco del personal de los servicios de salud
+    { siglas: ["Ley 29/1998", "LJCA"], boe: "BOE-A-1998-16718", general: true },   // Ley 29/1998, jurisdicción contencioso-administrativa
     { siglas: ["LEC", "Ley de Enjuiciamiento Civil", "Ley 1/2000"], boe: "BOE-A-2000-323" },   // Ley 1/2000, de Enjuiciamiento Civil
-    { siglas: ["LO 2/1979", "Ley Orgánica 2/1979"], boe: "BOE-A-1979-23709" },   // LO 2/1979, Tribunal Constitucional
-    { siglas: ["LO 6/1985", "Ley Orgánica 6/1985"], boe: "BOE-A-1985-12666" },   // LO 6/1985, Poder Judicial
-    { siglas: ["LO 11/1985", "Ley Orgánica 11/1985"], boe: "BOE-A-1985-16660" },   // LO 11/1985, libertad sindical
-    { siglas: ["LO 4/2000", "Ley Orgánica 4/2000"], boe: "BOE-A-2000-544" },   // LO 4/2000, derechos y libertades de los extranjeros
-    { siglas: ["LO 1/2004", "Ley Orgánica 1/2004"], boe: "BOE-A-2004-21760" },   // LO 1/2004, violencia de género
-    { siglas: ["LO 3/2018", "Ley Orgánica 3/2018"], boe: "BOE-A-2018-16673" },   // LO 3/2018, protección de datos personales
-    { siglas: ["Ley 15/2022"], boe: "BOE-A-2022-11589" },   // Ley 15/2022, igualdad de trato y no discriminación
-    { siglas: ["Ley 4/2023"], boe: "BOE-A-2023-5366" }   // Ley 4/2023, igualdad de las personas trans y derechos LGTBI
+    { siglas: ["LO 2/1979", "Ley Orgánica 2/1979"], boe: "BOE-A-1979-23709", general: true },   // LO 2/1979, Tribunal Constitucional
+    { siglas: ["LO 6/1985", "Ley Orgánica 6/1985"], boe: "BOE-A-1985-12666", general: true },   // LO 6/1985, Poder Judicial
+    { siglas: ["LO 11/1985", "Ley Orgánica 11/1985"], boe: "BOE-A-1985-16660", general: true },   // LO 11/1985, libertad sindical
+    { siglas: ["LO 4/2000", "Ley Orgánica 4/2000"], boe: "BOE-A-2000-544", general: true },   // LO 4/2000, derechos y libertades de los extranjeros
+    { siglas: ["LO 1/2004", "Ley Orgánica 1/2004"], boe: "BOE-A-2004-21760", general: true },   // LO 1/2004, violencia de género
+    { siglas: ["LO 3/2018", "Ley Orgánica 3/2018"], boe: "BOE-A-2018-16673", general: true },   // LO 3/2018, protección de datos personales
+    { siglas: ["Ley 15/2022"], boe: "BOE-A-2022-11589", general: true },   // Ley 15/2022, igualdad de trato y no discriminación
+    { siglas: ["Ley 4/2023"], boe: "BOE-A-2023-5366", general: true }   // Ley 4/2023, igualdad de las personas trans y derechos LGTBI
 ];
 
 /* Novedades legislativas: lo puesto a mano en el editor y las preguntas ya revisadas (Py/novedades_datos.py) */

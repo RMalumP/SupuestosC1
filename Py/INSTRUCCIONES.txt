@@ -1355,8 +1355,10 @@
        y las que citan las preguntas con su número. La página abre con lo publicado desde junio de
        2026 y tiene botones para ver lo de antes, por años, hasta enero de 2024. Aquí se añade otra pegando su dirección de boe.es
        (el título, la fecha y a qué leyes cambia se rellenan solos unos minutos después de publicar), se
-       comenta o se oculta. En «Avisar menos de algunas leyes» se marca de cuáles interesa solo lo que
-       citan las preguntas. Lo recién publicado que cambia una ley y el BOE aún no ha llevado a su
+       comenta o se oculta. En «Leyes que salen» se elige si se ven, ahí y en la web, las de la
+       parte específica del temario (así viene), las de la general o las de las dos; de qué parte es
+       cada ley se cambia en «Normas», que también se filtra. En «Avisar menos de algunas leyes» se
+       marca de cuáles interesa solo lo que citan las preguntas. Lo recién publicado que cambia una ley y el BOE aún no ha llevado a su
        texto sale como «pendiente de consolidar», y deja de decirlo solo. No pasa por el servidor de Cloudflare y es gratis.
      · «Papelera…» (Menú → Herramientas, y en la portada): las preguntas y los supuestos que borras
        en este navegador se quedan 60 días. Vuelven a su sitio, o se traen al supuesto abierto.

@@ -270,8 +270,8 @@ def _con_normas(cambio):
 
 
 @publica
-def norma_poner(i, siglas, boe, nota=""):
-    return _con_normas(lambda normas: normas_enlaces.poner(normas, i, siglas, boe, nota))
+def norma_poner(i, siglas, boe, nota="", general=None):
+    return _con_normas(lambda normas: normas_enlaces.poner(normas, i, siglas, boe, nota, general))
 
 
 @publica
@@ -291,14 +291,14 @@ def norma_quitar(i):
 # ── novedades legislativas ──────────────────────────────────────────
 @publica
 def novedades_leer():
-    """→ {mirado, recientes: desde cuándo sale en la página nada más entrar, lista, leyes: [{boe, sigla, nota, solo, veces, citada: en cuántas cambia algo que citan las preguntas}]}"""
+    """→ {mirado, recientes: desde cuándo sale en la página nada más entrar, partes: de qué leyes salen (especifica, general o todas), lista, leyes: [{boe, sigla, nota, solo, veces, citada: en cuántas cambia algo que citan las preguntas}]}"""
     robot, a_mano = nd.leer_robot(RAIZ, todo=True), nd.leer_a_mano((RAIZ / NORMAS).read_text(encoding="utf-8"))
-    leyes = []
-    for n in normas_enlaces.leer(RAIZ / NORMAS)[1]:
+    leyes, normas = [], normas_enlaces.leer(RAIZ / NORMAS)[1]
+    for n in normas:
         suyas = [c for x in robot["novedades"].values() for c in x["cambia"] if c["norma"] == n["boe"]]
-        leyes.append({"boe": n["boe"], "sigla": n["siglas"][0], "nota": n["nota"], "solo": bool((a_mano.get(n["boe"]) or {}).get("solo")),
+        leyes.append({"boe": n["boe"], "sigla": n["siglas"][0], "nota": n["nota"], "general": bool(n.get("general")), "solo": bool((a_mano.get(n["boe"]) or {}).get("solo")),
                       "veces": len(suyas), "citada": sum(any(a[4] for a in c["arts"]) for c in suyas)})
-    return {"mirado": robot["mirado"], "recientes": nd.RECIENTES, "lista": nd.lista(robot, a_mano), "leyes": sorted(leyes, key=lambda x: (not x["solo"], -x["veces"]))}
+    return {"mirado": robot["mirado"], "recientes": nd.RECIENTES, "partes": nd.partes(a_mano), "lista": nd.lista(robot, a_mano, normas), "leyes": sorted(leyes, key=lambda x: (not x["solo"], -x["veces"]))}
 
 
 def _con_novedades(cambio):
@@ -328,6 +328,17 @@ def novedad_cambiar(codigo, puesta=None, texto=None, oculta=None):
 def novedades_de_ley(norma, solo):
     """De esta ley, avisar solo si cambia un artículo que citan las preguntas."""
     return _con_novedades(lambda a_mano: nd.cambiar(a_mano, nd.codigo_de(norma), solo=bool(solo)) or {})
+
+
+@publica
+def novedades_de_partes(partes):
+    """De qué leyes salen las novedades, aquí y en la web: «especifica», «general» o «todas»."""
+    def cambio(a_mano):
+        if partes not in nd.PARTES:
+            raise ValueError("Esa parte no existe.")
+        nd.cambiar(a_mano, nd.WEB, partes="" if partes == nd.PARTES[0] else partes)
+        return {}
+    return _con_novedades(cambio)
 
 
 @publica

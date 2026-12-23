@@ -5,6 +5,7 @@ Lectura y escritura de datos/normas-datos.js (las normas que la plantilla enlaza
 Cada norma tiene:
   · siglas  → los «apodos» con los que se cita en las motivaciones (RIA, RD 84/1996…)
   · boe     → el identificador «BOE-A-…» de boe.es
+  · general → true si es de la parte general del temario (sin nada, de la específica)
   · nota    → comentario libre (solo para reconocerla en la lista)
 
 Detrás de las normas, el mismo archivo puede llevar las novedades legislativas puestas a mano
@@ -32,7 +33,7 @@ _CABECERA_POR_DEFECTO = """/* ════════════════�
 """
 
 _RE_ENTRADA = re.compile(
-    r'\{\s*siglas:\s*\[(?P<sig>[^\]]*)\]\s*,\s*boe:\s*"(?P<boe>[^"]+)"\s*\}\s*,?'
+    r'\{\s*siglas:\s*\[(?P<sig>[^\]]*)\]\s*,\s*boe:\s*"(?P<boe>[^"]+)"\s*(?P<general>,\s*general:\s*true\s*)?\}\s*,?'
     r'(?:[ \t]*//[ \t]*(?P<nota>[^\n]*))?')
 _RE_BOE = re.compile(r'BOE-[A-Z]-\d{4}-\d+', re.I)
 
@@ -80,13 +81,15 @@ def leer_texto(texto):
             "siglas": re.findall(r'"([^"]*)"', m.group("sig")),
             "boe": m.group("boe"),
             "nota": (m.group("nota") or "").strip(),
+            **({"general": True} if m.group("general") else {}),
         })
     return cabecera, normas
 
 
-def poner(normas, i, siglas, boe, nota=""):
+def poner(normas, i, siglas, boe, nota="", general=None):
     """Añade una norma (i = None) o cambia la que está en `i`, a partir de lo escrito en los
-    cuadros. Devuelve su posición; si algo no vale, ValueError con la explicación."""
+    cuadros. Devuelve su posición; si algo no vale, ValueError con la explicación.
+    general: si es de la parte general; None, como estuviera."""
     lista, codigo = partir_siglas(siglas), extraer_boe(boe)
     if not lista:
         raise ValueError("Escribe al menos un apodo (p. ej. RD 84/1996).")
@@ -98,6 +101,8 @@ def poner(normas, i, siglas, boe, nota=""):
     if repetidos:
         raise ValueError("Estos apodos ya los usa otra norma: %s" % ", ".join(repetidos))
     ficha = {"siglas": lista, "boe": codigo, "nota": str(nota or "").strip()}
+    if general if general is not None else i is not None and normas[i].get("general"):
+        ficha["general"] = True
     if i is None:
         normas.append(ficha)
         return len(normas) - 1
@@ -110,7 +115,7 @@ def componer(normas, cabecera=_CABECERA_POR_DEFECTO, novedades=None):
     lineas = []
     for i, n in enumerate(normas):
         sig = ", ".join('"%s"' % s.replace('"', "'") for s in n["siglas"])
-        cuerpo = '{ siglas: [%s], boe: "%s" }' % (sig, n["boe"])
+        cuerpo = '{ siglas: [%s], boe: "%s"%s }' % (sig, n["boe"], ", general: true" if n.get("general") else "")
         coma = "," if i < len(normas) - 1 else ""
         nota = ("   // " + n["nota"]) if n.get("nota") else ""
         lineas.append("    " + cuerpo + coma + nota)

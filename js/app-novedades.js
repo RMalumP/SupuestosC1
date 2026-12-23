@@ -83,7 +83,9 @@
 
     /* Qué se mira, y si hace días que no se puede */
     var B = window.SUPC1_BOE || {}, mirado = String(B.mirado || '').replace(/-/g, ''), normas = (window.NORMAS || []).map(function (n) { return n.siglas[0]; }), suyas = (window.NORMAS || []).map(function (n) { return n.boe; });
-    Object.keys(B.citadas || {}).forEach(function (k) { var b = B.citadas[k]; if (b && suyas.indexOf(b) === -1) { suyas.push(b); normas.push(k); } });
+    normas = normas.filter(function (_, i) { return (B.fuera || []).indexOf(suyas[i]) === -1; });
+    Object.keys(B.citadas || {}).forEach(function (k) { var b = B.citadas[k]; if (b && suyas.indexOf(b) === -1 && (B.fuera || []).indexOf(b) === -1) { suyas.push(b); normas.push(k); } });
+    $('nov-partes').textContent = B.partes === 'todas' ? 'que citan los supuestos' : 'de la parte ' + (B.partes === 'general' ? 'general' : 'específica');
     if (normas.length) $('nov-normas').textContent = normas.join(' · ');
     if (mirado && Date.now() - dia(mirado).getTime() > 12 * 86400000) { $('nov-parado').hidden = false; $('nov-parado').textContent = 'Desde el ' + fecha(mirado) + ' no se ha podido mirar el BOE: puede faltar algo.'; }
     var pedida = decodeURIComponent(location.hash.slice(1));
