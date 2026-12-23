@@ -12,6 +12,7 @@ import { simulacro } from './simulacro.js';
 import { impugnaciones } from './impugnaciones.js';
 import { editores, miClave } from './cuentas.js';
 import { leyes } from './leyes.js';
+import { novedades } from './novedades.js';
 import { supuestoNuevo } from './nuevo.js';
 import { papelera } from './papelera.js';
 import { banco } from './banco.js';
@@ -42,7 +43,7 @@ export async function inicio(cuerpo, ir, sigue) {
     vaciar(cuerpo, h('div.inicio-partes',
         h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), h('div.fila', boton('Importar…', () => importarCompleto(), { title: 'Un supuesto completo que has cambiado en tu ordenador' }), boton('Simulacro…', simulacro, { title: 'Un examen nuevo con preguntas al azar' }), boton('＋ Nuevo supuesto', () => supuestoNuevo(), { clase: 'principal', title: 'Alt+N' }))), avisoEnvios(ir), hueco, viejas, l, enTodos),
         h('aside.utiles', { 'aria-label': 'De toda la web' }, h('h2', 'De toda la web'), bPendiente, bCalendario, uno('Banco de preguntas', 'Todas, para montar supuestos nuevos', () => banco(ir.lista)),
-            uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Enlaces al BOE y leyes que han cambiado', () => normas.enVentana(null, () => leyes(ir.sitio))), uno('Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)),
+            uno('Menú de inicio', 'Orden, títulos y qué se ve en la portada', menuInicio), uno('Normas', 'Enlaces al BOE y leyes que han cambiado', () => normas.enVentana(null, () => leyes(ir.sitio))), uno('Novedades legislativas', 'Lo que ha cambiado en el BOE, como sale en la web', novedades), uno('Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta)),
             api.quien().maestra && uno('Direcciones de prueba', 'La web con cosas que aún no se ven, con PIN o sin él', pruebas),
             api.quien().maestra ? uno('Editores', 'Cuentas, lo que te mandan y qué ha tocado cada uno', () => editores(ir.sitio)) : uno('Cambiar mi contraseña', api.quien().nombre || 'La tuya de este editor', miClave)))); avisoAtrasadas(viejas);
 }

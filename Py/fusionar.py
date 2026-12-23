@@ -10,6 +10,7 @@ dos han cambiado lo mismo de forma distinta gana la mía («mio») y se dice en 
 Lo usa el editor de la web. Sin dependencias.
 """
 import normas_enlaces
+import novedades_datos
 import menu_datos
 import respuestas_datos
 
@@ -97,7 +98,10 @@ def normas(base, suyo, mio):
     """Junta tres textos de normas-datos.js. Devuelve (texto, choques)."""
     leidos = [normas_enlaces.leer_texto(t) for t in (base, suyo, mio)]
     lista, choques = listas(*[x[1] for x in leidos], "boe", lambda f: ", ".join(f["siglas"]) or f["boe"])
-    return normas_enlaces.componer(lista, leidos[1][0]), choques
+    a_mano = [[dict(v, id=k) for k, v in novedades_datos.leer_a_mano(t).items()] for t in (base, suyo, mio)]
+    novedades, otros = listas(*a_mano, "id", lambda f: "la novedad %s" % f["id"])
+    novedades = {f["id"]: {k: v for k, v in f.items() if k != "id"} for f in novedades}
+    return normas_enlaces.componer(lista, leidos[1][0], novedades), choques + [c for c in otros if c != "el orden"]
 
 
 def respuestas(base, suyo, mio):

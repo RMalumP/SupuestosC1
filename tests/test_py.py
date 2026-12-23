@@ -30,7 +30,7 @@ def copia_del_proyecto():
     d = Path(tempfile.mkdtemp(prefix="supc1_"))
     shutil.copytree(PY, d / "Py", ignore=shutil.ignore_patterns("__pycache__", "*.bak"))
     shutil.copytree(RAIZ / "supuestos", d / "supuestos")
-    for f in ("sw.js", "index.html", "mi-estudio.html", "practicar.html", "repaso.html", "privacidad.html", "condiciones.html", "manifest.webmanifest"):
+    for f in ("sw.js", "index.html", "mi-estudio.html", "practicar.html", "repaso.html", "novedades.html", "privacidad.html", "condiciones.html", "manifest.webmanifest"):
         shutil.copy(RAIZ / f, d / f)
     for carpeta in ("js", "css", "datos", "config"):
         shutil.copytree(RAIZ / carpeta, d / carpeta)
@@ -1215,6 +1215,133 @@ class ExportarAutonomo(unittest.TestCase):
         self.assertNotIn("url(caveat", html)
         self.assertIn('id="datos-supuesto"', html)
         self.assertIn("CARGA DE LOS DATOS DEL SUPUESTO", html)
+
+class NovedadesDelBoe(unittest.TestCase):
+    """Py/novedades_boe.py con un BOE de mentira: lo que contesta tiene la forma de lo que contesta el de verdad."""
+    LGSS, ET_ = "BOE-A-2015-11724", "BOE-A-2015-11430"
+    NORMAS = [{"boe": LGSS, "siglas": ["LGSS"], "nota": ""}, {"boe": ET_, "siglas": ["ET"], "nota": ""}]
+
+    def setUp(self):
+        import datetime
+        import novedades_boe
+        self.nb, self.hoy, self.pedidas, self.caidas = novedades_boe, datetime.date(2026, 12, 23), [], ()
+        self.docs = {"BOE-A-2026-24700": ("Real Decreto-ley 42/2026, de 24 de noviembre, de prueba", "20261125", ""),
+                     "BOE-A-2026-900": ("Resolución de prueba", "20260115", ""), "BOE-A-2025-100": ("Ley 1/2025, vieja", "20250110", ""),
+                     "BOE-A-2026-30000": ("Orden ISM/9/2026, a mano", "20261220",
+                                          '<anterior referencia="BOE-A-2015-11430" orden="1"><palabra codigo="270">MODIFICA</palabra><texto>el art. 8 del Estatuto</texto></anterior>'
+                                          '<anterior referencia="BOE-A-1990-1"><palabra codigo="270">MODIFICA</palabra><texto>otra</texto></anterior>')}
+        post = lambda i, rel, t: "<posterior><id_norma>%s</id_norma><relacion codigo=\"1\">%s</relacion><texto>%s</texto></posterior>" % (i, rel, t)   # noqa: E731
+        self.analisis = {self.LGSS: post("BOE-A-2026-900", "SE DEJA SIN EFECTO", "la modificación del art. 5, por Resolución de 14 de enero de 2026") +
+                         post("BOE-A-2026-24700", "SE MODIFICA", ", con los efectos indicados, los arts. 177 y 305 bis, por Real Decreto-ley 42/2026, de 24 de noviembre") +
+                         post("BOE-A-2025-100", "SE MODIFICA", "el art. 9") + post("BOE-A-2026-901", "SE PUBLICA Acuerdo de convalidación", "x"), self.ET_: ""}
+        self.bloques = {self.LGSS: [("co", "", "20151031"), ("a5", "Artículo 5", "20151031"), ("a177", "Artículo 177", "20261125"), ("a305bis", "Artículo 305 bis. Título", "20261125"),
+                                    ("dt-9", "Disposición transitoria novena", "20151031")], self.ET_: [("a8", "Artículo 8", "20151024")]}
+
+    def pide(self, url):
+        import urllib.parse
+        import xml.etree.ElementTree as ET
+        self.pedidas.append(url)
+        x = lambda t: ET.fromstring("<response><status><code>200</code></status><data>%s</data></response>" % t)   # noqa: E731
+        if any(c in url for c in self.caidas):
+            raise OSError("caído")
+        m = re.search(r"xml\.php\?id=(.+)$", url)
+        if m:
+            if m[1] not in self.docs:
+                raise self.nb.NoEsta(url)
+            t, f, ant = self.docs[m[1]]
+            return ET.fromstring("<documento><metadatos><titulo>%s.</titulo><fecha_publicacion>%s</fecha_publicacion><fecha_vigencia>%s</fecha_vigencia></metadatos>"
+                                 "<analisis><referencias><anteriores>%s</anteriores></referencias></analisis></documento>" % (t, f, f, ant))
+        if "?" in url:
+            n = re.search(r'numero_oficial:\\\\?"([^"\\]+)', urllib.parse.parse_qs(url.split("?")[1])["query"][0])[1]
+            item = "<item><identificador>%s</identificador><ambito codigo='1'>%s</ambito><rango>%s</rango><numero_oficial>%s</numero_oficial></item>"
+            return x("".join(item % (i, a, r, n) for i, a, r in {"625/2014": [("BOE-A-2014-7684", "Estatal", "Real Decreto")], "3/2015": [
+                ("BOE-A-2015-1", "Autonómico", "Ley"), ("BOE-A-2015-3444", "Estatal", "Ley"), ("BOE-A-2015-2", "Estatal", "Circular")]}.get(n, [])))
+        norma, que = re.search(r"/id/(BOE-A-\d+-\d+)/(.+)$", url).groups()
+        if norma not in self.analisis:
+            raise self.nb.NoEsta(url)
+        if que == "analisis":
+            return x("<analisis><referencias><posteriores>%s</posteriores></referencias></analisis>" % self.analisis[norma])
+        if que == "texto/indice":
+            return x("".join("<bloque><id>%s</id><titulo>%s</titulo><fecha_actualizacion>%s</fecha_actualizacion></bloque>" % b for b in self.bloques[norma]))
+        b = next(b for b in self.bloques[norma] if b[0] == que.split("/")[-1])
+        return x('<bloque id="%s"><version id_norma="%s" fecha_publicacion="20151031" fecha_vigencia="20160102"/><version id_norma="BOE-A-2026-24700" '
+                 'fecha_publicacion="%s" fecha_vigencia="20270101"/></bloque>' % (b[0], norma, b[2]))
+
+    def mirar(self, antes=None, **mas):
+        self.pedidas = []
+        return self.nb.mirar(antes or {"mirado": "", "citadas": {}, "novedades": {}}, self.NORMAS, {(self.LGSS, "177"): 3}, mas.pop("a_mano", {}), pide=self.pide, hoy=self.hoy, **mas)
+
+    def test_que_ha_cambiado(self):
+        r, fallos, mal = self.mirar(numeros=["RD 625/2014", "Ley 3/2015", "RD 1/1900"])
+        self.assertEqual((fallos, mal), ([], 0))
+        self.assertEqual(r["citadas"], {"RD 625/2014": "BOE-A-2014-7684", "Ley 3/2015": "BOE-A-2015-3444", "RD 1/1900": ""})
+        self.assertEqual(set(r["novedades"]), {"BOE-A-2026-24700", "BOE-A-2026-900"})          # ni la de hace más de un año ni la convalidación
+        x = r["novedades"]["BOE-A-2026-24700"]
+        self.assertEqual((x["titulo"], x["fecha"]), ("Real Decreto-ley 42/2026, de 24 de noviembre, de prueba", "20261125"))
+        self.assertEqual(x["cambia"], [{"norma": self.LGSS, "sigla": "LGSS", "dice": "Se modifica, con los efectos indicados, los arts. 177 y 305 bis",
+                                        "arts": [["a177", "Artículo 177", "20270101", "177", 3], ["a305bis", "Artículo 305 bis", "20270101", "305 bis", 0]]}])
+        self.assertEqual(r["novedades"]["BOE-A-2026-900"]["cambia"][0]["dice"], "Se deja sin efecto la modificación del art. 5")
+        self.assertNotIn(self.nb.CONSOLIDADA + "/id/%s/texto/indice" % self.ET_, self.pedidas)   # sin cambios no se pide su índice
+        # al día siguiente: lo mismo, sin volver a pedir los artículos ni a buscar las citadas
+        import novedades_datos as nd
+        otra, _f, _m = self.mirar(nd.leer(nd.componer(r)), numeros=["RD 625/2014", "Ley 3/2015", "RD 1/1900"])
+        self.assertEqual(otra, r)
+        self.assertFalse([u for u in self.pedidas if "bloque" in u or "?query" in u or "xml.php" in u and "2025-100" not in u], self.pedidas)
+        self.assertFalse(self.nb.hay_que_escribir(r, otra))
+        self.assertTrue(self.nb.hay_que_escribir(dict(r, mirado="2026-12-10"), otra))
+
+    def test_un_cambio_que_el_boe_incorpora_tarde(self):
+        r, _f, _m = self.mirar()
+        self.bloques[self.LGSS][1] = ("a5", "Artículo 5", "20261124")                           # publicado antes que lo ya anotado
+        otra, _f, _m = self.mirar(r)
+        self.assertEqual([a[0] for a in otra["novedades"]["BOE-A-2026-24700"]["cambia"][0]["arts"]], ["a5", "a177", "a305bis"])
+
+    def test_si_el_boe_falla_no_se_pierde_nada(self):
+        r, _f, _m = self.mirar()
+        self.caidas = ("analisis",)
+        otra, fallos, mal = self.mirar(r)
+        self.assertEqual((otra["novedades"], len(fallos), mal), (r["novedades"], 2, 2))
+        self.caidas = ("bloque/a305bis",)
+        otra, fallos, mal = self.mirar(r)
+        self.assertEqual((otra["novedades"], mal), (r["novedades"], 0))
+
+    def test_puesta_a_mano_comentada_y_oculta(self):
+        a_mano = {"BOE-A-2026-30000": {"puesta": True, "texto": "Ojo"}, "BOE-A-2026-900": {"oculta": True}, "BOE-A-2026-7": {"puesta": True}}
+        r, fallos, _m = self.mirar(a_mano=a_mano)
+        x = r["novedades"]["BOE-A-2026-30000"]
+        self.assertEqual((x["titulo"], x["texto"], x["puesta"]), ("Orden ISM/9/2026, a mano", "Ojo", True))
+        self.assertEqual(x["cambia"], [{"norma": self.ET_, "sigla": "ET", "dice": "Modifica el art. 8 del Estatuto", "arts": []}])
+        self.assertTrue(r["novedades"]["BOE-A-2026-900"]["oculta"])
+        self.assertEqual([f[0] for f in fallos], ["BOE-A-2026-7"])                              # el BOE todavía no la tiene
+        self.assertEqual(self.mirar(r, a_mano=a_mano)[0], r)
+        self.assertNotIn("BOE-A-2026-30000", self.mirar(r)[0]["novedades"])                     # quitada en el editor
+
+    def test_norma_recien_publicada(self):
+        self.NORMAS = [{"boe": "BOE-A-2026-24700", "siglas": ["RDL 42/2026"], "nota": ""}]
+        self.analisis = {"BOE-A-2026-24700": ""}
+        r, fallos, _m = self.mirar()
+        self.assertEqual((fallos, r["novedades"]["BOE-A-2026-24700"]["cambia"]), ([], [{"norma": "BOE-A-2026-24700", "sigla": "RDL 42/2026", "nueva": True, "arts": []}]))
+
+    def test_las_que_citan_los_supuestos(self):
+        n = self.nb.numeradas
+        self.assertEqual(n("art. 7 del <b>Real Decreto</b> 625/2014, RD-ley 3/2026 y Orden TAS/2865/2003"), {"RD 625/2014", "RDL 3/2026", "Orden TAS/2865/2003"})
+        self.assertEqual(n("la Ley Orgánica 6/1985, el RDL 8/2015 y la Ley 7/85; orden 12/2020"), {"LO 6/1985", "RDL 8/2015"})
+        self.assertIn("RD 625/2014", self.nb.citadas())
+
+    def test_normas_conserva_lo_puesto_a_mano(self):
+        import normas_enlaces as ne
+        import novedades_datos as nd
+        d = Path(tempfile.mkdtemp())
+        try:
+            f, a_mano = d / "normas-datos.js", {"BOE-A-2026-900": {"texto": 'Con "comillas" y </script>; ];'}}
+            ne.escribir(self.NORMAS, ruta=f, novedades=a_mano)
+            cab, normas = ne.leer(f)
+            ne.escribir(normas[:1], cab, f)                                                     # como lo escribe la ventana «Normas»
+            self.assertEqual((nd.leer_a_mano(f.read_text(encoding="utf-8")), len(ne.leer(f)[1])), (a_mano, 1))
+            self.assertNotIn("</script>", f.read_text(encoding="utf-8"))
+        finally:
+            shutil.rmtree(d)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

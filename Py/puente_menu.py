@@ -2,7 +2,7 @@
 """
 PUENTE CON EL EDITOR WEB: LO QUE ES DE TODO EL PROYECTO  (sin ventana)
 ══════════════════════════════════════════════════════════════════════
-Menú de inicio, normas que se enlazan al BOE, borrar un supuesto y juntar los cambios hechos en
+Menú de inicio, normas que se enlazan al BOE, novedades legislativas, borrar un supuesto y juntar los cambios hechos en
 dos sitios. Funciona como puente_web.py: cada función «publica» se pide desde JavaScript.
 """
 import shutil
@@ -13,6 +13,7 @@ import fusionar
 import imagenes
 import menu_datos as md
 import normas_enlaces
+import novedades_datos as nd
 import respuestas_datos
 from puente_web import RAIZ, _con_cambios, _en_proyecto, _menu, foto, huella, publica
 
@@ -250,6 +251,29 @@ def norma_poner(i, siglas, boe, nota=""):
 @publica
 def norma_quitar(i):
     return _con_normas(lambda normas: normas.pop(i) and None)
+
+
+# ── novedades legislativas ──────────────────────────────────────────
+@publica
+def novedades_leer():
+    f = RAIZ / nd.AUTOMATICO
+    robot = nd.leer(f.read_text(encoding="utf-8") if f.is_file() else "")
+    return {"mirado": robot["mirado"], "lista": nd.lista(robot, nd.leer_a_mano((RAIZ / NORMAS).read_text(encoding="utf-8")))}
+
+
+@publica
+def novedad_cambiar(codigo, puesta=None, texto=None, oculta=None):
+    """Añade una novedad con su código del BOE (o su dirección), la comenta, la oculta o la quita."""
+    antes, ruta = foto(), RAIZ / NORMAS
+    cabecera, normas = normas_enlaces.leer(ruta)
+    a_mano = nd.leer_a_mano(ruta.read_text(encoding="utf-8"))
+    try:
+        codigo = nd.codigo_de(codigo)
+    except ValueError as err:
+        raise estructura.NoSePuede(str(err)) from err
+    nd.cambiar(a_mano, codigo, **{k: v for k, v in (("puesta", puesta), ("texto", texto), ("oculta", oculta)) if v is not None})
+    normas_enlaces.escribir(normas, cabecera, ruta, a_mano)
+    return _con_cambios(antes, dict(novedades_leer(), codigo=codigo))
 
 
 # ── el mismo archivo cambiado en dos sitios ─────────────────────────

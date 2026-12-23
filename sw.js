@@ -39,6 +39,10 @@ const PRECACHE_BASE = [
   "datos/temas-datos.js",
   "datos/comparar-datos.js",
   "datos/titulos-datos.js",
+  "datos/boe-datos.js",
+  "novedades.html",
+  "css/pagina-novedades.css",
+  "js/app-novedades.js",
   "mi-estudio.html",
   "practicar.html",
   "repaso.html",
@@ -131,6 +135,14 @@ self.addEventListener("fetch", e => {
   // nunca de la caché, para no servir copias antiguas. Solo se guardan las imágenes externas (logotipo).
   if (!propio && req.destination !== "image") return;
   const cache = caches.open(CACHE);
+  // Las novedades legislativas cambian solas cada día, sin versión nueva: primero la red, y lo guardado si no hay conexión.
+  if (propio && new URL(req.url).pathname.endsWith("/datos/boe-datos.js")) {
+    e.respondWith(fetch(req, { cache: "no-cache" }).then(res => {
+      if (res.ok) { const copia = res.clone(); e.waitUntil(cache.then(c => c.put(claveCache(req), copia))); return res; }
+      throw new Error(res.status);
+    }).catch(() => cache.then(c => c.match(req, { ignoreSearch: true })).then(r => r || Response.error())));
+    return;
+  }
   const guardado = cache.then(c => c.match(req, { ignoreSearch: true }));
   const red = fetch(req);
   e.respondWith(guardado.then(hit => hit || red.catch(err => {

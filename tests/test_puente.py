@@ -426,6 +426,37 @@ class Normas(unittest.TestCase):
             ruta.write_bytes(antes)
 
 
+class Novedades(unittest.TestCase):
+    def test_anadir_comentar_ocultar_y_quitar(self):
+        ruta = COPIA / "datos" / "normas-datos.js"
+        antes = ruta.read_bytes()
+        de = lambda r, c: next((x for x in r["lista"] if x["codigo"] == c), None)   # noqa: E731
+        try:
+            c = "BOE-A-2099-123"
+            r = llamar("novedad_cambiar", codigo="https://www.boe.es/buscar/doc.php?id=boe-a-2099-123#a1", puesta=True)
+            self.assertEqual((r["codigo"], list(r["cambios"]), de(r, c)["buscada"], r["lista"][0]["codigo"]), (c, ["datos/normas-datos.js"], False, c))
+            self.assertIn("BOE-A", fallo("novedad_cambiar", codigo="nada", puesta=True))
+            r = llamar("novedad_cambiar", codigo=c, texto="  Cambia el plazo  ", oculta=True)
+            self.assertEqual((de(r, c)["texto"], de(r, c)["oculta"]), ("Cambia el plazo", True))
+            n = len(llamar("normas_leer"))
+            llamar("norma_poner", i=None, siglas="LEY X", boe="BOE-A-2020-123")
+            llamar("norma_quitar", i=n)
+            self.assertTrue(de(llamar("novedades_leer"), c)["oculta"])                  # tocar «Normas» no se lleva las novedades
+            llamar("novedad_cambiar", codigo=c, puesta=False, texto="", oculta=False)
+            self.assertEqual(ruta.read_bytes(), antes)
+        finally:
+            ruta.write_bytes(antes)
+
+    def test_se_juntan_con_las_normas(self):
+        base = (RAIZ / "datos" / "normas-datos.js").read_text(encoding="utf-8")
+        import normas_enlaces as ne
+        import novedades_datos as nd
+        cab, normas = ne.leer_texto(base)
+        uno, dos = {"BOE-A-2099-1": {"puesta": True}}, {"BOE-A-2099-2": {"texto": "x"}}
+        r = llamar("juntar", ruta="datos/normas-datos.js", base=base, suyo=ne.componer(normas, cab, uno), mio=ne.componer(normas[1:], cab, dos))
+        self.assertEqual((nd.leer_a_mano(r["texto"]), len(ne.leer_texto(r["texto"])[1]), r["choques"]), ({**uno, **dos}, len(normas) - 1, []))
+
+
 class Juntar(unittest.TestCase):
     """El menú cambiado a la vez en la web y en el ordenador."""
     MENU = "datos/supuestos-datos.js"

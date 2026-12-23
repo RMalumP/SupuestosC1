@@ -46,6 +46,18 @@
         }
     }
 
+    /* Novedades legislativas (datos/boe-datos.js): código, título, fecha… de la más nueva a la más antigua */
+    S.novedades = function () {
+        var de = (window.SUPC1_BOE || {}).novedades || {};
+        return Object.keys(de).filter(function (k) { return !de[k].oculta; }).map(function (k) { return Object.assign({ codigo: k }, de[k]); })
+            .sort(function (x, y) { return x.fecha === y.fecha ? 0 : x.fecha < y.fecha ? 1 : -1; });
+    };
+    /* Las que no se han visto en este navegador. Quien no ha entrado nunca solo ve como nuevas las del último mes */
+    S.novedadesSinVer = function () {
+        var vistas = S.get('novedades-vistas', null), mes = new Date(Date.now() - 30 * 86400000), desde = String(mes.getFullYear() * 10000 + (mes.getMonth() + 1) * 100 + mes.getDate());
+        return S.novedades().filter(function (n) { return vistas ? vistas.indexOf(n.codigo) === -1 : n.fecha >= desde; });
+    };
+
     if (!D || !$('menu-supuestos')) return;
 
     /* ── Estado de cada supuesto ── */
@@ -121,6 +133,17 @@
         var hoy = $('menu-hoy'); if (!hoy || !S.paraHoy) return;
         var n = S.paraHoy().length; if (!n) return;
         hoy.hidden = false; hoy.querySelector('strong').textContent = 'Hoy te ' + (n === 1 ? 'toca 1 pregunta' : 'tocan ' + n + ' preguntas');
+    })();
+
+    /* ── Novedades legislativas sin ver: se traen después, para no retrasar el menú ── */
+    (function () {
+        var t = $('tarjeta-novedades'); if (!t || !S.novedadesSinVer) return;
+        var s = document.createElement('script'); s.src = 'datos/boe-datos.js';
+        s.onload = function () {
+            var n = S.novedadesSinVer().length; if (!n) return;
+            var c = etiquetaNuevo(); c.textContent = n + (n === 1 ? ' nueva' : ' nuevas'); t.querySelector('h2').appendChild(c);
+        };
+        document.head.appendChild(s);
     })();
 
     /* ── Buscador y filtros ── */

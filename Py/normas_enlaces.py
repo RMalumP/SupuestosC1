@@ -6,11 +6,15 @@ Cada norma tiene:
   · siglas  → los «apodos» con los que se cita en las motivaciones (RIA, RD 84/1996…)
   · boe     → el identificador «BOE-A-…» de boe.es
   · nota    → comentario libre (solo para reconocerla en la lista)
+
+Detrás de las normas, el mismo archivo puede llevar las novedades legislativas puestas a mano
+(novedades_datos.py): al escribir las normas se dejan como estaban.
 """
 
 import re
 from pathlib import Path
 
+import novedades_datos
 from archivos import escribir_seguro
 
 ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "normas-datos.js"
@@ -91,8 +95,8 @@ def poner(normas, i, siglas, boe, nota=""):
     return i
 
 
-def componer(normas, cabecera=_CABECERA_POR_DEFECTO):
-    """El texto completo de normas-datos.js."""
+def componer(normas, cabecera=_CABECERA_POR_DEFECTO, novedades=None):
+    """El texto completo de normas-datos.js. `novedades`: las puestas a mano (novedades_datos.leer_a_mano)."""
     lineas = []
     for i, n in enumerate(normas):
         sig = ", ".join('"%s"' % s.replace('"', "'") for s in n["siglas"])
@@ -100,8 +104,11 @@ def componer(normas, cabecera=_CABECERA_POR_DEFECTO):
         coma = "," if i < len(normas) - 1 else ""
         nota = ("   // " + n["nota"]) if n.get("nota") else ""
         lineas.append("    " + cuerpo + coma + nota)
-    return "%swindow.NORMAS = [\n%s\n];\n" % (cabecera, "\n".join(lineas))
+    return "%swindow.NORMAS = [\n%s\n];\n%s" % (cabecera, "\n".join(lineas), novedades_datos.componer_a_mano(novedades or {}))
 
 
-def escribir(normas, cabecera=_CABECERA_POR_DEFECTO, ruta=ARCHIVO):
-    escribir_seguro(ruta, componer(normas, cabecera))
+def escribir(normas, cabecera=_CABECERA_POR_DEFECTO, ruta=ARCHIVO, novedades=None):
+    """Sin `novedades`, se quedan las que ya tenga el archivo."""
+    if novedades is None and Path(ruta).is_file():
+        novedades = novedades_datos.leer_a_mano(Path(ruta).read_text(encoding="utf-8"))
+    escribir_seguro(ruta, componer(normas, cabecera, novedades))
