@@ -282,24 +282,49 @@ def norma_quitar(i):
 # ── novedades legislativas ──────────────────────────────────────────
 @publica
 def novedades_leer():
-    f = RAIZ / nd.AUTOMATICO
-    robot = nd.leer(f.read_text(encoding="utf-8") if f.is_file() else "")
-    return {"mirado": robot["mirado"], "lista": nd.lista(robot, nd.leer_a_mano((RAIZ / NORMAS).read_text(encoding="utf-8")))}
+    """→ {mirado, lista, leyes: [{boe, sigla, nota, solo, veces, citada: en cuántas cambia algo que citan las preguntas}]}"""
+    robot, a_mano = nd.leer_robot(RAIZ), nd.leer_a_mano((RAIZ / NORMAS).read_text(encoding="utf-8"))
+    leyes = []
+    for n in normas_enlaces.leer(RAIZ / NORMAS)[1]:
+        suyas = [c for x in robot["novedades"].values() for c in x["cambia"] if c["norma"] == n["boe"]]
+        leyes.append({"boe": n["boe"], "sigla": n["siglas"][0], "nota": n["nota"], "solo": bool((a_mano.get(n["boe"]) or {}).get("solo")),
+                      "veces": len(suyas), "citada": sum(any(a[4] for a in c["arts"]) for c in suyas)})
+    return {"mirado": robot["mirado"], "lista": nd.lista(robot, a_mano), "leyes": sorted(leyes, key=lambda x: (not x["solo"], -x["veces"]))}
+
+
+def _con_novedades(cambio):
+    """Cambia lo puesto a mano y dice qué archivo ha quedado tocado: cambio(a_mano) → lo que se añade a la respuesta."""
+    antes, ruta = foto(), RAIZ / NORMAS
+    cabecera, normas = normas_enlaces.leer(ruta)
+    a_mano = nd.leer_a_mano(ruta.read_text(encoding="utf-8"))
+    try:
+        mas = cambio(a_mano)
+    except ValueError as err:
+        raise estructura.NoSePuede(str(err)) from err
+    normas_enlaces.escribir(normas, cabecera, ruta, a_mano)
+    return _con_cambios(antes, dict(novedades_leer(), **mas))
 
 
 @publica
 def novedad_cambiar(codigo, puesta=None, texto=None, oculta=None):
     """Añade una novedad con su código del BOE (o su dirección), la comenta, la oculta o la quita."""
-    antes, ruta = foto(), RAIZ / NORMAS
-    cabecera, normas = normas_enlaces.leer(ruta)
-    a_mano = nd.leer_a_mano(ruta.read_text(encoding="utf-8"))
-    try:
-        codigo = nd.codigo_de(codigo)
-    except ValueError as err:
-        raise estructura.NoSePuede(str(err)) from err
-    nd.cambiar(a_mano, codigo, **{k: v for k, v in (("puesta", puesta), ("texto", texto), ("oculta", oculta)) if v is not None})
-    normas_enlaces.escribir(normas, cabecera, ruta, a_mano)
-    return _con_cambios(antes, dict(novedades_leer(), codigo=codigo))
+    def cambio(a_mano):
+        c = nd.codigo_de(codigo)
+        nd.cambiar(a_mano, c, **{k: v for k, v in (("puesta", puesta), ("texto", texto), ("oculta", oculta)) if v is not None})
+        return {"codigo": c}
+    return _con_novedades(cambio)
+
+
+@publica
+def novedades_de_ley(norma, solo):
+    """De esta ley, avisar solo si cambia un artículo que citan las preguntas."""
+    return _con_novedades(lambda a_mano: nd.cambiar(a_mano, nd.codigo_de(norma), solo=bool(solo)) or {})
+
+
+@publica
+def preguntas_revisadas(marcas):
+    """Siguen bien aunque haya cambiado un artículo que citan: [{norma, bloque, fecha, clave}] (novedades_datos.revisar)."""
+    return _con_novedades(lambda a_mano: nd.revisar(a_mano, marcas) or {})
 
 
 # ── el mismo archivo cambiado en dos sitios ─────────────────────────

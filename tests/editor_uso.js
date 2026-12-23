@@ -2,7 +2,7 @@
    En el móvil, arreglar una errata y publicarla en cinco toques, volver atrás, y botones que se aciertan con el dedo;
    en el ordenador, los avisos llevan a su sitio, el menú por grupos y el formato junto a lo seleccionado. */
 'use strict';
-const { montar, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
+const { montar, proyectoCon, pagina, entrar, ayudas, datosDe } = require('./editor_web.js');
 
 module.exports = async function ({ navegador, BASE, registrar }) {
     const a = ayudas('uso', registrar), { ver, probar, doc, abrir, pestana, menu, ventana } = a;
@@ -58,7 +58,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     ver('ordenador: sin errores de JavaScript', limpios(pg), pg.errores); await o.ctx.close();
 
     /* ── lo que hay que arreglar: dudosas, impugnaciones, notas y errores de todos los supuestos ── */
-    const z = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } }), s1 = datosDe(antes), plano = t => t.replace(/<[^>]*>/g, ''), csv = t => '"' + t.replace(/"/g, '""') + '"', q3 = s1.preguntas[2], mala = q3.a.findIndex((_, k) => !q3.correctas.includes(k));
+    const z = await montar(navegador, BASE, { gh: proyectoCon({}, true), contexto: { viewport: { width: 1366, height: 800 } } }), s1 = datosDe(antes), plano = t => t.replace(/<[^>]*>/g, ''), csv = t => '"' + t.replace(/"/g, '""') + '"', q3 = s1.preguntas[2], mala = q3.a.findIndex((_, k) => !q3.correctas.includes(k));
     z.gh.hoja = 'Marca temporal,ID,Supuesto,Pegunta,Impugnacion del usuario\n1/2/2026 10:00:00,I-7,' + csv(s1.config.titulo) + ',' + csv('2. ' + plano(s1.preguntas[1].q)) + ',Debería ser la B\n';
     z.gh.detalle = 'Marca temporal,Nombre supuesto,Pregunta 1,Pregunta 3\n' + ('1/1/2026,' + csv(s1.config.titulo) + ',' + csv('Correcta: ' + plano(s1.preguntas[0].a[s1.preguntas[0].correctas[0]])) + ',' + csv('Incorrecta: ' + plano(q3.a[mala])) + '\n').repeat(9);
     const y = a.pg = await pagina(z.ctx, BASE); await entrar(y);

@@ -233,15 +233,17 @@
         if ($('atajos-btn')) $('atajos-btn').addEventListener('click', ayuda);
     }
 
-    /* Cómo les ha ido a los demás: se trae al corregir la primera vez */
+    /* Cómo les ha ido a los demás y qué leyes han cambiado desde entonces: se trae al corregir la primera vez */
     var raiz = (document.querySelector('script[src$="js/app-uso.js"]') || { getAttribute: function () { return '../js/app-uso.js'; } }).getAttribute('src').replace(/js\/app-uso\.js$/, '');
-    function comparar() {
-        if (S.comparar) { S.comparar(); return; }
-        ['datos/comparar-datos.js', 'js/app-comparar.js'].forEach(function (ruta) {
+    function traer(rutas) {
+        rutas.forEach(function (ruta) {
             var s = document.createElement('script'); s.src = raiz + ruta; s.async = false; document.head.appendChild(s);
         });
     }
-    document.addEventListener('supc1:corregido', comparar);
+    document.addEventListener('supc1:corregido', function () {
+        if (S.comparar) S.comparar(); else traer(['datos/comparar-datos.js', 'js/app-comparar.js']);
+        if (S.cambios) S.cambios(); else traer(['datos/boe-datos.js'].concat(S.practica ? [] : 'js/practica-datos.js', 'js/app-cambios.js'));
+    });
 
     /* Anunciar el resultado al corregir (aviso del motor, sin vigilar con temporizador) */
     document.addEventListener('supc1:corregido', function () {

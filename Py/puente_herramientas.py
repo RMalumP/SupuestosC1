@@ -31,6 +31,7 @@ import imagenes
 import importar_word
 import impugnaciones_datos as imp
 import menu_datos
+import novedades_datos as nd
 import piezas
 import publicar as pub
 import respuestas_datos
@@ -872,23 +873,64 @@ def citas_de(texto, ambito=""):
     return {"citas": _citados(texto, _normas()), "fecha": _al_dia(ambito)}
 
 
+def _citas_de(p, normas):
+    return _citados(" ; ".join([p.get("law") or "", p.get("tip") or "", p.get("q") or ""] + p["a"]), normas)
+
+
+def _clave_web(f, p):
+    """Cómo se llama una pregunta en la web: S.sup.clave (js/app-supuesto.js)."""
+    return f.stem + ":" + respuestas_datos.huella(re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", p.get("q") or "")).strip())
+
+
+def _clave_vieja(f, p):
+    """La de lo que se dio por mirado cuando se guardaba en el servidor del editor y no en la web: se sigue respetando."""
+    return hashlib.sha1((_rel(f) + p["q"]).encode("utf-8")).hexdigest()[:12]
+
+
+def _corto(q):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", q)).strip()[:400]
+
+
+def _a_mano():
+    f = RAIZ / "datos" / "normas-datos.js"
+    return nd.leer_a_mano(f.read_text(encoding="utf-8") if f.is_file() else "")
+
+
 @publica
 def citas_de_todos():
     """Todas las preguntas guardadas que citan algún artículo:
-    {normas: [{boe, nombre}], preguntas: [{ruta, titulo, fecha, n, clave, texto, citas}]}"""
+    {normas: [{boe, nombre}], preguntas: [{ruta, titulo, fecha, n, clave, huella, texto, citas}],
+     revisadas: {ley: {bloque: {huella: fecha}}}, desde: {«ley/bloque/publicado»: cuándo ha cambiado}}"""
     normas, res = _normas(), []
     for f, d in _todos():
         fecha = _al_dia(d["config"].get("ambito"))
         for n, p in enumerate(d["preguntas"]):
-            citas = _citados(" ; ".join([p.get("law") or "", p.get("tip") or "", p.get("q") or ""] + p["a"]), normas)
+            citas = _citas_de(p, normas)
             if citas:
-                res.append({"ruta": _rel(f), "titulo": _titulo(f, d), "fecha": fecha, "n": n, "texto": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", p["q"])).strip()[:400], "citas": citas,
-                            "clave": hashlib.sha1((_rel(f) + p["q"]).encode("utf-8")).hexdigest()[:12]})
-    return {"normas": [{"boe": n["boe"], "nombre": n["siglas"][0], "nota": n.get("nota", "")} for n in normas if n.get("boe")], "preguntas": res}
+                res.append({"ruta": _rel(f), "titulo": _titulo(f, d), "fecha": fecha, "n": n, "texto": _corto(p["q"]), "citas": citas,
+                            "clave": _clave_vieja(f, p), "huella": _clave_web(f, p)})
+    desde = {"%s/%s/%s" % (norma, x["bloque"], x["fecha"]): x["desde"] for (norma, _n), l in nd.por_articulo(nd.leer_robot(RAIZ)).items() for x in l}
+    return {"revisadas": {k: v["revisadas"] for k, v in _a_mano().items() if v.get("revisadas")}, "desde": desde, "normas": [{"boe": n["boe"], "nombre": n["siglas"][0], "nota": n.get("nota", "")} for n in normas if n.get("boe")], "preguntas": res}
 
 
 # ── lo que queda por mirar, en todos los supuestos ──────────────────
 _ETIQUETA = re.compile(r"(?<!\S)#([\w-]{2,30})")          # las etiquetas propias van en la nota: «Mirar el plazo #difícil»
+
+
+def _por_la_ley(f, d, normas, cambios, a_mano, abierta):
+    """«leyes» y «sinFecha» de pendientes()."""
+    fecha, res = _al_dia(d["config"].get("ambito")), []
+    if not fecha:
+        return {"leyes": [], "sinFecha": [{"n": None}] if any(_citas_de(p, normas) for p in d["preguntas"]) else []}
+    for n, p in enumerate(d["preguntas"]):
+        l = nd.cambiados(_citas_de(p, normas), fecha, cambios)
+        if l:
+            clave, antes = _clave_web(f, p), _clave_vieja(f, p)
+            l = [x for x in l if not nd.revisada(a_mano, x["norma"], x["bloque"], x["fecha"], clave)
+                 and abierta("ley:%s:%s:%s:%s" % (x["norma"], x["bloque"], x["fecha"], antes))]
+        if l:
+            res.append({"n": n, "clave": clave, "texto": _corto(p["q"]), "cambios": l})
+    return {"leyes": res, "sinFecha": []}
 
 
 @publica
@@ -899,9 +941,12 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
     estados                lo que ya se ha decidido: {clave: {estado}}
     notas                  {supuesto: {id: {q, n, nota…}}}
     → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas | etiquetas: [{n, texto…}],
+            leyes: [{n, clave, cambios: [{norma, sigla, n, bloque, fecha: publicado, desde}]}] preguntas con algún artículo
+                   cambiado después de la fecha del supuesto y sin revisar; sinFecha: [{n: None}] si cita leyes y no dice a qué fecha está,
             sinLeer: [{pct, cuantas}] si se aprueba marcando siempre la respuesta más larga}}"""
     abierta = lambda clave: ((estados or {}).get(clave) or {}).get("estado", "pendiente") == "pendiente"   # noqa: E731
     normas, res = _normas(), {}
+    cambios, a_mano = nd.por_articulo(nd.leer_robot(RAIZ)), _a_mano()
     for f, d in _todos():
         hallazgos = revision.revisar(d, normas=normas, carpeta=RAIZ / "supuestos")
         dudosas = _recuento(_examenes_de(examenes, d["config"].get("titulo"), f.stem), d) if examenes else []
@@ -917,7 +962,7 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
                       for k, x in l.items() if _ETIQUETA.sub("", x.get("nota", "")).strip()],
             "etiquetas": [{"n": donde[k], "texto": t.lower()} for k, x in l.items() for t in _ETIQUETA.findall(x.get("nota", ""))],
             "sinLeer": [{"n": None, "pct": larga["pct"], "cuantas": len(larga["preguntas"])}] if larga["apto"] else [],
-            "impugnaciones": []}
+            "impugnaciones": [], **_por_la_ley(f, d, normas, cambios, a_mano, abierta)}
     for x in impugnaciones(impugnadas) if impugnadas else []:
         if x["ruta"] in res and abierta(x["clave"]) and not x["resuelta"]:
             res[x["ruta"]]["impugnaciones"].append({"n": x["n"], "clave": x["clave"], "texto": x["texto"], "fecha": x["fecha"]})

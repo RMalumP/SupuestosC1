@@ -18,6 +18,7 @@
         var caja = el('div', 'nov-norma'), cab = el('p', 'nov-cab'), fechas = c.arts.map(function (a) { return a[2]; }).filter(function (f, i, l) { return f && l.indexOf(f) === i; });
         cab.appendChild(enlace(ley(c.norma), c.sigla, 'nov-sigla'));
         cab.appendChild(document.createTextNode(c.nueva ? ' · Norma nueva, citada en los supuestos.' : c.dice ? ' · ' + c.dice + '.' : c.arts.length ? '' : ' cambia')); caja.appendChild(cab);
+        if (c.pendiente) caja.appendChild(el('p', 'nov-pendiente', 'Pendiente de consolidar: el BOE todavía no ha puesto al día el texto de esta ley.'));
         if (fechas.length === 1) { var p = el('p'); p.appendChild(vigor(fechas[0])); caja.appendChild(p); }
         if (!c.arts.length) return caja;
         if (citadas) c = Object.assign({}, c, { arts: c.arts.filter(function (a) { return a[4]; }) });

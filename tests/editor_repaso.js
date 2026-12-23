@@ -1,11 +1,11 @@
 /* PRUEBAS DEL EDITOR DE LA WEB: escribir y repasar más deprisa (grupo «repaso» de tests/run.js)
    Repaso de estilo, reparto de las correctas, leer entero e imprimir, etiquetas propias, fechas dibujadas, solo la ficha y tamaño de letra. */
 'use strict';
-const { montar, pagina, entrar, ayudas } = require('./editor_web.js');
+const { montar, proyectoCon, pagina, entrar, ayudas } = require('./editor_web.js');
 
 module.exports = async function ({ navegador, BASE, registrar }) {
     const a = ayudas('repaso', registrar), { ver, probar, doc, abrir, pestana, menu, ventana, escribir } = a;
-    const m = await montar(navegador, BASE, { contexto: { viewport: { width: 1366, height: 800 } } });
+    const m = await montar(navegador, BASE, { gh: proyectoCon({}, true), contexto: { viewport: { width: 1366, height: 800 } } });
     /* aquí se parte de que ninguna pregunta tiene tema, para probar a ponerlos */
     const G = m.gh, P = G.o.principal; G.cambiar(P, Object.fromEntries(Object.keys(G.archivos(P)).filter(r => /^supuestos\/[^/]+\.html$/.test(r)).map(r => [r, G.leer(P, r).toString().replace(/,\s*"tema": "\w+"/g, '')])));
     const pg = a.pg = await pagina(m.ctx, BASE); await entrar(pg); await abrir(pg, 'supuesto_1');

@@ -25,3 +25,8 @@ window.NORMAS = [
     { siglas: ["RD 148/1996"], boe: "BOE-A-1996-3691" },   // Regula el procedimiento especial para el reintegro de las prestaciones de la Seguridad Social indebidamente percibidas.
     { siglas: ["Ley 36/2011", "LRJS"], boe: "BOE-A-2011-15936" }   // Ley reguladora de la jurisdicción social.
 ];
+
+/* Novedades legislativas: lo puesto a mano en el editor y las preguntas ya revisadas (Py/novedades_datos.py) */
+window.NOVEDADES = {
+  "BOE-A-2006-20764": {"solo": true}
+};

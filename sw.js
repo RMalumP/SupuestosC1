@@ -27,6 +27,7 @@ const PRECACHE_BASE = [
   "js/app-subrayado.js",
   "css/subrayado.css",
   "js/app-comparar.js",
+  "js/app-cambios.js",
   "js/app-estudio.js",
   "js/practica-datos.js",
   "js/pagina-supuesto.js",

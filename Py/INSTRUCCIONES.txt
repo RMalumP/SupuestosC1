@@ -1333,11 +1333,18 @@
      · «Ha cambiado una ley…» (menú y portada): los artículos citados que han cambiado en el BOE
        después de la fecha de su supuesto, con las preguntas que los citan; y un buscador para ver
        qué preguntas citan un artículo cualquiera.
+     · En «Pendiente», «Con la ley cambiada»: esas mismas preguntas, sin esperar al BOE (usa lo que
+       encontró el robot). «Ver qué cambió» enseña el antes y el ahora. Mientras no se marque
+       «Revisada, sigue bien», quien estudia ve al corregir que ese artículo ha cambiado. La marca es la
+       misma que «Mirado: siguen bien» y sale en la web al publicar. Los supuestos que no dicen su
+       fecha en «Ámbito» («Legislación a 5 de septiembre de 2026») salen una vez, para ponerla.
      · «Novedades legislativas» (menú y portada): lo que sale en novedades.html. Lo busca en el BOE un
        trabajo de GitHub (Actions → «Novedades legislativas») una vez al día: mira las leyes de «Normas»
        y las que citan las preguntas con su número. Aquí se añade otra pegando su dirección de boe.es
        (el título, la fecha y a qué leyes cambia se rellenan solos unos minutos después de publicar), se
-       comenta o se oculta. No pasa por el servidor de Cloudflare y es gratis.
+       comenta o se oculta. En «Avisar menos de algunas leyes» se marca de cuáles interesa solo lo que
+       citan las preguntas. Lo recién publicado que cambia una ley y el BOE aún no ha llevado a su
+       texto sale como «pendiente de consolidar», y deja de decirlo solo. No pasa por el servidor de Cloudflare y es gratis.
      · «Papelera…» (Menú → Herramientas, y en la portada): las preguntas y los supuestos que borras
        en este navegador se quedan 60 días. Vuelven a su sitio, o se traen al supuesto abierto.
      · «Versiones de esta pregunta…» (en una pregunta, «Opciones»): cómo ha ido cambiando desde que

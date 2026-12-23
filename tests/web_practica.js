@@ -88,6 +88,30 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
         await p.selectOption('#nov-norma', 'BOE-A-2014-7684'); const solo = await p.locator('.nov').count(); await p.check('#nov-citadas'); const nada = await p.locator('.nov').count(); await p.selectOption('#nov-norma', ''); const citada = await p.locator('.nov').count(); await ir(p, 'index.html'); await p.waitForTimeout(400); const queda = await p.locator('#tarjeta-novedades .chip.nuevo').count(); await c.close();
         return (chip === '1 nueva' && a.n === 2 && a.h === 'Ley <b>nueva</b>' && /Ojo al plazo/.test(a.t) && /Entra en vigor el/.test(a.t) && /Artículo 305\s+Practicar las 7/.test(a.primero) && a.a === 'https://www.boe.es/buscar/act.php?id=' + L + '#a305' && a.pr === 'repaso.html?norma=' + L + '&art=305' && a.ven === 12 && /RD 625\/2014/.test(a.normas) && a.parado && a.nuevas === 1 && solo === 1 && nada === 0 && citada === 1 && !queda) || { chip, a, solo, nada, citada, queda };
     });
+    await caso('novedades: de una ley marcada solo lo que citan las preguntas, y lo que el BOE aún no ha consolidado lo dice', async () => {
+        const c = await contexto(), f = new Date(), hoy = String(f.getFullYear() * 10000 + (f.getMonth() + 1) * 100 + f.getDate()), L = 'BOE-A-2015-11724', R = 'BOE-A-2006-20764', renta = (n, veces) => ({ norma: R, sigla: 'LIRPF', arts: [['a' + n, 'Artículo ' + n, hoy, String(n), veces]] });
+        const uno = (titulo, cambia, mas) => Object.assign({ titulo, fecha: hoy, vigor: hoy, cambia }, mas), datos = { mirado: '2026-12-01', citadas: {}, solo: [R], novedades: { a: uno('Renta sin citar', [renta(1, 0)]), b: uno('Renta citada', [renta(2, 3)]), c: uno('Renta comentada', [renta(3, 0)], { texto: 'Ojo.' }), d: uno('De todo', [renta(4, 0), { norma: L, sigla: 'LGSS', dice: 'Modifica el art. 5', pendiente: true, arts: [] }]) } };
+        await c.route('**/datos/boe-datos.js', r => { r.fulfill({ contentType: 'text/javascript', body: 'self.SUPC1_BOE = ' + JSON.stringify(datos) + ';' }); });
+        const p = await nueva('index.html', c); await p.waitForSelector('#tarjeta-novedades .chip.nuevo'); const chip = await p.textContent('#tarjeta-novedades .chip.nuevo'); await p.click('#tarjeta-novedades'); await p.waitForSelector('.nov');
+        const t = await p.$$eval('.nov', l => l.map(x => x.innerText)), de = t.find(x => /De todo/.test(x)); await c.close();
+        return (chip === '3 nuevas' && t.length === 3 && !t.some(x => /sin citar/.test(x)) && !/LIRPF/.test(de) && /Pendiente de consolidar/.test(de)) || { chip, t };
+    });
+
+    /* ── la ley ha cambiado después de la fecha del supuesto ── */
+    await caso('ley cambiada: una línea al corregir, no antes; sin lo que aún no vale ni lo revisado', async () => {
+        const c = await contexto(), L = 'BOE-A-2015-11724', a = (n, desde) => ['a' + n, 'Artículo ' + n, desde, String(n), 1];
+        const boe = { mirado: '2026-12-01', citadas: {}, novedades: { x: { titulo: 'x', fecha: '20261021', vigor: '20261021', cambia: [{ norma: L, sigla: 'LGSS', arts: [a(221, '20261101'), a(61, '20261101'), a(147, '20990101')] }] } } };
+        await c.route('**/datos/boe-datos.js', r => { r.fulfill({ contentType: 'text/javascript', body: 'self.SUPC1_BOE = ' + JSON.stringify(boe) + ';' }); });
+        const p = await nueva('supuestos/supuesto_1.html', c), citan = n => p.evaluate(n => questions.map((q, i) => [i, [q.law, q.tip, q.q].concat(q.a).join(' ; ')]).filter(x => new RegExp('[Aa]rt[^;:]{0,12}\\b' + n + '\\b[^;:]*LGSS').test(x[1])).map(x => x[0]), n), i221 = await citan(221), i61 = await citan(61), i147 = await citan(147); if (!i221.length || !i61.length || !i147.length) return { i221, i61, i147 };
+        await p.evaluate(i => { NOVEDADES['BOE-A-2015-11724'] = { revisadas: { a61: Object.fromEntries(i.map(k => [SupC1.sup.clave(questions[k]), '20261021'])) } }; toggleInstantFeedback(true); selectAnswer(0, 0); }, i61); await p.waitForTimeout(500); if (await p.evaluate(() => !!window.SUPC1_BOE || !!SupC1.cambios || !!document.querySelector('.ley-cambiada'))) return 'se carga antes de corregir';
+        await p.evaluate(() => evaluateExam(true)); await p.waitForSelector('.ley-cambiada', { state: 'attached' }); const r = await p.evaluate(() => [...document.querySelectorAll('.ley-cambiada')].map(x => ({ en: +x.closest('.feedback').id.slice(5), t: x.textContent, a: x.querySelector('a').href })));
+        await ir(p, 'repaso.html?norma=' + L + '&art=221'); await examen(p); await p.evaluate(() => { questions.forEach((q, i) => selectAnswer(i, 0)); }); await p.waitForTimeout(300); const antes = await p.locator('.ley-cambiada').count(); await p.evaluate(() => evaluateExam(true)); await p.waitForSelector('.ley-cambiada', { state: 'attached' }); const rep = await p.evaluate(() => [...document.querySelectorAll('.ley-cambiada')].map(x => questions[+x.closest('.feedback').id.slice(5)].origen + x.textContent)); await c.close();
+        return (r.map(x => x.en).join() === i221.join() && r.every(x => x.t === 'El art. 221 LGSS cambió el 1 de noviembre de 2026, después de la fecha de este supuesto.' && x.a === 'https://www.boe.es/buscar/act.php?id=' + L + '#a221') && !antes && rep.some(t => /^supuesto_1El art\. 221 LGSS .*de su supuesto\.$/.test(t))) || { r, i221, antes, rep };
+    });
+    await caso('ley cambiada: si no se puede traer lo del BOE, se corrige igual', async () => {
+        const c = await contexto(); await c.route('**/datos/boe-datos.js', r => r.abort()); const p = await abrir(c, 'supuestos/supuesto_1.html'); await p.evaluate(() => evaluateExam(true)); await p.waitForTimeout(500);
+        const r = await p.evaluate(() => ({ n: document.querySelectorAll('.ley-cambiada').length, nota: !!document.querySelector('.ml-veredicto') })), mal = p.errores.filter(e => !/ERR_FAILED/.test(e)); await c.close(); return (!r.n && r.nota && !mal.length) || { r, mal };
+    });
 
     /* ── compararse ── */
     await caso('compararse: solo al corregir, por pregunta y con la nota; en una práctica, sin nota', async () => {

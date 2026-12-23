@@ -46,10 +46,16 @@
         }
     }
 
-    /* Novedades legislativas (datos/boe-datos.js): código, título, fecha… de la más nueva a la más antigua */
+    /* Novedades legislativas (datos/boe-datos.js): código, título, fecha… de la más nueva a la más antigua. De las leyes
+       marcadas en el editor («solo»), nada más que lo que citan las preguntas: igual que «que_se_ve» de Py/novedades_datos.py */
+    function queSeVe(n, solo) {
+        var queda = n.cambia.filter(function (c) { return solo.indexOf(c.norma) === -1 || c.nueva || c.arts.some(function (a) { return a[4]; }); });
+        return queda.length || !n.cambia.length ? queda : n.puesta || n.texto ? n.cambia : null;
+    }
     S.novedades = function () {
-        var de = (window.SUPC1_BOE || {}).novedades || {};
-        return Object.keys(de).filter(function (k) { return !de[k].oculta; }).map(function (k) { return Object.assign({ codigo: k }, de[k]); })
+        var B = window.SUPC1_BOE || {}, de = B.novedades || {};
+        return Object.keys(de).map(function (k) { return Object.assign({ codigo: k }, de[k], { cambia: queSeVe(de[k], B.solo || []) }); })
+            .filter(function (n) { return n.cambia && !n.oculta; })
             .sort(function (x, y) { return x.fecha === y.fecha ? 0 : x.fecha < y.fecha ? 1 : -1; });
     };
     /* Las que no se han visto en este navegador. Quien no ha entrado nunca solo ve como nuevas las del último mes */

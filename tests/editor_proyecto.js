@@ -101,7 +101,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
 
     await probar('qué ha tocado cada uno: por persona, con lo que cambió en cada pregunta', async () => {
         await pg.click('.inicio >> text=Editores'); await pg.click('[aria-label="Qué ha tocado Ana Pérez"]'); await pg.waitForSelector('.act-una >> text=en la web'); const v = '.actividad ', textos = await pg.$$eval('.act-una b', l => l.map(x => x.textContent)); if (textos.some(t => t !== 'Ana Pérez')) return textos;
-        await pg.locator('.act-una', { hasText: 'Lo pasaste tú a la web' }).first().locator('text=Qué cambió').click(); await pg.waitForSelector(v + 'ins >> text=LA PREGUNTA QUE MANDA ANA'); await pg.click('.filtros >> text=Todos'); await pg.waitForFunction(() => [...document.querySelectorAll('.act-una')].some(x => /Tú/.test(x.textContent)));
+        await pg.locator('.act-una', { hasText: 'Lo pasaste tú a la web' }).first().locator('text=Qué cambió').click(); await pg.waitForSelector(v + 'ins >> text=LA PREGUNTA QUE MANDA ANA'); await pg.click('dialog[open] .filtros >> text=Todos'); await pg.waitForFunction(() => [...document.querySelectorAll('.act-una')].some(x => /Tú/.test(x.textContent)));
         await pg.click('dialog[open]:last-of-type .v-pie >> text=Cerrar'); await pg.click('dialog[open] .v-pie >> text=Cerrar');
     });
 
