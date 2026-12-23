@@ -10,13 +10,20 @@
     var ahora = new Date(), hoy = String(ahora.getFullYear() * 10000 + (ahora.getMonth() + 1) * 100 + ahora.getDate());
     var ley = function (norma, bloque) { return 'https://www.boe.es/buscar/act.php?id=' + encodeURIComponent(norma) + (bloque ? '#' + encodeURIComponent(bloque) : ''); };
     /* Primero las recientes; las de antes, por años */
+    /* Parte general o específica: se traen las dos y se filtra aquí (las de la otra parte son las «fuera» del editor) */
+    var B0 = window.SUPC1_BOE || {}, PARTES = B0.partes !== 'todas', mia = B0.partes === 'general' ? 'general' : 'especifica', otraParte = (B0.fuera || []).slice(), fueraAntes = B0.fuera;
+    var deGeneral = {}; (window.NORMAS || []).forEach(function (x) { if (x.general) deGeneral[x.boe] = 1; });
+    var parteDe = function (normaId) { return otraParte.indexOf(normaId) !== -1 ? (mia === 'general' ? 'especifica' : 'general') : deGeneral[normaId] && mia !== 'general' && !otraParte.length ? 'general' : mia; };
+    var nuevas = S.novedadesSinVer().map(function (n) { return n.codigo; });
+    if (PARTES && fueraAntes) B0.fuera = [];
     var recientes = S.novedades(), DESDE = (window.SUPC1_BOE || {}).desde || '20260601', epocas = [{ id: 'ahora', texto: 'Desde ' + fecha(DESDE, { month: 'long', year: 'numeric' }), lista: recientes }];
-    S.novedades(true).forEach(function (n) {
+    var anteriores = S.novedades(true); if (PARTES && fueraAntes) B0.fuera = fueraAntes;
+    anteriores.forEach(function (n) {
         var a = n.fecha.slice(0, 4), e = epocas.filter(function (x) { return x.id === a; })[0];
         if (!e) { e = { id: a, texto: a === DESDE.slice(0, 4) ? 'Antes, en ' + a : a, lista: [] }; epocas.push(e); }
         e.lista.push(n);
     });
-    var epoca = epocas[0], lista = recientes, nuevas = S.novedadesSinVer().map(function (n) { return n.codigo; }), sitio = $('novedades'), elegida = '', citadas = false, busca = '', desde = '';
+    var epoca = epocas[0], lista = recientes, sitio = $('novedades'), elegida = '', citadas = false, busca = '', desde = '';
     var sale = function (c) { return c.nueva || c.arts.some(function (a) { return a[4]; }); };      // está en alguna pregunta
 
     /* «En vigor desde…», o que todavía no lo está */
@@ -43,7 +50,8 @@
         return caja;
     }
     var sinAcento = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
-    function entra(c) { return (!elegida || c.norma === elegida) && (!citadas || sale(c)); }
+    var parte = S.get('novedades-parte', mia);
+    function entra(c) { return (!elegida || c.norma === elegida) && (!citadas || sale(c)) && (!PARTES || parte === 'las dos' || parteDe(c.norma) === parte); }
     function buscada(n) {
         if (!busca) return true;
         var t = [n.titulo, n.texto, n.codigo].concat(n.cambia.map(function (c) { return [c.sigla, c.dice].concat(c.arts.map(function (a) { return a[1]; })).join(' '); })).join(' ');
@@ -60,7 +68,7 @@
     }
     function pintar() {
         while (sitio.firstChild) sitio.removeChild(sitio.firstChild);
-        var mes = '', l = lista.filter(function (n) { return (!elegida && !citadas || n.cambia.some(entra)) && buscada(n); });
+        var mes = '', l = lista.filter(function (n) { return (!elegida && !citadas && (!PARTES || parte === 'las dos') || n.cambia.some(entra) || !n.cambia.length) && buscada(n); });
         resumen(l); activos();
         l.forEach(function (n) {
             var m = fecha(n.fecha, { month: 'long', year: 'numeric' }) || 'Sin fecha', c;
@@ -74,13 +82,22 @@
     var que = $('nov-norma'), sitioEpocas = $('nov-epocas');
     function leyes() {
         var siglas = {}, veces = {}; lista.forEach(function (n) { n.cambia.forEach(function (c) { siglas[c.norma] = c.sigla; veces[c.norma] = (veces[c.norma] || 0) + 1; }); });
-        var claves = Object.keys(siglas).sort(function (a, b) { return veces[b] - veces[a] || siglas[a].localeCompare(siglas[b], 'es'); });
+        var claves = Object.keys(siglas).filter(function (k) { return !PARTES || parte === 'las dos' || parteDe(k) === parte; }).sort(function (a, b) { return (b === LGSS) - (a === LGSS) || veces[b] - veces[a] || siglas[a].localeCompare(siglas[b], 'es'); });
         while (que.options.length > 1) que.remove(1);
         if (elegida && !siglas[elegida]) { siglas[elegida] = nombres[elegida]; veces[elegida] = 0; claves.push(elegida); }      // elegida en otra época
         claves.forEach(function (k) { nombres[k] = siglas[k]; var o = el('option', null, siglas[k] + ' (' + veces[k] + ')'); o.value = k; que.appendChild(o); });
         que.value = elegida;
     }
-    var nombres = {};
+    var nombres = {}, LGSS = 'BOE-A-2015-11724';
+    /* Específica / General / Las dos */
+    if (PARTES) {
+        var selP = $('nov-parte'); selP.hidden = false;
+        [['especifica', 'Específica'], ['general', 'General'], ['las dos', 'Las dos']].forEach(function (x) {
+            var b = el('button', 'nov-parte-b', x[1]); b.type = 'button'; b.dataset.p = x[0]; b.setAttribute('aria-pressed', String(parte === x[0]));
+            b.addEventListener('click', function () { parte = x[0]; S.set('novedades-parte', parte); selP.querySelectorAll('button').forEach(function (y) { y.setAttribute('aria-pressed', String(y === b)); }); if (elegida && parte !== 'las dos' && parteDe(elegida) !== parte) elegida = ''; leyes(); pintar(); chipsLeyes(); });
+            selP.appendChild(b);
+        });
+    }
     function ver(e) {
         epoca = e; lista = e ? e.lista : todas.filter(function (n) { return (n.fecha || '') >= desde; }); leyes(); pintar(); chipsLeyes();
         sitioEpocas.querySelectorAll('button').forEach(function (b, i) { b.setAttribute('aria-pressed', String(epocas[i] === e)); });
@@ -92,7 +109,7 @@
     que.addEventListener('change', function () { elegida = que.value; pintar(); chipsLeyes(); }); $('nov-citadas').addEventListener('change', function (e) { citadas = e.target.checked; pintar(); });
 
     /* «Desde el día…»: todas las novedades (recientes y de antes) publicadas desde esa fecha; el antes y el ahora se comparan con esa fecha */
-    var todas = recientes.concat(S.novedades(true)), campo = $('nov-desde'), aIso = function (f) { return f ? f.slice(0, 4) + '-' + f.slice(4, 6) + '-' + f.slice(6, 8) : ''; };
+    var todas = recientes.concat(anteriores), campo = $('nov-desde'), aIso = function (f) { return f ? f.slice(0, 4) + '-' + f.slice(4, 6) + '-' + f.slice(6, 8) : ''; };
     var haceDias = function (d) { var x = new Date(Date.now() - d * 86400000); return String(x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate()); };
     function ponDesde(f) { desde = f; campo.value = aIso(f); S.set('novedades-desde', f); document.body.classList.toggle('nov-con-desde', !!f); }
     campo.addEventListener('change', function () { var f = campo.value.replace(/-/g, ''); if (/^\d{8}$/.test(f)) { ponDesde(f); ver(null); } else { ponDesde(''); ver(epocas[0]); } });
@@ -114,7 +131,7 @@
     function chipsLeyes() {
         var sitioL = $('nov-leyes'), veces = {}, siglas = {};
         lista.forEach(function (n) { n.cambia.forEach(function (c) { siglas[c.norma] = c.sigla; veces[c.norma] = (veces[c.norma] || 0) + 1; }); });
-        var claves = Object.keys(veces).sort(function (a, b) { return veces[b] - veces[a]; }).slice(0, 10);
+        var claves = Object.keys(veces).filter(function (k) { return !PARTES || parte === 'las dos' || parteDe(k) === parte; }).sort(function (a, b) { return (b === LGSS) - (a === LGSS) || veces[b] - veces[a]; }).slice(0, 10);
         while (sitioL.firstChild) sitioL.removeChild(sitioL.firstChild);
         sitioL.hidden = claves.length < 2;
         claves.forEach(function (k) {

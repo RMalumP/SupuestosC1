@@ -118,7 +118,7 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
     });
 
     await caso('novedades: «desde el día» junta las de antes, se busca, y el antes y el ahora de un artículo sale marcado', async () => {
-        const c = await contexto(), L = 'BOE-A-1978-31229', una = (titulo, fecha) => ({ titulo, fecha, vigor: fecha, cambia: [{ norma: L, sigla: 'CE', dice: 'Se modifica el art. 69.3', arts: [['a69', 'Artículo 69', fecha, '69', 0]] }] });
+        const c = await contexto(), L = 'BOE-A-2015-11724', una = (titulo, fecha) => ({ titulo, fecha, vigor: fecha, cambia: [{ norma: L, sigla: 'CE', dice: 'Se modifica el art. 69.3', arts: [['a69', 'Artículo 69', fecha, '69', 0]] }] });
         const pon = (archivo, nombre, x) => c.route('**/datos/' + archivo + '.js', r => { r.fulfill({ contentType: 'text/javascript', body: 'self.' + nombre + ' = ' + JSON.stringify(x) + ';' }); });
         await pon('boe-datos', 'SUPC1_BOE', { mirado: '2026-12-01', desde: '20260601', citadas: {}, novedades: { 'BOE-A-2026-9': una('De junio', '20260610') } });
         await pon('boe-anteriores', 'SUPC1_BOE_ANTES', { novedades: { 'BOE-A-2026-1': una('Senado', '20260520'), 'BOE-A-2025-1': una('Vieja', '20250301') } });
@@ -129,7 +129,9 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
         await p.fill('#nov-buscar', 'senado'); await p.waitForTimeout(300); const buscada = await ver(); await p.fill('#nov-buscar', ''); await p.waitForTimeout(300);
         await p.locator('.nov', { hasText: 'Senado' }).locator('.nov-ver').click(); await p.waitForSelector('.nov-diff ins'); const conDesde = await p.$eval('.nov-diff-texto', e => e.innerHTML);
         await p.click('.nov-quitar'); await p.click('.nov-epoca >> text=Antes, en 2026'); await p.click('.nov-ver'); await p.waitForSelector('.nov-diff del'); const sola = await p.$eval('.nov-diff-texto', e => e.innerHTML); await c.close();
-        return (desde === 'De junio,Senado' && buscada === 'Senado' && /<del>/.test(conDesde) && /Cabrera/.test(conDesde) && !/script/.test(conDesde) && /<del>/.test(sola) && !/Cabrera/.test(sola)) || { desde, buscada, conDesde, sola };
+        const g = await (async () => { const c2 = await contexto(); await c2.route('**/datos/boe-datos.js', r => r.fulfill({ contentType: 'text/javascript', body: 'self.SUPC1_BOE = ' + JSON.stringify({ mirado: '2026-12-01', desde: '20260601', partes: 'especifica', fuera: ['BOE-A-1978-31229'], citadas: {}, novedades: { 'BOE-A-2026-8': { titulo: 'De la CE', fecha: '20260611', cambia: [{ norma: 'BOE-A-1978-31229', sigla: 'CE', arts: [] }] }, 'BOE-A-2026-9': una('De la LGSS', '20260610') } }) + ';' }));
+            const q = await nueva('novedades.html', c2); await q.waitForSelector('.nov'); const ve = () => q.$$eval('.nov h3', l => l.map(x => x.textContent).join()), esp = await ve(); await q.click('.nov-parte-b >> text=General'); const gen = await ve(); await q.click('.nov-parte-b >> text=Las dos'); const dos = await ve(); await c2.close(); return esp + '|' + gen + '|' + dos; })();
+        return (g === 'De la LGSS|De la CE|De la CE,De la LGSS' && desde === 'De junio,Senado' && buscada === 'Senado' && /<del>/.test(conDesde) && /Cabrera/.test(conDesde) && !/script/.test(conDesde) && /<del>/.test(sola) && !/Cabrera/.test(sola)) || { g, desde, buscada, conDesde, sola };
     });
 
     /* ── la ley ha cambiado después de la fecha del supuesto ── */

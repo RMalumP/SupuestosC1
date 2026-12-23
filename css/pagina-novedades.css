@@ -97,9 +97,15 @@
   .nov-plegar[aria-expanded="true"]::after { transform: rotate(180deg); }
   .nov-plegar span { font-weight: 500; font-size: .88rem; color: var(--t-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nov-panel { padding: 8px 14px; gap: 10px; }
-  .nov-panel.plegado > :not(.nov-plegar):not(.nov-epocas) { display: none; }
+  .nov-panel.plegado > :not(.nov-plegar):not(.nov-epocas):not(.nov-partes-sel) { display: none; }
   .nov-resumen { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .nov-dato { padding: 6px 6px; border-top-width: 3px; text-align: center; }
   .nov-dato strong { font-size: 1.1rem; }
   .nov-dato span { font-size: .68rem; line-height: 1.2; display: block; }
 }
+.nov-partes-sel { display: inline-flex; width: fit-content; max-width: 100%; border: 1.5px solid var(--tan); border-radius: 999px; overflow: hidden; } .nov-partes-sel[hidden] { display: none; }
+.nov-parte-b { font: inherit; font-weight: 700; min-height: 42px; padding: 6px 18px; border: 0; background: transparent; color: var(--t-ink); cursor: pointer; }
+.nov-parte-b + .nov-parte-b { border-left: 1.5px solid var(--tan); }
+.nov-parte-b[aria-pressed="true"] { background: #2f6f93; color: #fff; }
+:root[data-tema="oscuro"] .nov-parte-b[aria-pressed="true"] { background: #8fc4d9; color: #1d1410; }
+@media (max-width: 640px) { .nov-partes-sel { width: 100%; } .nov-parte-b { flex: 1; padding: 6px 8px; } }
