@@ -2,7 +2,7 @@
    Repaso de hoy, por artículo, por temas y simulacro a medida (ocultos), compararse con los demás, resultados por
    código, copia en un archivo, «Nuevo» en el menú, las pestañas de «Mi estudio» e imprimir sin hacer. */
 'use strict';
-const fs = require('fs');
+const fs = require('fs'), { letras } = require('../js/app-cambios.js');
 
 module.exports = async function ({ contexto, abrir, registrar, BASE }) {
     const caso = async (nombre, fn) => { try { const r = await fn(); registrar('practica', nombre, r === true, r === true ? '' : typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { registrar('practica', nombre, false, e.message.split('\n')[0]); } };
@@ -142,7 +142,8 @@ module.exports = async function ({ contexto, abrir, registrar, BASE }) {
         /* lo revisado de verdad no cuenta aquí: la fecha del cambio es de mentira */
         await c.route('**/datos/normas-datos.js', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()) + '\nwindow.NOVEDADES = {};' }); });
         const p = await nueva('supuestos/supuesto_1.html', c), citan = n => p.evaluate(n => questions.map((q, i) => [i, [q.law, q.tip, q.q].concat(q.a).join(' ; ')]).filter(x => new RegExp('[Aa]rt[^;:]{0,12}\\b' + n + '\\b[^;:]*LGSS').test(x[1])).map(x => x[0]), n), i221 = await citan(221), i61 = await citan(61), i147 = await citan(147); if (!i221.length || !i61.length || !i147.length) return { i221, i61, i147 };
-        await p.evaluate(i => { NOVEDADES['BOE-A-2015-11724'] = { revisadas: { a61: Object.fromEntries(i.map(k => [SupC1.sup.clave(questions[k]), '20261021'])) } }; toggleInstantFeedback(true); selectAnswer(0, 0); }, i61); await p.waitForTimeout(500); if (await p.evaluate(() => !!window.SUPC1_BOE || !!SupC1.cambios || !!document.querySelector('.ley-cambiada'))) return 'se carga antes de corregir';
+        const textos = (await p.evaluate(i => i.map(k => questions[k].q), i61)).map(letras);      // unas con la marca de ahora y otras con la de antes
+        await p.evaluate(([i, t]) => { NOVEDADES['BOE-A-2015-11724'] = { revisadas: { a61: Object.fromEntries(i.map((k, n) => [n % 2 ? SupC1.sup.clave(questions[k]) : SupC1.sup.archivo(questions[k]) + ':' + SupC1.sup.huella(t[n]), '20261021'])) } }; toggleInstantFeedback(true); selectAnswer(0, 0); }, [i61, textos]); await p.waitForTimeout(500); if (await p.evaluate(() => !!window.SUPC1_BOE || !!SupC1.cambios || !!document.querySelector('.ley-cambiada'))) return 'se carga antes de corregir';
         await p.evaluate(() => evaluateExam(true)); await p.waitForSelector('.ley-cambiada', { state: 'attached' }); const r = await p.evaluate(() => [...document.querySelectorAll('.ley-cambiada')].map(x => ({ en: +x.closest('.feedback').id.slice(5), t: x.textContent, a: x.querySelector('a').href })));
         await ir(p, 'repaso.html?norma=' + L + '&art=221'); await examen(p); await p.evaluate(() => { questions.forEach((q, i) => selectAnswer(i, 0)); }); await p.waitForTimeout(300); const antes = await p.locator('.ley-cambiada').count(); await p.evaluate(() => evaluateExam(true)); await p.waitForSelector('.ley-cambiada', { state: 'attached' }); const rep = await p.evaluate(() => [...document.querySelectorAll('.ley-cambiada')].map(x => questions[+x.closest('.feedback').id.slice(5)].origen + x.textContent)); await c.close();
         return (r.map(x => x.en).join() === i221.join() && r.every(x => x.t === 'El art. 221 LGSS cambió el 1 de noviembre de 2026, después de la fecha de este supuesto.' && x.a === 'https://www.boe.es/buscar/act.php?id=' + L + '#a221') && !antes && rep.some(t => /^supuesto_1El art\. 221 LGSS .*de su supuesto\.$/.test(t))) || { r, i221, antes, rep };

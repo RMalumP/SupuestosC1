@@ -72,11 +72,16 @@ const APARTADOS = ['', 'Examen', 'Examen', 'Enunciados', 'Preguntas', 'Ajustes',
 export const apartados = t => String(t).replace(/\((?:pestaña|apartado general de la pestaña) (\d)\)/g, (m, n) => '(' + APARTADOS[n] + ')').replace(/la pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»').replace(/pestaña (\d)/g, (m, n) => '«' + APARTADOS[n] + '»')
     .replace(/(la cita «[^»]*») no lleva ninguna norma conocida \(Normas\): no se enlazará al BOE/g, 'no reconozco la ley de $1: no tendrá enlace al BOE');
 
-/* ───────── avisos de una línea (salen sobre el título, en la cabecera; en el móvil, encima de la barra de abajo) ───────── */
+/* ───────── avisos de una línea (salen en la cabecera, en el hueco que queda detrás del título; en el móvil, encima de la barra de abajo) ───────── */
 let espera;
+/* Si no cabe en el hueco, tapa el título, pero nunca «‹ Supuestos» ni los botones */
+function colocarEstado(el) {
+    const cab = document.querySelector('.cab-info'); el.style.left = el.style.maxWidth = ''; if (!cab || matchMedia('(max-width: 859px)').matches) return; const caja = cab.getBoundingClientRect(), fin = Math.max(...[...cab.querySelectorAll('.cab-titulo, .cab-estado, .chip')].map(x => x.getBoundingClientRect().right)) + 16, cabe = fin + el.offsetWidth <= caja.right;
+    el.style.left = (cabe ? fin : caja.left) + 'px'; if (!cabe) el.style.maxWidth = Math.max(320, caja.width) + 'px';
+}
 export function estado(texto, tipo) {
     const el = document.getElementById('estado'); if (!el) return;
-    el.textContent = texto || ''; el.className = 'estado' + (tipo ? ' ' + tipo : ''); el.classList.toggle('visible', !!texto);
+    el.textContent = texto || ''; el.className = 'estado' + (tipo ? ' ' + tipo : ''); el.classList.toggle('visible', !!texto); if (texto) colocarEstado(el);
     clearTimeout(espera); if (texto) espera = setTimeout(() => el.classList.remove('visible'), tipo === 'mal' ? 9000 : 5000);
 }
 
@@ -104,9 +109,9 @@ export function ventana({ titulo, cuerpo, botones, ancho, alCerrar, clase }) {
     caja.addEventListener('cancel', e => { e.preventDefault(); cerrar(null); });
     caja.addEventListener('close', () => { caja.remove(); hecho(valor); });
     const v = { caja, cerrar, cerrada, cuerpo: caja.querySelector('.v-cuerpo'), pie: bs => vaciar(pie, bs) };
-    v.pie((botones || []).map(b => b.nodeType ? b : boton(b.texto, () => b.al ? b.al(v) : cerrar(b.valor), { clase: b.clase || '', disabled: !!b.apagado })));
+    v.pie((botones || []).map(b => b.nodeType ? b : boton(b.texto, () => b.al ? b.al(v) : cerrar(b.valor), { clase: b.texto === 'Cerrar' ? '' : b.clase || '', disabled: !!b.apagado })));
     document.body.append(caja); caja.showModal();
-    const foco = caja.querySelector('[autofocus]') || caja.querySelector('.v-pie .principal'); if (foco) foco.focus();
+    const foco = caja.querySelector('[autofocus]') || caja.querySelector('.v-pie .principal') || pie.lastElementChild; if (foco) foco.focus();
     return v;
 }
 const parrafosDe = t => String(t).split('\n\n').map(p => h('p', p));
@@ -141,7 +146,7 @@ export function menu(b, filas, opciones) {
         el.style.top = (r.bottom + a + 8 > innerHeight && r.top > a + 8 ? r.top - a - 4 : Math.min(r.bottom + 4, Math.max(8, innerHeight - a - 8))) + 'px';
     }
     colocar();
-    abierto = { el, b }; b.setAttribute('aria-expanded', 'true');
+    abierto = { el, b, colocar }; b.setAttribute('aria-expanded', 'true');
     if (!(opciones && opciones.sinFoco)) { const p = el.querySelector('button:not(:disabled)'); if (p) p.focus(); }
     el.addEventListener('keydown', e => {
         const l = [...el.querySelectorAll('button:not(:disabled)')].filter(x => x.offsetParent), i = l.indexOf(document.activeElement);
@@ -150,7 +155,8 @@ export function menu(b, filas, opciones) {
     });
 }
 document.addEventListener('pointerdown', e => { if (abierto && !abierto.el.contains(e.target) && !abierto.b.contains(e.target)) cerrarMenu(); });
-document.addEventListener('scroll', e => { if (abierto && !abierto.el.contains(e.target)) cerrarMenu(); }, true);
+/* Si la página se mueve, va con su botón, y se cierra cuando el botón deja de verse. Si la lista se ha vuelto a pintar mientras tanto, se queda donde está */
+document.addEventListener('scroll', e => { if (!abierto || abierto.el.contains(e.target) || !abierto.b.isConnected) return; const r = abierto.b.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) cerrarMenu(); else abierto.colocar(); }, true);
 
 /* Trabajo largo: tapa la página y dice qué se está haciendo */
 export async function ocupado(texto, trabajo) {
@@ -162,4 +168,11 @@ export function descargar(nombre, contenido, tipo) {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 export const resumen = (t, n) => { t = String(t || '').replace(/<[^<>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+/* «TEMA 3 INICIAL A · ALTAS Y BAJAS» → «Tema 3 inicial A · Altas y bajas»: para enseñarlo en una lista, donde un título en
+   mayúsculas ocupa el doble y se lee peor. Las siglas se quedan como están; el título de verdad no se toca. */
+const SIGLAS = /^(LGSS|TGSS|INSS|RETA|ERTE|SEPE|LISOS|FOGASA|LPACAP|TREBEP|IPREM|IRPF|TFUE)$/, CORTAS = /^(Y|E|O|DE|DEL|AL|A|LA|LAS|EL|LOS|EN|CON|POR|SIN|UN|UNA|QUE|SE|NO)$/;
+export const sinGritar = t => {
+    const uno = /^\p{Lu}{4,}(?!\p{L})/u.exec(t); if (!uno || SIGLAS.test(uno[0])) return t;
+    return t.replace(/(?<!\p{L})\p{Lu}{2,}(?!\p{L})/gu, w => SIGLAS.test(w) || (w.length < 4 && !CORTAS.test(w)) ? w : w.toLowerCase()).replace(/(?<!\p{L})Y(?!\p{L})/gu, 'y').replace(/(^|[.·:]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+};
 export const numero = v => { const r = Math.round(v * 100) / 100; return String(r).replace('.', ','); };

@@ -33,8 +33,8 @@ export async function leyes(ir) {
     vaciar(citan, usadas.length ? [h('div.rejilla', campo({ titulo: 'Norma', control: desplegable(usadas.map(n => [n.boe, n.nombre + (n.nota ? ' · ' + n.nota.slice(0, 60) : '')]), norma, x => { norma = x; buscar(); }) }), campo({ titulo: 'Artículo', control: cual })), dan] : h('p.menudo', 'Ninguna pregunta cita un artículo de «Normas».')); if (usadas.length) buscar();
 
     /* ── lo que ha cambiado ── */
-    const antes = Object.assign(deEsteNavegador(), await api.hojaImpugnaciones().then(x => x.estados).catch(() => null)), marca = (x, g) => ({ norma: g.cita.norma, bloque: g.b.id, fecha: g.b.fecha, clave: x.huella }), deAntes = (x, g) => (antes['ley:' + g.cita.norma + ':' + g.b.id + ':' + g.b.fecha + ':' + x.clave] || {}).estado === 'rechazada';
-    const enLaWeb = (x, g) => (((t.revisadas[g.cita.norma] || {})[g.b.id] || {})[x.huella] || '') >= g.b.fecha, vista = (x, g) => enLaWeb(x, g) || deAntes(x, g);
+    const antes = Object.assign(deEsteNavegador(), await api.hojaImpugnaciones().then(x => x.estados).catch(() => null)), marca = (x, g) => ({ norma: g.cita.norma, bloque: g.b.id, fecha: g.b.fecha, clave: x.huellas[0] }), deAntes = (x, g) => (antes['ley:' + g.cita.norma + ':' + g.b.id + ':' + g.b.fecha + ':' + x.clave] || {}).estado === 'rechazada';
+    const enLaWeb = (x, g) => x.huellas.some(k => (((t.revisadas[g.cita.norma] || {})[g.b.id] || {})[k] || '') >= g.b.fecha), vista = (x, g) => enLaWeb(x, g) || deAntes(x, g);
     const grupos = [], fallos = []; let hechas = 0; const decir = h('p.menudo', { role: 'status' }); vaciar(cambiados, decir);
     await Promise.all(usadas.map(async nm => {
         try {

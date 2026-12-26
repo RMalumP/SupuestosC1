@@ -32,9 +32,9 @@ export const duplicar = () => operar('pregunta_duplicar', () => ({ indices: doc.
 export async function anadir(cuantas, respuestas) {
     ganchos.aFicha();
     alCargar = () => { const c = document.querySelector('.derecha .caja'); if (c) c.caja.enfocarTodo(); };
-    await operar('pregunta_anadir', () => ({ i: total() ? doc.sel.pregunta : null, cuantas: cuantas || 1, respuestas: respuestas || null }));
+    if (await operar('pregunta_anadir', () => ({ i: total() ? doc.sel.pregunta : null, cuantas: cuantas || 1, respuestas: respuestas || null }))) doc.sel.recien = doc.sel.pregunta;
 }
-export function irA(n) { doc.sel.pregunta = n; doc.sel.marcadas = [n]; varias = false; }
+export function irA(n) { doc.sel.pregunta = n; doc.sel.recien = null; doc.sel.marcadas = [n]; varias = false; }
 export function paso(p) { const n = doc.sel.pregunta + p; if (n >= 0 && n < total()) { irA(n); avisar('todo'); return true; } return false; }
 /* Alt+1…7 */
 export function marcarCorrecta(k) { const x = document.querySelectorAll('.derecha .respuesta .letra input')[k]; if (x) x.click(); }
