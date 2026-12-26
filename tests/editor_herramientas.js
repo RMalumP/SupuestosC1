@@ -34,6 +34,14 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pg.uncheck('.en-todos .grupo-lista input >> nth=0'); await pg.click('dialog .v-pie .principal'); await pg.waitForSelector('.noticia >> text=Cambiado «LGSS» por «TRLGSS» en ' + (supuestos - 1) + ' supuestos'); const quedan = await cuantas(); if (!quedan || quedan >= n / 4 || await locales() < supuestos - 1) return ['quedan', quedan, await locales()];
         await pg.click('.noticia >> text=Deshacer'); await pg.waitForSelector('.noticia >> text=/^Deshecho\\.$/'); return await cuantas() === n && await locales() === l && JSON.stringify((await doc(pg)).datos) === antes || [await cuantas(), n, await locales(), l];
     });
+    await probar('si se escribe otra cosa mientras busca, lo de antes no se puede cambiar', async () => {
+        await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'plazo'); const uno = 'dialog .v-pie button:has-text("Ir de uno en uno")'; await pg.waitForSelector(uno + ':enabled');
+        const vivo = await pg.evaluate(async () => {        // Intro (busca ya) y, sin esperar, otra palabra que no está en ningún sitio
+            const e = document.querySelector('dialog input'), b = [...document.querySelectorAll('dialog .v-pie button')].find(x => /uno en uno/.test(x.textContent)); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); e.value = 'xyzzy'; e.dispatchEvent(new Event('input', { bubbles: true }));
+            for (const t = Date.now(); Date.now() - t < 700; await new Promise(r => setTimeout(r, 5))) if (!b.disabled) return true; return false;
+        });
+        await pg.waitForSelector('dialog >> text=No está en ningún sitio'); await ventana(pg, 'Cerrar'); return !vivo;
+    });
     await probar('ir de uno en uno, cambiando donde haga falta', async () => {
         await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'plazo'); await pg.fill('dialog input >> nth=1', 'término'); await pg.waitForFunction(() => /Cambiar los/.test(document.querySelector('dialog .v-pie').textContent)); await ventana(pg, 'Ir de uno en uno'); await pg.waitForSelector('#cadena >> text=/«plazo» en /'); const antes = JSON.stringify((await doc(pg)).datos);
         await pg.click('#cadena >> text=Siguiente ›'); await pg.waitForSelector('#cadena >> text=/^2 de/'); if (JSON.stringify((await doc(pg)).datos) !== antes) return 'cambia sin pedirlo'; await pg.click('#cadena >> text=Cambiar por «término»'); await pg.waitForSelector('#cadena >> text=✔ Cambiado'); const dice = (await pg.textContent('#cadena .crece')); await pg.click('#cadena [aria-label="Dejar la lista"]');
