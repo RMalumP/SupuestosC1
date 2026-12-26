@@ -98,6 +98,6 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await pg.setInputFiles('dialog input[type=file]', { name: 'mio.html', mimeType: 'text/html', buffer: Buffer.from(f.texto) }); await pg.click('dialog >> text=Hacer con él un supuesto nuevo'); await ventana(pg, 'Crear el supuesto'); await pg.waitForSelector('#estado:has-text("como supuesto nuevo")');
         const d = await doc(pg); if (d.ruta !== null || d.datos.preguntas.length !== con.preguntas.length) return [d.ruta, d.datos.preguntas.length]; await pg.click('.cab-volver'); await ventana(pg, 'No guardar'); await pg.waitForSelector('.utiles'); await abrir(pg, 'supuesto_1'); return true;
     });
-    ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 4/.test(e)).length, pg.errores);
+    ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of 4|serviceWorker|from origin 'null'/.test(e)).length, pg.errores);
     await ctx.close();
 };

@@ -23,6 +23,8 @@ export async function ya() {
         const r = await py.llamar('lista_preguntas', { datos: d, filtro: propio ? 'Todas' : elegido, texto: doc.sel.buscar }); if (yo !== turno || doc.datos !== d) return;
         /* «original» conserva a qué apartado manda el aviso; «texto» es lo que se lee */
         r.hallazgos.forEach(x => { x.original = x.texto; x.texto = apartados(x.texto); }); Object.values(r.problemas).flat().forEach(x => { x.original = x.texto; x.texto = apartados(x.texto); });
+        /* la recién añadida está vacía porque se va a escribir ahora: no es un error hasta que se pasa a otra */
+        const i = doc.sel.pregunta, p = d.preguntas[i]; if (doc.sel.recien !== i) doc.sel.recien = null; else if (p && ![p.q, p.law, ...p.a].some(t => String(t || '').trim())) { r.hallazgos = r.hallazgos.filter(x => x.pregunta !== i); delete r.problemas[String(i)]; r.filas.forEach(f => { if (f.n === i) f.nivel = f.motivo = ''; }); }
         if (propio) { r.filtro = elegido; r.filas = r.filas.filter(f => propio(d.preguntas[f.n])); }
         repaso = Object.assign(r, { listo: true }); doc.sel.filtro = r.filtro; oyentes.forEach(f => f());
     } catch (e) { estado(e.message, 'mal'); }

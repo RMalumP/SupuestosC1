@@ -14,17 +14,30 @@ const SIN = '(?:pwa|app-sync|sync-config|app-uso|app-telemetria|telemetria-confi
    aquí sea la A de la ficha y no cambien de sitio cada vez que se pone al día. Después, el azar vuelve a ser azar.
    Se le puede pedir que vaya a otro sitio o que cambie de tema, y avisa cuando ya está pintado.
    donde: {que, n, id}, con lo que se edita (ver «dondeVa», en principal.js) y la pregunta que lo enseña (-1, ninguna);
-   sin él, como lo hace un alumno, con todo barajado y desde el principio. */
+   sin él, como lo hace un alumno, con todo barajado y desde el principio. Una pregunta con {sola} se enseña sin nada
+   más alrededor, corregida o no, y con la parte que se está escribiendo a la vista (ver «alLado»). */
 function preparar(donde, tema) {
     const almacen = () => { const m = new Map(); return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] || null, get length() { return m.size; } }; };
     ['localStorage', 'sessionStorage'].forEach(k => Object.defineProperty(window, k, { value: almacen(), configurable: true })); localStorage.setItem('supc1:tema', JSON.stringify(tema));
     const azar = Math.random; if (donde) Math.random = () => 0.999999;
-    let otraVez; const ir = d => {
+    let otraVez, vista = -1; const poner = y => { const pon = () => window.scrollTo({ top: y(), behavior: 'instant' }); pon(); otraVez = setTimeout(pon, 150); };      // la segunda vez, por si la página todavía se estaba deslizando
+    const sola = d => {
+        vista = d.n; window.jump(d.n, true); const tarjeta = document.getElementById('qcard-' + d.n), motivo = document.getElementById('feed-' + d.n), k = /^a(\d)$/.exec(d.parte || '');
+        if (d.corregida) { window.marcarSolucion(d.n); motivo.style.display = 'block'; }
+        const el = (d.parte === 'law' ? motivo : d.parte === 'tip' ? tarjeta.querySelector('.tip') || motivo : k && document.getElementById('opt-' + d.n + '-' + tarjeta.dataset.opciones.split(',').indexOf(k[1]))) || tarjeta.querySelector('.q-header');
+        /* arriba, la pregunta; si lo que se escribe no cabe, se baja lo justo, y si es más alto que el hueco se sigue al cursor */
+        poner(() => {
+            const r = el.getBoundingClientRect(), alto = window.innerHeight, arriba = r.top + window.scrollY, abajo = arriba + r.height; let y = tarjeta.getBoundingClientRect().top + window.scrollY - 10; if (abajo <= y + alto - 10) return Math.max(0, y);
+            y = r.height > alto - 20 ? arriba - 10 : abajo - alto + 10; const cursor = arriba + r.height * (d.pos || 0); return cursor > y + alto - 60 ? Math.min(cursor - alto / 2, abajo - alto + 10) : y;
+        });
+    };
+    const ir = d => {
         clearTimeout(otraVez); const hay = typeof window.jump === 'function' && typeof questions !== 'undefined' && !!questions[d.n]; if (typeof window.closeSettings === 'function') window.closeSettings();
+        if (vista >= 0 && typeof questions !== 'undefined' && questions[vista]) window.pintarRespuesta(vista); if (!d.sola || hay) document.documentElement.classList.toggle('sola', !!d.sola); if (d.sola) { if (hay) sola(d); return; }
         if (d.que === 'pregunta') { if (hay) window.jump(d.n); return; }                                                       // recién añadida, esta página aún no la tiene
         if (hay) window.jump(d.n, true); if (d.que === 'opciones' && typeof window.toggleSettings === 'function') window.toggleSettings();
         let el = !hay ? null : d.que === 'bloque' ? document.querySelector('.block-header.visible') : d.que === 'enunciado' ? [...document.querySelectorAll('.stmt-panel.visible')].find(x => x.dataset.stmt === d.id) : d.que === 'botones' ? document.getElementById('btn-zone') : null, cab = document.getElementById('nav-header'); if (el && getComputedStyle(el).position === 'fixed') el = null;      // en el móvil, los botones de abajo se ven siempre
-        const pon = () => window.scrollTo({ top: el ? Math.max(0, el.getBoundingClientRect().top + window.scrollY - (cab ? cab.offsetHeight : 0) - 12) : 0, behavior: 'instant' }); pon(); otraVez = setTimeout(pon, 150);      // la segunda, por si la página todavía se estaba deslizando
+        poner(() => el ? Math.max(0, el.getBoundingClientRect().top + window.scrollY - (cab ? cab.offsetHeight : 0) - 12) : 0);
     };
     window.addEventListener('message', e => { if (e.source === window.parent && e.data && e.data.ir) ir(e.data.ir);
         if (e.source === window.parent && e.data && e.data.tema && window.SupC1) { window.SupC1.setTema(e.data.tema === 'oscuro'); const c = document.getElementById('tema-oscuro-toggle'); if (c) c.checked = e.data.tema === 'oscuro'; }
@@ -32,8 +45,10 @@ function preparar(donde, tema) {
         if (e.source === window.parent && e.data === 'cual') { const q = typeof questions !== 'undefined' && typeof current !== 'undefined' && questions[current]; window.parent.postMessage({ cual: q && typeof q.__ord === 'number' ? q.__ord : 0 }, '*'); } });
     window.addEventListener('load', () => setTimeout(() => { Math.random = azar; if (donde) ir(donde); setTimeout(() => window.parent.postMessage('vista-pintada', '*'), 60); }, 60));
 }
+/* La pregunta sola: ni la barra de arriba, ni los botones de abajo, ni el enunciado, ni las demás */
+const SOLA = 'html.sola :is(#nav-header,#timer,.inst-header,.progress-bar-wrap,#btn-zone,.block-header,.stmt-panel,.question-card:not(.active)){display:none!important}html.sola body,html.sola .container{padding-top:0!important;margin-top:0!important}html.sola .question-card.active{margin-block:10px!important}';
 export function conArreglos(html, base, donde) {
-    const cabeza = '<base href="' + base + '"><script>(' + preparar + ')(' + JSON.stringify(donde || null).replace(/</g, '\\u003c') + ',"' + temaVista() + '");window.SUPC1_SIN=/' + SIN + '$/</' + 'script>';
+    const cabeza = '<base href="' + base + '"><style>' + SOLA + '</style><script>(' + preparar + ')(' + JSON.stringify(donde || null).replace(/</g, '\\u003c') + ',"' + temaVista() + '");window.SUPC1_SIN=/' + SIN + '$/</' + 'script>';
     return html.replace(FUERA, '').replace(/<head[^>]*>/i, m => m + cabeza);
 }
 const BASE = new URL('../supuestos/', location.href).href;
@@ -80,6 +95,27 @@ export async function ver() {
 const CABE = matchMedia('(min-width: 1200px)'), ANCHO = 1180;
 let lado = null, hueco = null, marco = null, nuevo = null, nota = null, espera, turno = 0, puesta = '', modo = prefs.leer('vistaLado', 'movil'), alCambiarModo = () => {};
 let cual = () => ({ que: 'pregunta', n: doc.sel.pregunta }); export const seguir = fn => { cual = fn; };      // qué se enseña
+/* De una pregunta, al lado se enseña solo ella, y en ella lo que se está escribiendo. La motivación y el consejo no salen hasta
+   que se corrige: al ponerse a escribirlos se ve corregida, y al volver a la pregunta, como diga el interruptor.
+   parte: la casilla en que se escribe (q, a0…, law o tip); enunciado: se ha pedido verlo. */
+let corregida = prefs.leer('vistaCorregida', false), seVe = corregida, parte = '', enunciado = false, deCual = -1, barraQ = null;
+const casillaDe = el => el && el.closest ? el.closest('#cuerpo .caja[data-campo]') : null, esMotivo = c => c === 'law' || c === 'tip';
+function pos() {      // por dónde va el cursor: 0, al principio; 1, al final
+    const el = document.activeElement; if (!casillaDe(el)) return 0; if (el.matches('textarea')) return el.value ? el.selectionEnd / el.value.length : 0;
+    const s = getSelection(); if (!s.rangeCount || !el.contains(s.focusNode)) return 0; const r = document.createRange(); r.selectNodeContents(el); r.setEnd(s.focusNode, s.focusOffset); return r.toString().length / (el.textContent.length || 1);
+}
+function queSeVe() {
+    const d = cual(); if (d.que !== 'pregunta') return d; if (d.n !== deCual) { deCual = d.n; enunciado = false; const c = casillaDe(document.activeElement); parte = c ? c.dataset.campo : ''; seVe = corregida || esMotivo(parte); }
+    const q = doc.datos.preguntas[d.n]; return enunciado && q && q.statementId ? { que: 'enunciado', id: q.statementId, n: d.n } : Object.assign({ sola: true, corregida: seVe, parte }, d);
+}
+function pintarBarra() {
+    const d = cual(), q = d.que === 'pregunta' && doc.datos.preguntas[d.n]; barraQ.hidden = !q; if (!q) return; const [sobre, seg] = barraQ.children;
+    vaciar(sobre, q.statementId && (enunciado ? boton('‹ Volver a la pregunta', () => { enunciado = false; ir(); }, { clase: 'enlace' }) : [q.statementId + ' · ', boton('ver el enunciado', () => { enunciado = true; ir(); }, { clase: 'enlace' })])); [...seg.children].forEach((b, i) => { b.setAttribute('aria-pressed', String(!enunciado && !!i === seVe)); });
+}
+document.addEventListener('focusin', e => {
+    const c = casillaDe(e.target); if (!c || !doc.datos || cual().que !== 'pregunta' || (!enunciado && c.dataset.campo === parte && cual().n === deCual)) return;
+    queSeVe(); enunciado = false; parte = c.dataset.campo; seVe = corregida || esMotivo(parte); ir();
+});
 export const seVeAlLado = () => CABE.matches && modo !== 'no' && !!doc.datos && !concentrado() && !rapido();
 CABE.addEventListener('change', () => alCambiarModo());
 export const recolocar = () => alCambiarModo();
@@ -87,7 +123,9 @@ export function ponerModo(m) { modo = m; prefs.poner('vistaLado', m); alCambiarM
 export function alLado(alCambiar) {
     alCambiarModo = () => { colocar(); alCambiar(); };
     const b = (m, t) => boton(t, () => ponerModo(m), { 'data-m': m, 'aria-pressed': String(m === modo) });
-    hueco = h('div.hueco'); nota = h('p.menudo', { role: 'status', hidden: true }); lado = h('aside.asi', { 'aria-label': 'Así se ve' }, h('div.asi-cab', h('span', 'Así se ve'), h('span.seg', b('movil', 'Móvil'), b('ordenador', 'Ordenador'), b('no', 'Ocultar')), botonSol()), nota, hueco);
+    const c = (si, t, title) => boton(t, () => { corregida = seVe = si; enunciado = false; prefs.poner('vistaCorregida', si); ir(); }, { title });
+    barraQ = h('div.asi-cab.asi-pregunta', { hidden: true }, h('span'), h('span.seg', c(false, 'Sin corregir', 'Como sale al hacer el examen'), c(true, 'Corregida', 'Con la correcta señalada, la motivación y el consejo')));
+    hueco = h('div.hueco'); nota = h('p.menudo', { role: 'status', hidden: true }); lado = h('aside.asi', { 'aria-label': 'Así se ve' }, h('div.asi-cab', h('span', 'Así se ve'), h('span.seg', b('movil', 'Móvil'), b('ordenador', 'Ordenador'), b('no', 'Ocultar')), botonSol()), barraQ, nota, hueco);
     new ResizeObserver(encajar).observe(hueco); return lado;
 }
 function colocar() {
@@ -99,12 +137,12 @@ function encajar() {
     if (!hueco || !hueco.clientWidth) return; const k = modo === 'ordenador' ? hueco.clientWidth / ANCHO : 1;
     hueco.querySelectorAll('iframe').forEach(m => { m.style.width = modo === 'ordenador' ? ANCHO + 'px' : '100%'; m.style.height = (hueco.clientHeight / k) + 'px'; m.style.transform = k === 1 ? '' : 'scale(' + k + ')'; });
 }
-export function olvidar() { turno++; clearTimeout(espera); [marco, nuevo].forEach(m => m && m.soltar()); marco = nuevo = null; puesta = ''; if (hueco) vaciar(hueco); colocar(); }
+export function olvidar() { turno++; clearTimeout(espera); [marco, nuevo].forEach(m => m && m.soltar()); marco = nuevo = null; puesta = ''; deCual = -1; if (hueco) vaciar(hueco); colocar(); }
 export function refrescar(ms) {
     if (!seVeAlLado()) { if (marco) { marco.soltar(); marco = null; } return; }
     clearTimeout(espera); espera = setTimeout(async () => {
-        const yo = ++turno, n = cual(); let r; try { r = await py.llamar('vista_previa', { datos: doc.datos }); } catch (e) { return; } if (yo !== turno || !seVeAlLado()) return;
-        if (nuevo) nuevo.soltar(); const mio = nuevo = marcoCon(conArreglos(r.html, BASE, n), () => { if (nuevo !== mio) return; if (marco) marco.soltar(); marco = mio; nuevo = null; mio.classList.remove('preparando'); puesta = JSON.stringify(n); ir(); });
+        const yo = ++turno, n = Object.assign({ pos: pos() }, queSeVe()); let r; try { r = await py.llamar('vista_previa', { datos: doc.datos }); } catch (e) { return; } if (yo !== turno || !seVeAlLado()) return;
+        if (nuevo) nuevo.soltar(); const mio = nuevo = marcoCon(conArreglos(r.html, BASE, n), () => { if (nuevo !== mio) return; if (marco) marco.soltar(); marco = mio; nuevo = null; mio.classList.remove('preparando'); puesta = claveDe(n); ir(); });
         mio.classList.add('preparando'); hueco.append(mio); encajar();
     }, ms === undefined ? 800 : ms);
 }
@@ -112,7 +150,8 @@ export function refrescar(ms) {
 let vuelta = -1; export function alDia(v) { const si = v === vuelta && !!(marco || nuevo); vuelta = v; return si; }
 /* Ha cambiado lo que se edita. Lo que todavía no sale en el examen se dice, en vez de enseñar otra cosa sin más */
 const noSale = d => d.n >= 0 ? '' : d.que === 'enunciado' ? 'Ninguna pregunta usa este enunciado: todavía no sale en el examen. ' : d.que === 'bloque' ? 'Este bloque no tiene preguntas: todavía no sale en el examen. ' : '';
+const claveDe = d => JSON.stringify([d.que, d.n, d.id, d.corregida, d.parte]);
 export function ir() {
-    if (!marco || !doc.datos) return; const d = cual(), clave = JSON.stringify(d); nota.textContent = noSale(d); nota.hidden = !nota.textContent;
-    if (puesta === clave) return; puesta = clave; marco.contentWindow.postMessage({ ir: d }, '*');
+    if (!marco || !doc.datos) return; const d = queSeVe(), clave = claveDe(d); pintarBarra(); nota.textContent = noSale(d); nota.hidden = !nota.textContent;
+    if (puesta === clave) return; puesta = clave; marco.contentWindow.postMessage({ ir: Object.assign({ pos: pos() }, d) }, '*');
 }

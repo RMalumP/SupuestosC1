@@ -3,7 +3,7 @@
    de 2026»), una línea en la motivación con enlace al BOE. Solo si el cambio ya está en vigor y nadie ha marcado
    en el editor que la pregunta sigue bien (window.NOVEDADES, en datos/normas-datos.js).
    Qué ha cambiado lo dice datos/boe-datos.js; sin ese archivo (sin conexión, archivo suelto) no sale nada.
-   Es lo mismo que «_al_dia» de Py/puente_herramientas.py y «cambiados» de Py/novedades_datos.py (la prueba
+   Es lo mismo que «_al_dia» y «_letras» de Py/puente_herramientas.py y «cambiados» de Py/novedades_datos.py (la prueba
    compara los dos): si se cambia uno, el otro también. */
 (function (raiz, fabrica) {
     if (typeof module === 'object' && module.exports) module.exports = fabrica(null);
@@ -44,7 +44,9 @@
             return x && { norma: c.norma, sigla: c.sigla, n: c.n, bloque: x.bloque, fecha: x.fecha, desde: x.desde };
         }).filter(Boolean);
     }
-    if (!W) return { alDia: alDia, porArticulo: porArticulo, cambiados: cambiados };
+    // Las letras y los números de una pregunta: con eso se anota que está revisada, y así corregir una coma o una tilde no quita la marca
+    function letras(q) { return String(q || '').replace(/<[^>]*>/g, ' ').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); }
+    if (!W) return { alDia: alDia, porArticulo: porArticulo, cambiados: cambiados, letras: letras };
 
     var S = W.SupC1; if (!S || !S.sup || !S.practica || !W.SUPC1_BOE) return;
     var cambios = porArticulo(W.SUPC1_BOE), hoy = aaaammdd(new Date());
@@ -66,7 +68,7 @@
             questions.forEach(function (q, i) {
                 var caja = document.querySelector('#feed-' + i + ' .feedback-body'), fecha = alDia(S.sup.mezcla ? q.legislacion : EXAM_CONFIG.ambito, hoy);
                 if (!caja || !fecha || caja.querySelector('.ley-cambiada')) return;
-                var k = S.sup.clave(q), l = cambiados(S.practica.citas({ q: q }), fecha, cambios, hoy).filter(function (c) { return !revisada(c, k); });
+                var k = S.sup.clave(q), m = S.sup.archivo(q) + ':' + S.sup.huella(letras(q.q)), l = cambiados(S.practica.citas({ q: q }), fecha, cambios, hoy).filter(function (c) { return !revisada(c, k) && !revisada(c, m); });
                 if (l.length) caja.appendChild(linea(l));
             });
         } catch (e) { /* sin el aviso se corrige igual */ }

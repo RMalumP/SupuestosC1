@@ -1,5 +1,5 @@
 /* EDITOR DE SUPUESTOS EN LA WEB · arranque, cabecera, apartados y atajos */
-import { h, boton, menu, estado, vaciar, prefs, avisar as avisarVentana } from './ui.js';
+import { h, boton, menu, estado, vaciar, prefs, sinGritar, avisar as avisarVentana } from './ui.js';
 import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
@@ -150,11 +150,11 @@ function montar() {
     const lado = h('aside.lado', nav, izquierda), abajo = h('div.barra-movil', { role: 'toolbar', 'aria-label': 'Moverse' });
     marco = h('div.marco', { dataset: { vista: 'ficha' } }, lado, cuerpo, vista.alLado(() => cab()), abajo); texto.burbuja();
     vista.seguir(dondeVa);
-    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, oculto, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, h('span.par-publicar', bPublicar, bOtra), bMenu)), aviso, h('div.noticia', { id: 'noticia', role: 'status', hidden: true }), h('div.cadena', { id: 'cadena', role: 'group', 'aria-label': 'Lista que estás mirando', hidden: true }), marco); cadena.pintar();
+    vaciar(app, h('header.cabecera', bVolver, h('div.cab-info', titulo, h('span.cab-linea', como, oculto, rama)), h('div.cab-botones', boton('Salir de «Solo la ficha»', () => soloLaFicha(false), { clase: 'salir-solo', title: 'Alt+C' }), boton('Editor entero', () => rapido(false), { clase: 'salir-rapido', title: 'Ver la lista, la vista previa y todo lo demás' }), bDes, bRe, bAvisos, bVer, bGuardar, h('span.par-publicar', bPublicar, bOtra), bMenu)), aviso, h('div.franjas', h('div.cadena', { id: 'cadena', role: 'group', 'aria-label': 'Lista que estás mirando', hidden: true }), h('div.noticia', { id: 'noticia', role: 'status', hidden: true })), marco); cadena.pintar();
     document.body.classList.toggle('con-tecnicas', prefs.leer('ayudas', false));
     cab = () => {
         const hay = !!doc.datos, e = doc.ruta ? proyecto.estadoDe(doc.ruta) : '', n = cuantos(), manda = !!proyecto.p.quien.propone, verbo = manda ? 'Enviar' : 'Publicar', solo = hay && archivo.seGuardaSolo(), d = doc.datos;
-        app.classList.toggle('en-supuesto', hay); titulo.textContent = hay ? d.config.titulo || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
+        app.classList.toggle('en-supuesto', hay); titulo.textContent = hay ? sinGritar(comoSeLlama(d.config.titulo)) || 'Supuesto sin título' : 'Editor de supuestos'; titulo.title = doc.ruta || '';
         const [t, c] = !hay ? [n ? n + (n === 1 ? ' cambio' : ' cambios') + ' sin ' + (manda ? 'enviar' : 'publicar') : '', ''] : doc.sucio ? [solo ? 'Escribiendo…' : 'Sin guardar', solo ? '' : 'sucio'] : e === 'pendiente' ? ['Sin ' + (manda ? 'enviar' : 'publicar'), 'pendiente'] : e === 'subido' ? [manda ? 'Enviado a revisión' : 'Dejado para revisar', 'subido'] : e === 'programado' ? ['Sale el ' + archivo.cuandoSale(proyecto.programadoDe(doc.ruta).cuando), 'subido'] : doc.ruta ? [proyecto.p.rama === proyecto.p.principal ? 'Publicado' : 'Igual que en la rama', ''] : ['Nuevo', ''];
         como.textContent = t; como.className = 'cab-estado ' + c; rama.hidden = proyecto.p.rama === proyecto.p.principal; rama.textContent = 'rama ' + proyecto.p.rama; oculto.hidden = !hay || !doc.oculto;
         bVolver.hidden = bDes.hidden = bRe.hidden = bAvisos.hidden = nav.hidden = abajo.hidden = !hay; bVer.hidden = !hay || vista.seVeAlLado(); bGuardar.hidden = !hay || solo; bGuardar.classList.toggle('principal', doc.sucio);
@@ -176,6 +176,8 @@ function dondeVa() {
     if (apartado === 'ajustes' && s.ajustes !== 'colores') return { que: s.ajustes === 'botones' || s.ajustes === 'envio' ? 'botones' : 'opciones', n: s.pregunta };
     return { que: 'pregunta', n: s.pregunta };
 }
+/* Como en su fila de la portada («Supuesto 1 · Los otros Alcántara»), mientras no se le cambie el título */
+const comoSeLlama = t => { const plano = x => String(x || '').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); return doc.enMenu && plano(t) && plano(doc.enMenu).includes(plano(t)) ? doc.enMenu : t; };
 /* En el móvil, lo de moverse va abajo, a mano */
 function pintarAbajo(el) {
     const m = APARTADOS.find(a => a[0] === apartado)[2].movil(), b = (t, al, o) => boton(t, al || (() => {}), Object.assign({ disabled: !al }, o)), enLista = marco.dataset.vista === 'lista';

@@ -541,7 +541,7 @@ class Novedades(unittest.TestCase):
             self.assertEqual({r for r, y in todo.items() if y["sinFecha"]}, {ph._rel(f) for f, d in ph._todos() if not ph._al_dia(d["config"].get("ambito")) and any(ph._citas_de(p, puente._normas()) for p in d["preguntas"])})
             # Lo que se dio por mirado cuando se guardaba en el servidor sigue valiendo
             vieja = next(p for p in llamar("citas_de_todos")["preguntas"] if (p["ruta"], p["n"]) == citan[0])
-            self.assertEqual(vieja["huella"], x["clave"])
+            self.assertEqual(vieja["huellas"][0], x["clave"])
             self.assertEqual(hay(estados={"ley:%s:a169:20200101:%s" % (L, vieja["clave"]): {"estado": "rechazada"}}), citan[1:])
             r = llamar("preguntas_revisadas", marcas=[{"norma": L, "bloque": "a169", "fecha": "20200101", "clave": x["clave"]}])
             self.assertEqual((list(r["cambios"]), hay()), (["datos/normas-datos.js"], citan[1:]))
@@ -549,6 +549,22 @@ class Novedades(unittest.TestCase):
             llamar("novedades_de_ley", norma=L, solo=True)
             self.assertTrue(next(y for y in llamar("novedades_leer")["leyes"] if y["boe"] == L)["solo"])
             self.assertEqual(hay(), citan[1:])                       # el interruptor no se lleva lo revisado
+            # Corregir una coma, una tilde o una mayúscula no la vuelve a dejar pendiente; cambiar lo que pregunta, sí
+            f, n = COPIA / citan[0][0], citan[0][1]
+            guardado = f.read_bytes()
+            try:
+                for q, queda in ((lambda t: "  " + t.upper().replace(",", " ;").replace("Ó", "O") + "…", citan[1:]), (lambda t: t + " ¿Y en 2030?", citan)):
+                    f.write_bytes(guardado)
+                    d = llamar("abrir", ruta=citan[0][0])["datos"]
+                    d["preguntas"][n]["q"] = q(d["preguntas"][n]["q"])
+                    llamar("guardar_solo", datos=d)
+                    self.assertEqual(hay(), queda)
+            finally:
+                f.write_bytes(guardado)
+            # La marca de antes de esto, con el texto tal cual, vale mientras no se toque la pregunta
+            self.assertEqual(len({*vieja["huellas"], *vieja["huellas"][:1]}), 2)
+            ne.escribir(ne.leer(normas)[1], ruta=normas, novedades={L: {"revisadas": {"a169": {vieja["huellas"][1]: "20200101"}}}})
+            self.assertEqual(hay(), citan[1:])
             self.assertIn("Falta", fallo("preguntas_revisadas", marcas=[{"norma": L, "bloque": "", "fecha": "20200101", "clave": "x"}]))
             poner("20980101", "20980101")                         # vuelve a cambiar: hay que mirarla otra vez
             self.assertEqual(hay(), citan)
@@ -1228,6 +1244,19 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual(llamar("pendientes", examenes=hoja, estados=estados)[self.RUTA]["dudosas"], [])
         self.assertEqual(sum(len(y["dudosas"]) + len(y["notas"]) + len(y["impugnaciones"]) for y in llamar("pendientes").values()), 0)
 
+    def test_pendientes_con_un_supuesto_a_medias(self):
+        """Uno guardado con una pregunta sin escribir sale con sus errores, y los demás también salen."""
+        f = COPIA / self.RUTA
+        guardado = f.read_bytes()
+        self.d["preguntas"][3].update(q="", a=["", "", "", ""])
+        try:
+            llamar("guardar_solo", datos=self.d)
+            r = llamar("pendientes")
+            self.assertEqual({x["n"] for x in r[self.RUTA]["errores"]}, {3})
+            self.assertTrue(all(x["texto"] for x in r[self.RUTA]["errores"]) and len(r) > 5)
+        finally:
+            f.write_bytes(guardado)
+
     def test_falladas_con_el_titulo_corregido_despues(self):
         """Los exámenes de antes de arreglar una tilde o una errata del título siguen contando; los de otro supuesto, no."""
         self.d["config"]["titulo"] = "Tema 3 inicial · Normas sobre afiliación"
@@ -1330,13 +1359,15 @@ class LoDelEditorNuevo(unittest.TestCase):
         robot = {"novedades": {"1": {"fecha": "20260901", "cambia": [{"norma": L, "arts": [art("a5", "20270101", "5"), art("a130quater", "20260101", "130 quáter"), art("dt1", "20270101", "")]}]},
                                "2": {"fecha": "20261001", "cambia": [{"norma": L, "arts": [art("a5", "20261002", "5")]}]}}}
         citas = [{"norma": L, "sigla": "LGSS", "n": n} for n in ("5", "130 quater", "7")]
-        guion = ("const w=require(process.argv[1]);let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{const {ambitos,robot,citas,fechas}=JSON.parse(s),b=w.porArticulo(robot);"
-                 "console.log(JSON.stringify([ambitos.map(a=>w.alDia(a,'20270301')),fechas.map(f=>w.cambiados(citas,f,b)),w.cambiados(citas,'20260905',b,'20261223')]))})")
+        guion = ("const w=require(process.argv[1]);let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{const {ambitos,robot,citas,fechas,textos}=JSON.parse(s),b=w.porArticulo(robot);"
+                 "console.log(JSON.stringify([ambitos.map(a=>w.alDia(a,'20270301')),fechas.map(f=>w.cambiados(citas,f,b)),w.cambiados(citas,'20260905',b,'20261223'),textos.map(w.letras)]))})")
+        textos = [p["q"] for _f, d in ph._todos() for p in d["preguntas"]] + ["", "¿El art. 5.1.º, <b>según</b> la LGSS_2?", "Ñandú ﬁn  ½ ª İ ß"]
         fechas = ["20260101", "20260905", "20261101", "20270101"]
-        r = subprocess.run(["node", "-e", guion, str(RAIZ / "js" / "app-cambios.js")], input=json.dumps({"ambitos": ambitos, "robot": robot, "citas": citas, "fechas": fechas}),
+        r = subprocess.run(["node", "-e", guion, str(RAIZ / "js" / "app-cambios.js")], input=json.dumps({"ambitos": ambitos, "robot": robot, "citas": citas, "fechas": fechas, "textos": textos}),
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
-        dias, suyos, en_vigor = json.loads(r.stdout)
+        dias, suyos, en_vigor, letras = json.loads(r.stdout)
+        self.assertEqual(letras, [ph._letras(t) for t in textos])
         self.assertEqual(dias, [ph._al_dia(a, date(2027, 3, 1)) for a in ambitos])
         self.assertEqual(suyos, [nd.cambiados(citas, f, nd.por_articulo(robot)) for f in fechas])
         self.assertEqual([len(x) for x in suyos], [2, 1, 1, 0])

@@ -201,18 +201,19 @@ def destinos_menu():
 
 
 # ── abrir y empezar ─────────────────────────────────────────────────
-def _oculto(ruta):
-    """Si el supuesto está oculto en el menú de la web; None si no está en el menú."""
+def _en_el_menu(ruta):
+    """Si el supuesto está oculto en el menú de la web (None si no está en el menú) y cómo se llama allí."""
     try:
         sitio = menu_datos.buscar(_menu()[2], Path(ruta).stem) if ruta else None
     except (OSError, ValueError):
-        return None
-    return bool(sitio[1][sitio[2]].get("oculto")) if sitio else None
+        sitio = None
+    it = sitio[1][sitio[2]] if sitio else {}
+    return {"oculto": bool(it.get("oculto")) if sitio else None, "enMenu": it.get("titulo") or ""}
 
 
 def _abierto_como(ruta, datos):
     plantilla = _plantilla()
-    return {"ruta": ruta, "datos": datos, "modo": _abierto["modo"], "oculto": _oculto(ruta),
+    return {"ruta": ruta, "datos": datos, "modo": _abierto["modo"], **_en_el_menu(ruta),
             "atrasado": bool(_abierto["modo"] == "json" and plantilla
                              and dh.version_motor(_abierto["html"]) < dh.version_motor(plantilla))}
 

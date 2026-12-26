@@ -950,6 +950,17 @@ def _clave_web(f, p):
     return f.stem + ":" + respuestas_datos.huella(re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", p.get("q") or "")).strip())
 
 
+def _letras(q):
+    """Las letras y los números de una pregunta: «letras» de js/app-cambios.js."""
+    return re.sub(r"[\W_]", "", unicodedata.normalize("NFD", re.sub(r"<[^>]*>", " ", q or ""))).lower()
+
+
+def _claves_revisada(f, p):
+    """Con qué clave se anota que sigue bien aunque haya cambiado la ley: la de sus letras y sus números, para que corregir una
+    coma, una tilde o una mayúscula no la vuelva a dejar pendiente. Detrás, la de antes, que se sigue respetando."""
+    return [f.stem + ":" + respuestas_datos.huella(_letras(p.get("q"))), _clave_web(f, p)]
+
+
 def _clave_vieja(f, p):
     """La de lo que se dio por mirado cuando se guardaba en el servidor del editor y no en la web: se sigue respetando."""
     return hashlib.sha1((_rel(f) + p["q"]).encode("utf-8")).hexdigest()[:12]
@@ -967,7 +978,7 @@ def _a_mano():
 @publica
 def citas_de_todos():
     """Todas las preguntas guardadas que citan algún artículo:
-    {normas: [{boe, nombre}], preguntas: [{ruta, titulo, fecha, n, clave, huella, texto, citas}],
+    {normas: [{boe, nombre}], preguntas: [{ruta, titulo, fecha, n, clave, huellas, texto, citas}],
      revisadas: {ley: {bloque: {huella: fecha}}}, desde: {«ley/bloque/publicado»: cuándo ha cambiado}}"""
     normas, res = _normas(), []
     for f, d in _todos():
@@ -976,7 +987,7 @@ def citas_de_todos():
             citas = _citas_de(p, normas)
             if citas:
                 res.append({"ruta": _rel(f), "titulo": _titulo(f, d), "fecha": fecha, "n": n, "texto": _corto(p["q"]), "citas": citas,
-                            "clave": _clave_vieja(f, p), "huella": _clave_web(f, p)})
+                            "clave": _clave_vieja(f, p), "huellas": _claves_revisada(f, p)})
     desde = {"%s/%s/%s" % (norma, x["bloque"], x["fecha"]): x["desde"] for (norma, _n), l in nd.por_articulo(nd.leer_robot(RAIZ)).items() for x in l}
     return {"revisadas": {k: v["revisadas"] for k, v in _a_mano().items() if v.get("revisadas")}, "desde": desde, "normas": [{"boe": n["boe"], "nombre": n["siglas"][0], "nota": n.get("nota", "")} for n in normas if n.get("boe")], "preguntas": res}
 
@@ -1010,11 +1021,11 @@ def _por_la_ley(f, d, normas, cambios, a_mano, abierta):
     for n, p in enumerate(d["preguntas"]):
         l = nd.cambiados(_citas_de(p, normas), fecha, cambios)
         if l:
-            clave, antes = _clave_web(f, p), _clave_vieja(f, p)
-            l = [x for x in l if not nd.revisada(a_mano, x["norma"], x["bloque"], x["fecha"], clave)
+            claves, antes = _claves_revisada(f, p), _clave_vieja(f, p)
+            l = [x for x in l if not any(nd.revisada(a_mano, x["norma"], x["bloque"], x["fecha"], c) for c in claves)
                  and abierta("ley:%s:%s:%s:%s" % (x["norma"], x["bloque"], x["fecha"], antes))]
         if l:
-            res.append({"n": n, "clave": clave, "texto": _corto(p["q"]), "cambios": l})
+            res.append({"n": n, "clave": claves[0], "texto": _corto(p["q"]), "cambios": l})
     return {"leyes": res, "sinFecha": []}
 
 
@@ -1040,7 +1051,7 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
         larga = sin_leer(d)
         res[_rel(f)] = {
             "titulo": _titulo(f, d), "preguntas": len(d["preguntas"]), "avisos": len(revision.avisos(hallazgos)),
-            "errores": [{"n": h.pregunta, "texto": h.texto} for h in revision.errores(hallazgos)],
+            "errores": [{"n": h.pregunta, "texto": h.texto} for h in hallazgos if h.nivel == "error"],
             "dudosas": [{"n": x["n"], "clave": x["clave"], "texto": x["marcada"], "veces": x["veces"], "fallos": x["fallos"], "aciertos": x["aciertos"]}
                         for x in dudosas if x["dudosa"] and abierta(x["clave"])],
             "notas": [{"n": donde[k], "texto": _ETIQUETA.sub("", x.get("nota", "")).strip(), "quien": x.get("quien", "")}

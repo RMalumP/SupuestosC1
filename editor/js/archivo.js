@@ -1,5 +1,5 @@
 /* ABRIR, GUARDAR Y EMPEZAR SUPUESTOS */
-import { h, ventana, elegir, confirmar, avisar, ocupado, estado, entrada, campo, opciones, vaciar, prefs, boton } from './ui.js';
+import { h, ventana, elegir, confirmar, avisar, ocupado, estado, entrada, campo, opciones, vaciar, prefs, boton, menu, sinGritar } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import * as almacen from './almacen.js';
@@ -46,11 +46,15 @@ alCambiar(() => { clearTimeout(esperaSolo); if (doc.sucio && seGuardaSolo()) esp
 
 export const cuandoSale = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\.(?=,)/, '');
 /* ───────── lista de supuestos (al entrar y en «Abrir») ───────── */
-/* Lo de su tarjeta del menú. Las preguntas se cuentan de verdad en cuanto «Pendiente» ha mirado todos los supuestos */
+/* Lo de su tarjeta del menú: el día en que salió y las preguntas, que se cuentan de verdad en cuanto «Pendiente» ha mirado todos los supuestos */
 function datosDe(x) {
-    const y = pendiente.de(x.ruta), n = y ? y.preguntas : +x.preguntas, d = /^\d{4}-\d\d-\d\d$/.test(x.publicado) && new Date(x.publicado + 'T12:00');
-    return [x.ref, n && n + (n === 1 ? ' pregunta' : ' preguntas'), d && 'publicado el ' + d.toLocaleDateString('es-ES', Object.assign({ day: 'numeric', month: 'short' }, d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }))].filter(Boolean).join(' · ');
+    const y = pendiente.de(x.ruta), n = y ? y.preguntas : +x.preguntas, d = /^\d{4}-\d\d-\d\d$/.test(x.publicado) && new Date(x.publicado + 'T12:00'), dia = d && d.toLocaleDateString('es-ES', Object.assign({ day: 'numeric', month: 'short' }, d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }));
+    return [h('span.menudo.dia', d && { title: 'Publicado el ' + dia }, dia || ''), h('span.menudo.cuantas', n ? n + (n === 1 ? ' pregunta' : ' preguntas') : '')];
 }
+/* Los exámenes, del más nuevo al más antiguo: si todos los del grupo llevan su fecha en el título */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fechaEn = t => { const m = /(\d{1,2}) de (\p{L}+) de (\d{4})/u.exec(t), k = m ? MESES.indexOf(m[2].toLowerCase()) : -1; return k < 0 ? 0 : +m[3] * 10000 + (k + 1) * 100 + +m[1]; };
+const porFecha = l => l.every(x => fechaEn(x.titulo)) ? l.slice().sort((a, b) => fechaEn(b.titulo) - fechaEn(a.titulo)) : l;
 /* Enseñarlo u ocultarlo en la portada de la web, sin pasar por «Menú de inicio» */
 /* El que está abierto: que no salga en el menú de la web, aunque se publique */
 export async function ocultarAbierto(si) {
@@ -60,29 +64,29 @@ async function ensenarEnLaWeb(x, si) {
     const r = await py.llamar('menu_ocultar', { archivo: x.archivo, oculto: !si }); await proyecto.recoger(r.cambios); x.oculto = !si; avisarDoc('estado');
     estado('«' + x.titulo + '» ' + (si ? 'saldrá' : 'dejará de salir') + ' en el menú de la web. ' + proyecto.comoSale());
 }
-export async function lista(alElegir, alBuscar) {
+/* dentro: el botón que busca eso mismo dentro de todos los supuestos (en la portada) */
+export async function lista(alElegir, alBuscar, dentro) {
     const [todos, borradores] = await Promise.all([py.llamar('supuestos'), almacen.todos('borradores')]);
     const sitio = h('div.supuestos'), conBorrador = new Set(borradores.map(b => b.clave)), nuevo = borradores.find(b => !b.ruta);
     const manda = !!proyecto.p.quien.propone, SITUACION = { pendiente: manda ? 'Sin enviar' : 'Sin publicar', subido: manda ? 'Enviados a revisión' : 'Para revisar', programado: 'Programados', mirar: 'Con algo que mirar' }, filtros = h('div.filtros', { role: 'group', 'aria-label': 'Ver solo' }); let ultima = '', solo = null;
     const esta = (x, k) => k === 'mirar' ? pendiente.cuantosDe(x.ruta) > 0 : proyecto.estadoDe(x.ruta) === k;
-    const fijar = x => { const l = prefs.leer('fijados', []), y = l.includes(x.ruta); prefs.poner('fijados', y ? l.filter(r => r !== x.ruta) : l.concat(x.ruta)); pintar(ultima); const b = sitio.querySelector('[data-fijar="' + x.ruta + '"]'); if (b) b.focus(); estado(y ? 'Ya no está fijado.' : 'Fijado arriba, en este navegador.'); };
-    const cambiarVista = async x => { try { await ensenarEnLaWeb(x, x.oculto); pintar(ultima); const b = sitio.querySelector('[data-ocultar="' + x.ruta + '"]'); if (b) b.focus(); } catch (e) { estado(e.message, 'mal'); } };
+    const aSuFila = x => { const b = sitio.querySelector('[data-mas="' + x.ruta + '"]'); if (b) b.focus(); };
+    const fijar = x => { const l = prefs.leer('fijados', []), y = l.includes(x.ruta); prefs.poner('fijados', y ? l.filter(r => r !== x.ruta) : l.concat(x.ruta)); pintar(ultima); aSuFila(x); estado(y ? 'Ya no está fijado.' : 'Fijado arriba, en este navegador.'); };
+    const cambiarVista = async x => { try { await ensenarEnLaWeb(x, x.oculto); pintar(ultima); aSuFila(x); } catch (e) { estado(e.message, 'mal'); } };
     const pintar = q => {
         ultima = q; const hay = Object.keys(SITUACION).filter(k => k === solo || todos.some(x => esta(x, k)));
         vaciar(filtros, hay.length > 0 && [boton('Todos', () => { solo = null; pintar(ultima); }, { clase: 'filtro-chip', 'aria-pressed': String(!solo) }), hay.map(k => boton(SITUACION[k] + ' (' + todos.filter(x => esta(x, k)).length + ')', () => { solo = solo === k ? null : k; pintar(ultima); }, { clase: 'filtro-chip', 'aria-pressed': String(solo === k) }))]); filtros.hidden = !hay.length;
         const t = q.trim().toLowerCase().split(/\s+/).filter(Boolean), vale = x => (!solo || esta(x, solo)) && t.every(p => (x.titulo + ' ' + x.ref + ' ' + x.desc + ' ' + x.archivo).toLowerCase().includes(p));
-        const grupos = new Map(), fijos = prefs.leer('fijados', []), entero = !t.length && !solo, delante = entero ? fijos.map(r => todos.find(x => x.ruta === r)).filter(Boolean) : [], hace = !entero || todos.length < 9 ? [] : prefs.leer('recientes', []).filter(r => !fijos.includes(r)).map(r => todos.find(x => x.ruta === r)).filter(Boolean); if (delante.length) grupos.set('Fijados', delante); if (hace.length) grupos.set('Abiertos hace poco', hace); todos.filter(vale).forEach(x => { if (!grupos.has(x.grupo)) grupos.set(x.grupo, []); grupos.get(x.grupo).push(x); });
-        vaciar(sitio, nuevo && !t.length && h('section', h('h3', 'Sin guardar'), h('button.tarjeta', { type: 'button', onclick: () => alElegir(null, nuevo) }, h('b', nuevo.datos.config.titulo || 'Supuesto nuevo'), h('span.menudo', 'Borrador del ' + cuando(nuevo.t)))),
-            [...grupos].map(([g, l]) => h('section', h('h3', g), l.map(x => {
-                const e = proyecto.estadoDe(x.ruta);
-                return h('div.con-fijar', h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: x.archivo, onclick: () => alElegir(x.ruta) }, h('b', x.titulo), h('span.menudo', datosDe(x)),
-                    h('span.chips', x.oculto && h('span.chip', 'oculto en el menú'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), e === 'programado' && h('span.chip.subido', 'sale el ' + cuandoSale(proyecto.programadoDe(x.ruta).cuando)), pendiente.etiquetas(x.ruta))),
-                    alBuscar && x.enMenu && boton(x.oculto ? 'Mostrar' : 'Ocultar', () => cambiarVista(x), { clase: 'ver-ocultar' + (x.oculto ? ' mostrar' : ''), 'data-ocultar': x.ruta, 'aria-label': (x.oculto ? 'Mostrar en la web «' : 'Ocultar en la web «') + x.titulo + '»', title: x.oculto ? 'Que salga en el menú de la web' : 'Que no salga en el menú de la web (se sigue abriendo con su enlace)' }),
-                    boton(fijos.includes(x.ruta) ? '★' : '☆', () => fijar(x), { clase: 'fijar', 'data-fijar': x.ruta, 'aria-pressed': String(fijos.includes(x.ruta)), 'aria-label': (fijos.includes(x.ruta) ? 'Quitar de arriba «' : 'Fijar arriba «') + x.titulo + '»', title: fijos.includes(x.ruta) ? 'Quitar de arriba' : 'Fijar arriba' }));
+        const grupos = new Map(), fijos = prefs.leer('fijados', []), entero = !t.length && !solo, delante = entero ? fijos.map(r => todos.find(x => x.ruta === r)).filter(Boolean) : [], hace = !entero || todos.length < 9 ? [] : prefs.leer('recientes', []).filter(r => !fijos.includes(r)).map(r => todos.find(x => x.ruta === r)).filter(Boolean); if (delante.length) grupos.set('Fijados', delante); if (hace.length) grupos.set('Abiertos hace poco', hace); todos.filter(vale).forEach(x => { if (!grupos.has(x.grupo)) grupos.set(x.grupo, []); grupos.get(x.grupo).push(x); }); const deQue = l => l.length + (l.length === 1 ? ' supuesto' : ' supuestos') + (l.some(x => x.oculto) ? ' · ' + l.filter(x => x.oculto).length + (l.filter(x => x.oculto).length === 1 ? ' oculto' : ' ocultos') : '');
+        vaciar(sitio, nuevo && !t.length && h('section', h('h3', 'Sin guardar'), h('div.con-fijar', h('button.tarjeta', { type: 'button', onclick: () => alElegir(null, nuevo) }, h('b', nuevo.datos.config.titulo || 'Supuesto nuevo'), h('span.menudo.borrador', 'Borrador del ' + cuando(nuevo.t))))),
+            [...grupos].map(([g, l]) => h('section', h('h3', g, h('small', deQue(l))), porFecha(l).map(x => {
+                const e = proyecto.estadoDe(x.ruta), fijo = fijos.includes(x.ruta), mas = boton('⋯', () => menu(mas, [alBuscar && x.enMenu && { texto: x.oculto ? 'Mostrar en la web' : 'Ocultar en la web', al: () => cambiarVista(x) }, { texto: fijo ? 'Quitar de arriba' : 'Fijar arriba', al: () => fijar(x) }]), { clase: 'mas-de', 'data-mas': x.ruta, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Más de «' + x.titulo + '»', title: 'Ocultarlo o fijarlo arriba' });
+                return h('div.con-fijar', { clase: x.oculto ? 'escondido' : '' }, h('button.tarjeta', { type: 'button', 'data-ruta': x.ruta, title: [x.titulo, x.ref, x.archivo].filter(Boolean).join('  ·  '), onclick: () => alElegir(x.ruta) }, h('b', sinGritar(x.titulo)), datosDe(x),
+                    h('span.chips', x.oculto && h('span.chip.quieto', { title: 'No sale en el menú de la web' }, 'oculto'), conBorrador.has(x.ruta) && h('span.chip.sucio', 'borrador sin guardar'), e === 'pendiente' && h('span.chip.pendiente', proyecto.p.quien.propone ? 'sin enviar' : 'sin publicar'), e === 'subido' && h('span.chip.subido', proyecto.p.quien.propone ? 'enviado a revisión' : 'para revisar'), e === 'programado' && h('span.chip.subido', 'sale el ' + cuandoSale(proyecto.programadoDe(x.ruta).cuando)), pendiente.etiquetas(x.ruta))), mas);
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
     pintar('');
-    return Object.assign(h('div.lista-supuestos', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador' }), filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
+    return Object.assign(h('div.lista-supuestos', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: dentro ? 'Buscar un supuesto, o una palabra dentro de todos…' : 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador', onkeydown: e => { if (e.key === 'Enter' && dentro && e.target.value.trim()) { e.preventDefault(); dentro.click(); } } }), dentro, filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
 }
 export async function ventanaAbrir() {
     if (!await soltar()) return;

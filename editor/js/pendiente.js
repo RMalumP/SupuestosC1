@@ -22,8 +22,8 @@ export const alMirar = fn => { oyentes.clear(); oyentes.add(fn); };          // 
 export const de = ruta => (todo && todo[ruta]) || null;
 export const cuantosDe = ruta => { const x = de(ruta); return x ? TAREAS.reduce((s, k) => s + x[k].length, 0) : 0; };
 export const total = () => todo ? Object.keys(todo).reduce((s, r) => s + cuantosDe(r), 0) : 0;
-/* Las etiquetas de su tarjeta en la portada */
-export const etiquetas = ruta => { const x = de(ruta); return x ? Object.keys(TIPOS).filter(k => x[k].length).map(k => h('span.chip', { clase: TIPOS[k][3] }, cuantos(k, x[k].length))) : []; };
+/* Las etiquetas de su fila en la portada. En color, solo lo que hay que mirar; la fecha que falta, en gris, y «se aprueba sin leer» sale aquí, en su filtro */
+export const etiquetas = ruta => { const x = de(ruta); return x ? TAREAS.filter(k => x[k].length).map(k => k === 'sinFecha' ? h('span.chip.quieto', { title: 'No dice a qué fecha está la legislación' }, 'sin fecha') : h('span.chip', { clase: TIPOS[k][3] }, cuantos(k, x[k].length))) : []; };
 
 async function todasLasNotas(nombres) {
     try { const r = await api.todasLasNotas(); if (r.supuestos) return r.supuestos; } catch (e) { /* un servidor de antes: solo las de este navegador */ }
