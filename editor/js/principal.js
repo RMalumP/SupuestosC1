@@ -16,6 +16,7 @@ import * as enunciados from './apartado-enunciados.js';
 import * as preguntas from './apartado-preguntas.js';
 import * as ajustes from './apartado-ajustes.js';
 import { comprobar } from './comprobar.js';
+import { otraLey } from './citas.js';
 import * as normas from './normas.js';
 import * as util from './herramientas.js';
 import { bajarCompleto, importarCompleto } from './ida-y-vuelta.js';
@@ -142,7 +143,7 @@ function montar() {
     const titulo = h('b.cab-titulo'), como = h('span.cab-estado'), rama = h('span.chip.rama'), oculto = h('span.chip', { title: 'No sale en el menú de la web. Se cambia en Menú → «Oculto en la web»' }, 'oculto en la web');
     const bVolver = boton(['‹', h('span', ' Supuestos')], volver, { clase: 'cab-volver', 'aria-label': 'Volver a los supuestos' }), bGuardar = boton('Guardar', () => archivo.guardar(), { clase: 'guardar', title: 'Ctrl+S' }), bVer = boton('Vista previa', vista.ver, { clase: 'ver solo-ancho', title: 'Cómo queda en la web  ·  F6' }), bPublicar = boton('Publicar', publicar, { clase: 'publicar' }), bOtra = boton('▾', elegirYPublicar, { clase: 'publicar-mas solo-ancho', title: 'Elegir archivos, dejarlo para revisar o ponerle hora', 'aria-label': 'Publicar de otra forma' });
     const bDes = boton('↶', () => deshacer(), { clase: 'b-icono solo-ancho', title: 'Deshacer  ·  Ctrl+Z', 'aria-label': 'Deshacer' }), bRe = boton('↷', () => deshacer(true), { clase: 'b-icono solo-ancho', title: 'Rehacer  ·  Ctrl+Y', 'aria-label': 'Rehacer' });
-    const bAvisos = boton('', () => comprobar(sitioDe), { clase: 'b-avisos', title: 'Lo que hay que mirar' }), bMenu = conMenu(['Menú', h('span.solo-ancho', ' ▾')], () => (MOVIL.matches && doc.datos ? [{ texto: 'Rehacer', apagado: !puede().rehacer, al: () => deshacer(true) }, '-'] : []).concat(filasMenu()), { clase: 'b-menu', 'aria-label': 'Menú' });
+    const bAvisos = boton('', () => comprobar({ sitioDe, irAPregunta, aNormas }), { clase: 'b-avisos', title: 'Lo que hay que mirar' }), bMenu = conMenu(['Menú', h('span.solo-ancho', ' ▾')], () => (MOVIL.matches && doc.datos ? [{ texto: 'Rehacer', apagado: !puede().rehacer, al: () => deshacer(true) }, '-'] : []).concat(filasMenu()), { clase: 'b-menu', 'aria-label': 'Menú' });
     const rotulos = {}, nav = h('nav.apartados', { role: 'tablist', 'aria-label': 'Partes del supuesto' }, APARTADOS.map(([k, t]) => boton([h('span', t), rotulos[k] = h('small')], () => irA(k), { role: 'tab', id: 'tab-' + k, 'data-k': k, 'aria-controls': 'cuerpo' })));
     izquierda = h('div.izquierda'); cuerpo = h('main', { id: 'cuerpo' }); aviso = h('div.aviso-cambio', { role: 'status', hidden: true });
     /* en el móvil, elegir algo de la lista enseña su ficha */
@@ -196,11 +197,8 @@ function irASitio(r) {
     examen.irA(r[0] === 'bloques' ? r[1] : undefined); irA('examen');
 }
 async function irAOtro(ruta, sitio) { if (doc.ruta !== ruta && !await archivo.abrir(ruta)) return false; irASitio(sitio); return true; }
-/* Dónde se arregla cada aviso. «otra»: lo que se puede hacer sin ir allí */
+/* Dónde se arregla cada aviso */
 function sitioDe(x) {
-    const s = dondeEsta(x); return /\(pestaña 7\)/.test(x.original) ? Object.assign(s || {}, { otra: { texto: 'Añadir a Normas', al: () => aNormas(x.original) } }) : s;
-}
-function dondeEsta(x) {
     if (x.pregunta !== null) return { texto: 'Ir a la pregunta ' + (x.pregunta + 1), al: () => irAPregunta(x.pregunta) };
     const d = doc.datos, e = d.enunciados.findIndex(y => new RegExp('nunciado «?' + y.id + '\\b').test(x.original)), b = d.bloques.findIndex(y => x.original.includes('«' + y.titulo + '»') || x.original.includes('«' + y.id + '»'));
     if (e >= 0) return { texto: 'Ir al enunciado', al: () => irASitio(['enunciados', e]) }; if (/^Envío/.test(x.original)) return { texto: 'Ir a Ajustes', al: () => { ajustes.irA('envio'); aFicha(); irA('ajustes'); } };
@@ -211,7 +209,7 @@ const aNormas = t => normas.enVentana((/la cita «([^»]*)/.exec(t) || ['', ''])
 const ayuda = () => util.ayuda(doc.datos ? apartado : undefined);
 preguntas.conectar({
     aFicha, aEnunciado: i => irASitio(['enunciados', i]), aBloque: i => irASitio(['bloques', i]), aNormas, impugnaciones: clave => impugnaciones(irAPregunta, clave),
-    importar: () => util.importar(aPreguntas), exportar: util.exportar, plantilla: () => util.dePlantilla(aPreguntas), copiar: () => util.copiarDe(aPreguntas), banco: () => banco(aPreguntas)
+    otraLey: x => otraLey(x.cita, () => aNormas(x.original)), importar: () => util.importar(aPreguntas), exportar: util.exportar, plantilla: () => util.dePlantilla(aPreguntas), copiar: () => util.copiarDe(aPreguntas), banco: () => banco(aPreguntas)
 });
 
 /* ───────── dibujar ───────── */
@@ -242,6 +240,7 @@ async function repintar() {
 alCambiar(que => {
     if (!cuerpo) return;
     if (que === 'todo') { repintar(); if (doc.datos) { repaso.pronto(clavePintada && repaso.repaso.listo ? 150 : 0); if (!vista.alDia(doc.vuelta)) vista.refrescar(); } return; }
+    if (que === 'buenos') { if (doc.datos) repaso.pronto(0); return; }
     if (que === 'señales') { if (apartado === 'preguntas' && doc.datos) { if (senales.filtro(doc.sel.filtro)) repaso.pronto(0); preguntas.trasSenales(); } return; }
     cab(); if (que === 'campo') { repaso.pronto(); vista.alDia(doc.vuelta); vista.refrescar(); }
 });

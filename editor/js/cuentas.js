@@ -6,6 +6,7 @@ import { doc, avisar as avisarDoc } from './documento.js';
 import * as proyecto from './proyecto.js';
 import { traer, cambiarA, nombreDe, soltar, abrir } from './archivo.js';
 import { nombre as nombreArchivo } from './publicar.js';
+import { avisarAlSalir } from './salida.js';
 import { actividad, queCambia as listaDeCambios } from './actividad.js';
 
 const MINIMO = 10, dia = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -105,7 +106,7 @@ export async function editores(ir) {
                 await ocupado('Pasando a la web…', async () => {
                     for (const f of r.filas.filter(x => rutas.includes(x.ruta))) (f.graves || []).forEach(g => graves.push(nombreDe(f.ruta) + ': ' + g));
                     if (graves.length) throw new Error('Hay errores graves; ábrelo en el editor y arréglalos antes. ' + graves.slice(0, 5).join('  ·  '));
-                    const x = await proyecto.pasarALaWeb(r, rutas); w.cerrar(true); estado('Pasado a la web' + (x.version ? ' (versión ' + x.version.despues + ')' : '') + '. Se ve en uno o dos minutos.');
+                    const x = await proyecto.pasarALaWeb(r, rutas); w.cerrar(true); estado('Pasado a la web' + (x.version ? ' (versión ' + x.version.despues + ')' : '') + '. Se ve en uno o dos minutos.'); avisarAlSalir(x.version && x.version.despues, 'Ya se ve en la web.');
                 });
                 if (proyecto.p.rama === proyecto.p.principal || proyecto.p.rama === rama) await traer(proyecto.p.principal); pintarRamas(); if (!doc.datos) avisarDoc('todo');
             }) }]

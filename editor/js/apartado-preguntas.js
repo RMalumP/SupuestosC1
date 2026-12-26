@@ -14,6 +14,7 @@ import { fichaArticulo } from './boe.js';
 import { doc, nombreEnunciado, def, tocar, operar, avisar, preguntaActual, tipoDe, limpiar } from './documento.js';
 import { sePuede, cajaRespuesta } from './respuestas.js';
 import { opcionesDeTema, numeroDeTema } from './temas.js';
+import { botonesDe } from './citas.js';
 
 let ley = null;      // el artículo que se está leyendo: {k: su pregunta, cita}
 let varias = false, verEntero = false, verDatos = prefs.leer('verDatos', false), verHechos = false, esperaBoe, esperaBuscar, alCargar = null, ganchos = {};      // ganchos: lo que se pinta fuera de aquí (principal.js)
@@ -137,7 +138,10 @@ export function pintar() {
 
     /* ── avisos, impugnaciones y nota de esta pregunta ── */
     const problemas = h('div.problemas', { role: 'status' }), avisosDe = h('div'), aciertos = h('p.menudo.aciertos', { hidden: true });
-    pintarProblemas = () => { const l = repaso.problemas[String(i)] || []; vaciar(problemas, l.map(x => h('p.' + x.nivel, (x.nivel === 'error' ? '✗ ' : '! ') + x.texto.replace(/^Pregunta \d+: /, t => '').replace(/^./, c => c.toUpperCase()), /\(pestaña 7\)/.test(x.original) && boton('Añadir a Normas', () => ganchos.aNormas(x.original), { clase: 'enlace' })))); problemas.hidden = !l.length; };
+    pintarProblemas = () => {
+        const l = repaso.problemas[String(i)] || [], citas = l.filter(x => x.cita), bien = (xs, t) => boton(t || 'Está bien así', () => senales.darAvisos(xs.map(x => x.clave)), { clase: 'enlace', title: 'No vuelve a avisar de esto a ningún editor, mientras no cambie la pregunta' });
+        vaciar(problemas, l.map(x => h('p.' + x.nivel, (x.nivel === 'error' ? '✗ ' : '! ') + x.texto.replace(/^Pregunta \d+: /, '').replace(/^./, c => c.toUpperCase()), ' ', x.cita && botonesDe(x.cita, () => ganchos.otraLey(x), () => ganchos.aNormas(x.original)), x.clave && !(x.cita && citas.length > 1) && bien([x]))), citas.length > 1 && h('p', bien(citas, 'Están bien así, sin enlace'))); problemas.hidden = !l.length;
+    };
     pintarSenales = () => {
         const x = senales.notaDe(p), l = senales.impugnacionesDe(p), ac = senales.aciertosDe(p), mias = senales.etiquetasDe(p);
         vaciar(aciertos, ac && ['La acierta el ', h('b.acierto.' + ac.nivel, ac.pc + ' %'), ' de ' + ac.n + ' exámenes.']); aciertos.hidden = !ac;

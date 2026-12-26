@@ -14,14 +14,16 @@
     var limpia = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
     // «sin_marcas» de Py/normas_enlaces.py: una cita con la numeración de la LGSS de 1994 cuenta como la del artículo de hoy
     var deHoy = function (_, n) { return 'artículo' + (n.indexOf('-') < 0 ? '' : 's') + ' ' + n.replace(/-/g, ' y ') + ' LGSS'; };
+    // y una enlazada desde «Avisos» («art. 13)», sin decir la ley) la lleva en la marca: su código vale como apodo
+    var DE_LEY = /<span class="ley-(BOE-A-\d{4}-\d+)">([\s\S]*?)<\/span>/g;
     function buscador(normas) {
-        var boe = {};
-        (normas || []).forEach(function (n) { (n.siglas || []).forEach(function (s) { if (s && n.boe) boe[s] = n.boe; }); });
+        var boe = {}, nombre = {};
+        (normas || []).forEach(function (n) { (n.siglas || []).forEach(function (s) { if (s && n.boe) { boe[s] = boe[n.boe] = n.boe; nombre[n.boe] = nombre[n.boe] || s; } }); });
         var siglas = Object.keys(boe).sort(function (a, b) { return b.length - a.length; }).map(limpia).join('|');
         var patron = siglas && new RegExp('(^|[^' + L + '])[Aa]rt(ículos?|s?\\.?)?\\.?\\s*(\\d(?:(?!(?<![' + L + '])art)[^;:]){0,45}?)(?<![' + L + '])(' + siglas + ')(?![' + L + '])', 'g');
         var articulo = new RegExp('(?:^|(,|(?<![' + L + '])(?:y|e|o|al?)(?![' + L + ']))\\s*)(\\d+)((?![' + L + '])' + SUFIJO + ')((?:\\.\\d+(?!\\d*\\/)|\\.?[a-zñ]\\)|\\.[a-zñ](?![' + L + ']))*)', 'gi');
         return function (texto) {
-            var res = [], vistos = {}, m, x, t = String(texto || '').replace(/<span class="lgss-(\d+(?:-\d+)*)">[\s\S]*?<\/span>/g, deHoy).replace(/<[^>]+>/g, '');
+            var res = [], vistos = {}, m, x, t = String(texto || '').replace(/<span class="lgss-(\d+(?:-\d+)*)">[\s\S]*?<\/span>/g, deHoy).replace(DE_LEY, '$2 $1').replace(/<[^>]+>/g, '');
             if (!patron) return res;
             patron.lastIndex = 0;
             while ((m = patron.exec(t))) {
@@ -31,7 +33,7 @@
                     if (k++ && !(varios && x[1])) break;      // «art. 41.1 y 2»: el 2 es un apartado
                     var suf = x[3].trim().toLowerCase(), n = x[2] + (suf ? ' ' + suf : ''), clave = boe[m[4]] + '#' + n;
                     if (vistos[clave]) continue;
-                    vistos[clave] = 1; res.push({ norma: boe[m[4]], sigla: m[4], n: n });
+                    vistos[clave] = 1; res.push({ norma: boe[m[4]], sigla: nombre[m[4]] || m[4], n: n });
                 }
             }
             return res;

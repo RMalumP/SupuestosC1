@@ -35,6 +35,7 @@ import normas_enlaces
 import novedades_datos
 import operaciones
 import publicar
+import respuestas_datos
 import revision
 import texto_formato as tf
 
@@ -268,29 +269,62 @@ def citas_boe(texto):
 
 
 # ── listas y cambios de estructura ──────────────────────────────────
-def _hallazgos(lista):
-    return [{"nivel": h.nivel, "pregunta": h.pregunta, "texto": h.texto} for h in lista]
+def _revisar(datos, buenas=(), parecidas=False):
+    """→ (los hallazgos, lo mismo para la página, las claves de los que ya no salen). De los avisos se dice además:
+      clave   con qué se apunta «Está bien así». Los de `buenas` ya no salen. No cambia al corregir una coma o una tilde de la pregunta
+      cita    de una cita que no se enlazará, lo que se puede hacer con ella: herr.citas_por_enlazar. Las del mismo grupo en la misma
+              pregunta tienen la misma clave
+      otra    en una pregunta parecida, el número de la otra desde 0"""
+    normas, preguntas, stem = _normas(), datos["preguntas"], Path(_abierto["ruta"] or "").stem
+    lista = revision.revisar(datos, normas=normas, parecidas=parecidas, carpeta=RAIZ / "supuestos", citadas=_citadas())
+    citas, letras = {}, lambda n: respuestas_datos.letras(preguntas[n].get("q"))   # noqa: E731
+    for x in herr.citas_por_enlazar(datos, normas) if any(h.corto == "cita sin norma" for h in lista) else []:
+        citas.setdefault((x["n"], x["cita"][:50]), []).append(x)
+    res, juntas = [], {}
+    for h in lista:
+        x = {"nivel": h.nivel, "pregunta": h.pregunta, "texto": h.texto}
+        res.append(x)
+        if h.nivel == "error":
+            continue
+        suya, otra = re.search(r"la cita «(.*)» no lleva ninguna norma", h.texto), re.fullmatch(r"parecida a la (\d+)", h.corto)
+        sobre = [stem, h.corto or h.texto] + ([] if h.pregunta is None else [letras(h.pregunta)])
+        if suya and citas.get((h.pregunta, suya[1])):
+            x["cita"] = citas[(h.pregunta, suya[1])].pop(0)
+            sobre.append(x["cita"]["grupo"])
+            juntas.setdefault((h.pregunta, x["cita"]["grupo"]), []).append(suya[1])
+        elif otra:
+            x["otra"] = int(otra[1]) - 1
+            sobre[1:] = ["parecidas"] + sorted([letras(h.pregunta), letras(x["otra"])])
+        elif h.pregunta is not None:
+            sobre.append(re.sub(r"^Pregunta \d+", "", h.texto))
+        x["clave"] = sobre
+    for x in res:
+        if "clave" in x:
+            suyas = juntas.get((x["pregunta"], x["cita"]["grupo"])) if "cita" in x else None
+            x["clave"] = "aviso:" + respuestas_datos.huella("|".join(x["clave"] + (suyas or [])))
+    quedan = [i for i, x in enumerate(res) if x.get("clave") not in buenas]
+    return [lista[i] for i in quedan], [res[i] for i in quedan], sorted({x["clave"] for x in res if x.get("clave") in buenas})
 
 
 @publica
-def lista_preguntas(datos, filtro="Todas", texto=""):
+def lista_preguntas(datos, filtro="Todas", texto="", buenas=()):
     """Las filas de la lista de preguntas y todo lo que hay que mirar en el supuesto.
 
     Se pide cada vez que se para de escribir: aquí no se buscan preguntas parecidas entre sí, que
     es lento (eso lo hace «comprobar»)."""
     _entrada(datos)
-    hallazgos = revision.revisar(datos, normas=_normas(), carpeta=RAIZ / "supuestos", citadas=_citadas())
+    hallazgos, para_ver, _callados = _revisar(datos, buenas)
     filtros = operaciones.opciones_de_filtro(datos)
     if filtro not in filtros:
         filtro = "Todas"
     visibles = set(operaciones.filtrar(datos, filtro, texto, hallazgos))
     problemas = {}
-    for h in hallazgos:
-        if h.pregunta is not None:
-            problemas.setdefault(str(h.pregunta), []).append({"nivel": h.nivel, "texto": h.texto})
+    for x in para_ver:
+        if x["pregunta"] is not None:
+            problemas.setdefault(str(x["pregunta"]), []).append(x)
     return {"filas": [f for f in operaciones.filas(datos, hallazgos) if f["n"] in visibles],
             "filtros": filtros, "filtro": filtro, "total": len(datos["preguntas"]), "problemas": problemas,
-            "hallazgos": _hallazgos(hallazgos)}
+            "hallazgos": para_ver}
 
 
 @publica
@@ -312,13 +346,13 @@ def sugerir_hechos(datos, i):
 
 # ── comprobar y ver ─────────────────────────────────────────────────
 @publica
-def comprobar(datos):
+def comprobar(datos, buenas=()):
     _entrada(datos)
     estructura.ajustar(datos)
-    hallazgos = revision.revisar(datos, normas=_normas(), parecidas=True, carpeta=RAIZ / "supuestos", citadas=_citadas())
+    hallazgos, para_ver, callados = _revisar(datos, buenas, parecidas=True)
     errores, avisos = revision.errores(hallazgos), revision.avisos(hallazgos)
     return {"texto": informe.texto(datos, errores, avisos), "errores": len(errores), "avisos": len(avisos),
-            "hallazgos": _hallazgos(hallazgos)}
+            "hallazgos": para_ver, "callados": callados}
 
 
 @publica

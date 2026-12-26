@@ -107,6 +107,16 @@ export async function recoger(cambios) {
     }
     await retirar(iguales).catch(() => {});                                // sin conexión: se retirará al enviar o al descartar
 }
+/* Un cambio que toca varios supuestos de una vez, sin abrirlos. volver(): los deja como estaban, menos los que se hayan cambiado
+   después, que se devuelven en una lista */
+export async function enVarios(nombre, args) {
+    const antes = new Map(p.locales), r = await py.llamar(nombre, args); await recoger(r.cambios);
+    return Object.assign(r, { volver: async () => {
+        const rutas = Object.keys(r.cambios), tocadas = rutas.filter(x => huellaAqui(x) !== r.cambios[x]), l = rutas.filter(x => !tocadas.includes(x));
+        for (const x of l) if (antes.has(x)) { p.locales.set(x, antes.get(x)); await almacen.poner('locales', antes.get(x)); } else await olvidar(x);
+        await llevar(l); return tocadas;
+    } });
+}
 /* Tira lo guardado aquí de unos archivos y vuelve a lo que hay en GitHub */
 export async function descartar(rutas) { await retirar(rutas); for (const r of rutas) await olvidar(r); await llevar(rutas); }
 /* Lo mismo con un supuesto entero: la página, sus imágenes y su tarjeta del menú */
@@ -237,10 +247,11 @@ export async function volverAtras({ antes, commit, rama, version }) {
     if (a.commit !== commit) throw new Error('Alguien ha publicado después. Para no pisar lo suyo, vuelve atrás desde «Versiones anteriores».');
     const cambios = rutas.map(r => antes[r] ? { ruta: r, sha: antes[r] } : { ruta: r, borrar: true }), mios = [];
     for (const r of rutas) { const sha = (a.archivos[r] || [null])[0]; mios.push({ ruta: r, sha, base: antes[r], bytes: sha ? await bajar(sha) : null, subido: {}, t: Date.now() }); }
-    if (version) cambios.push({ ruta: VERSION, texto: (await siguienteVersion([a.archivos])).texto });
+    const v = version ? await siguienteVersion([a.archivos]) : null; if (v) cambios.push({ ruta: VERSION, texto: v.texto });
     await api.subir({ rama, padre: a.commit, mensaje: 'Vuelvo a la versión anterior', cambios });
     for (const x of mios) { p.locales.set(x.ruta, x); await almacen.poner('locales', x); }
     if (rama === p.rama) await actualizar(p.rama);
+    return v && v.despues;
 }
 
 /* ───────── pasar a la web lo de una rama o lo que ha mandado un editor (solo la maestra) ─────────

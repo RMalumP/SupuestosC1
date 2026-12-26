@@ -22,7 +22,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         if (!await p.isDisabled('.publicar')) return 'se puede publicar sin haber cambiado nada'; let n = 0; const toca = async s => { await p.click(s); n++; };
         await toca('[data-ruta="' + S1 + '"]'); await p.waitForSelector('.derecha'); if (!/Preguntas/.test(await p.textContent('.barra-movil .abrir-lado')) || !/1 de \d+/.test(await p.textContent('.barra-movil .abrir-lado small'))) return 'el botón de abajo no dice dónde está';
         await toca('.barra-movil .abrir-lado'); await toca('.fila-lista[data-n="4"]'); await enPregunta(p, 5); await toca('.derecha .escribir >> nth=0'); await p.keyboard.type('ERRATA '); await p.waitForFunction(() => /\(1\)/.test(document.querySelector('.publicar').textContent), null, { timeout: 15000 });
-        await toca('.publicar'); await p.waitForSelector('#noticia >> text=Se ve en la web'); if (await p.$('dialog[open]')) return 'sale una ventana';
+        await toca('.publicar'); await p.waitForSelector('#noticia >> text=Saliendo en la web'); if (await p.$('dialog[open]')) return 'sale una ventana';
         return n === 5 && S(S1).preguntas[4].q.includes('ERRATA') || n;
     });
     await probar('volver atrás: la web queda como estaba y el cambio no se pierde', async () => {
@@ -64,7 +64,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         for (const t of ['Consejo', 'Pregunta', 'Motivación', 'Respuestas']) { await pg.click('.indice >> text=' + t); await pg.waitForTimeout(200); l.push(await en(), await dentro()); } return l.join() === 'tip,true,q,true,law,true,a0,true' || l;
     });
     await probar('un aviso lleva a su pregunta', async () => {
-        await pg.evaluate(async () => { const { doc, tocar } = await import('/editor/js/documento.js'); doc.datos.preguntas[8].law = 'Art. 5 de la Ley Inventada.'; tocar(); });      // el supuesto ya no trae ninguno
+        await pg.evaluate(async () => { const { doc, tocar } = await import('/editor/js/documento.js'); doc.datos.preguntas[8].law = ''; tocar(); });      // el supuesto ya no trae ninguno
         await pg.click('.b-avisos'); const f = pg.locator('dialog .hallazgo:has-text("Ir a la pregunta")').last(), n = +/Ir a la pregunta (\d+)/.exec(await f.textContent())[1]; await f.click(); await enPregunta(pg, n); return !await pg.$('dialog[open]') && n > 1 || n;
     });
     await probar('lo del bloque y el enunciado, en una línea; se cambia con «Cambiar»', async () => {
@@ -124,7 +124,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await abrir(y, 'supuesto_3'); v.push(await y.isVisible(chip)); await a.menu(y, 'Oculto en la web'); await y.waitForSelector(chip); await a.titulo(y, 'El tres a escondidas'); await y.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 });
         await y.click('.publicar'); await y.waitForSelector('#noticia >> text=Está oculto'); v.push(/"oculto": true/.test(linea()), /a escondidas/.test(linea()), datosDe(z.gh.leer(z.gh.o.principal, 'supuestos/supuesto_3.html').toString()).config.titulo);
         await a.titulo(y, 'El tres nuevo'); await y.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 }); await y.click('.publicar-mas'); const c = y.locator('dialog[open] label:has-text("Dejarlo oculto") input'); await c.waitFor(); v.push(await c.isChecked()); await c.click(); await y.waitForSelector(chip, { state: 'hidden' });
-        await y.waitForFunction(() => { const b = document.querySelector('dialog[open] .v-pie .principal'); return b && !b.disabled; }); await y.check('dialog[open] label:has-text("Que salga en la web") input'); await y.waitForFunction(() => !document.querySelector('dialog[open] .v-pie .principal').disabled); await y.click('dialog[open] .v-pie .principal'); await y.waitForSelector('#noticia >> text=Se ve en la web'); v.push(/oculto/.test(linea())); await y.click('.cab-volver');
+        await y.waitForFunction(() => { const b = document.querySelector('dialog[open] .v-pie .principal'); return b && !b.disabled; }); await y.check('dialog[open] label:has-text("Que salga en la web") input'); await y.waitForFunction(() => !document.querySelector('dialog[open] .v-pie .principal').disabled); await y.click('dialog[open] .v-pie .principal'); await y.waitForSelector('#noticia >> text=Saliendo en la web'); v.push(/oculto/.test(linea())); await y.click('.cab-volver');
         return v.join() === 'false,true,true,El tres a escondidas,true,false' || v;
     });
     await probar('«Pendiente» lo junta todo y lleva a la pregunta', async () => { await y.waitForSelector('.util:has-text("Pendiente") .cifra-util >> text="2"', { timeout: 20000 }); await y.click('.util >> text=Pendiente'); if (await y.locator('.p-fila').count() !== 2) return await y.textContent('.pendiente'); await y.click('.p-fila >> text=/marcan/'); await enPregunta(y, 3); await y.waitForSelector('.problemas.dudosa >> text=/9 marcan la ' + 'ABCDEFG'[mala] + '/'); });

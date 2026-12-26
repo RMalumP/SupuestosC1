@@ -134,6 +134,8 @@ function claveCache(req) {
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || !req.url.startsWith("http")) return;
+  // Lo que se pide sin caché es para saber qué hay ahora en la web: así ve el editor si ya ha salido lo publicado.
+  if (req.cache === "no-store") return;
   const propio = new URL(req.url).origin === self.location.origin;
   // El editor (y el Python que usa) no se guarda: va siempre con lo último publicado.
   if (propio && /^(editor|Py)(\/|$)/.test(req.url.slice(self.registration.scope.length))) return;

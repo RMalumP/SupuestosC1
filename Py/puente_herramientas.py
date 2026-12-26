@@ -41,7 +41,7 @@ import simulacro
 import sincronizar_local as sl
 import temas_datos
 import titulos_datos
-from puente_web import RAIZ, _abierto, _citadas, _con_cambios, _en_blanco, _en_proyecto, _entrada, _menu, _normas, _plantilla, foto, huella, publica
+from puente_web import RAIZ, _abierto, _alta_en_menu, _citadas, _con_cambios, _en_blanco, _en_proyecto, _entrada, _ficha_anterior, _menu, _normas, _plantilla, foto, huella, publica
 
 WORD = RAIZ / "nuevas" / "importar.docx"      # aquí deja la página el Word elegido
 _leidos = {}                                  # ruta → (huella, datos): no releer lo que no ha cambiado
@@ -52,6 +52,18 @@ def _leer(ruta):
     if _leidos.get(ruta, ("",))[0] != h:
         _leidos[ruta] = (h, dh.leer_html(ruta)[0])
     return _leidos[ruta][1]
+
+
+def _reescribir(ruta, datos):
+    """Guarda un supuesto que no es el abierto. Ni su página ni sus imágenes cambian; su tarjeta del menú se pone al día."""
+    destino = _en_proyecto(ruta)
+    _viejos, modo, html = dh.leer_html(destino)
+    ficha = _ficha_anterior(destino)
+    dh.escribir_html(destino, html, datos, modo, copia=False)
+    try:
+        _alta_en_menu(destino.stem, datos, None, ficha)
+    except (OSError, ValueError):
+        pass                                      # sin menú que se pueda leer, lo dirá su guardado
 
 
 def _todos(menos=None):
@@ -131,6 +143,15 @@ def corregir_estilo(datos, solo=None):
     if not n:
         raise estructura.NoSePuede("No hay nada que corregir.")
     return {"cuantas": n, "mensaje": "%d %s. Se puede deshacer." % (n, "texto corregido" if n == 1 else "textos corregidos")}
+
+
+@operacion
+def enlazar_citas(datos, cuales):
+    """Enlaza al BOE citas que no dicen de qué ley son: [[pregunta, su sitio, código de la ley]]. El texto no cambia."""
+    n = herr.enlazar_citas(datos, cuales, _normas())
+    if not n:
+        raise estructura.NoSePuede("La motivación ha cambiado: vuelve a abrir «Avisos».")
+    return {"cuantas": n, "mensaje": "%s al BOE. El texto no cambia, y se puede deshacer." % ("Cita enlazada" if n == 1 else "%d citas enlazadas" % n)}
 
 
 # Una respuesta que habla de las demás, o una motivación que las nombra por su letra: esas no se pueden mover
@@ -906,7 +927,7 @@ _AL_DIA = re.compile(r"\ba (\d{1,2})(?:\.?º)? de (" + "|".join(_MESES) + r")(?:
 
 def _citados(texto, normas):
     """Los artículos que cita un texto: [{norma, sigla, n: «305 bis», apartado: «2», cita}], sin repetir."""
-    reglas = {s: n["boe"] for n in normas for s in n.get("siglas", []) if s and n.get("boe")}
+    reglas, nombre = normas_enlaces.apodos(normas)
     if not reglas:
         return []
     siglas = "|".join(re.escape(s) for s in sorted(reglas, key=len, reverse=True))
@@ -922,7 +943,8 @@ def _citados(texto, normas):
             if clave not in vistos:
                 vistos.add(clave)
                 ap = (re.match(r"\.(\d+)", x["apartado"]) or ["", ""])[1]
-                res.append({"norma": clave[0], "sigla": m[3], "n": n, "apartado": ap, "cita": "art. %s %s" % (n, m[3])})
+                sigla = nombre.get(m[3], m[3])                    # en las enlazadas desde «Avisos», m[3] es el código
+                res.append({"norma": clave[0], "sigla": sigla, "n": n, "apartado": ap, "cita": "art. %s %s" % (n, sigla)})
     return res
 
 
@@ -950,15 +972,10 @@ def _clave_web(f, p):
     return f.stem + ":" + respuestas_datos.huella(re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", p.get("q") or "")).strip())
 
 
-def _letras(q):
-    """Las letras y los números de una pregunta: «letras» de js/app-cambios.js."""
-    return re.sub(r"[\W_]", "", unicodedata.normalize("NFD", re.sub(r"<[^>]*>", " ", q or ""))).lower()
-
-
 def _claves_revisada(f, p):
     """Con qué clave se anota que sigue bien aunque haya cambiado la ley: la de sus letras y sus números, para que corregir una
     coma, una tilde o una mayúscula no la vuelva a dejar pendiente. Detrás, la de antes, que se sigue respetando."""
-    return [f.stem + ":" + respuestas_datos.huella(_letras(p.get("q"))), _clave_web(f, p)]
+    return [f.stem + ":" + respuestas_datos.huella(respuestas_datos.letras(p.get("q"))), _clave_web(f, p)]
 
 
 def _clave_vieja(f, p):
@@ -1013,11 +1030,51 @@ def normas_citadas():
 _ETIQUETA = re.compile(r"(?<!\S)#([\w-]{2,30})")          # las etiquetas propias van en la nota: «Mirar el plazo #difícil»
 
 
+def _fecha_del_examen(cfg):
+    """La que dice el título o el ámbito de un examen («26 de octubre de 2025»), AAAA-MM-DD, o "" si no la dice."""
+    for k in ("titulo", "ambito"):
+        l = [f for f, con_dia, _dicha, _i in _fechas_en(cfg.get(k) or "")[0] if con_dia]
+        if l:
+            return l[0].isoformat()
+    return ""
+
+
+def _con_fecha(ambito, fecha):
+    """El ámbito con «Legislación a 26 de octubre de 2025» (fecha: AAAA-MM-DD) al final. Si ya la dice, se cambia por esa.
+    La misma fecha escrita con números, que es la del examen, sobra: ya la dice el título."""
+    dia = date.fromisoformat(fecha)
+    larga, ambito = "%d de %s de %d" % (dia.day, _MESES[dia.month - 1], dia.year), (ambito or "").strip()
+    if _AL_DIA.search(ambito):
+        return _AL_DIA.sub("a " + larga, ambito, count=1)
+    partes = [x for x in re.split(r"\s*·\s*", ambito) if x and x != dia.strftime("%d/%m/%Y")]
+    return " · ".join(partes + ["Legislación a " + larga])
+
+
+@operacion
+def poner_fecha(datos, fecha):
+    """A qué fecha está la legislación del supuesto abierto."""
+    datos["config"]["ambito"] = _con_fecha(datos["config"].get("ambito"), fecha)
+    return {}
+
+
+@publica
+def fechas_poner(fechas):
+    """Lo mismo en supuestos guardados: {ruta: AAAA-MM-DD}. Si alguna fecha no vale, no se toca ninguno."""
+    antes, leidos = foto(), []
+    for ruta, fecha in fechas.items():
+        d = dh.leer_html(_en_proyecto(ruta))[0]
+        poner_fecha(d, fecha)
+        leidos.append((ruta, d))
+    for ruta, d in leidos:
+        _reescribir(ruta, d)
+    return _con_cambios(antes, {})
+
+
 def _por_la_ley(f, d, normas, cambios, a_mano, abierta):
     """«leyes» y «sinFecha» de pendientes()."""
     fecha, res = _al_dia(d["config"].get("ambito")), []
     if not fecha:
-        return {"leyes": [], "sinFecha": [{"n": None}] if any(_citas_de(p, normas) for p in d["preguntas"]) else []}
+        return {"leyes": [], "sinFecha": [{"n": None, "propuesta": _fecha_del_examen(d["config"])}] if any(_citas_de(p, normas) for p in d["preguntas"]) else []}
     for n, p in enumerate(d["preguntas"]):
         l = nd.cambiados(_citas_de(p, normas), fecha, cambios)
         if l:
@@ -1038,7 +1095,8 @@ def pendientes(impugnadas="", estados=None, examenes="", notas=None):
     notas                  {supuesto: {id: {q, n, nota…}}}
     → {ruta: {titulo, preguntas, avisos, errores | impugnaciones | dudosas | notas | etiquetas: [{n, texto…}],
             leyes: [{n, clave, cambios: [{norma, sigla, n, bloque, fecha: publicado, desde}]}] preguntas con algún artículo
-                   cambiado después de la fecha del supuesto y sin revisar; sinFecha: [{n: None}] si cita leyes y no dice a qué fecha está,
+                   cambiado después de la fecha del supuesto y sin revisar; sinFecha: [{n: None, propuesta: la del examen o ""}] si cita
+                   leyes y no dice a qué fecha está,
             sinLeer: [{pct, cuantas}] si se aprueba marcando siempre la respuesta más larga}}"""
     abierta = lambda clave: ((estados or {}).get(clave) or {}).get("estado", "pendiente") == "pendiente"   # noqa: E731
     normas, res = _normas(), {}

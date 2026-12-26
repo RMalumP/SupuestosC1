@@ -53,6 +53,11 @@ def _base36(n):
     return s or "0"
 
 
+def letras(q):
+    """Las letras y los números de una pregunta, para reconocerla aunque se corrija una coma o una tilde: «letras» de js/app-cambios.js."""
+    return re.sub(r"[\W_]", "", unicodedata.normalize("NFD", re.sub(r"<[^>]*>", " ", q or ""))).lower()
+
+
 def huella(texto):
     """La misma que S.huella (js/prefs.js)."""
     m = 0xFFFFFFFF

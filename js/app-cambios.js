@@ -3,7 +3,7 @@
    de 2026»), una línea en la motivación con enlace al BOE. Solo si el cambio ya está en vigor y nadie ha marcado
    en el editor que la pregunta sigue bien (window.NOVEDADES, en datos/normas-datos.js).
    Qué ha cambiado lo dice datos/boe-datos.js; sin ese archivo (sin conexión, archivo suelto) no sale nada.
-   Es lo mismo que «_al_dia» y «_letras» de Py/puente_herramientas.py y «cambiados» de Py/novedades_datos.py (la prueba
+   Es lo mismo que «_al_dia» de Py/puente_herramientas.py, «letras» de Py/respuestas_datos.py y «cambiados» de Py/novedades_datos.py (la prueba
    compara los dos): si se cambia uno, el otro también. */
 (function (raiz, fabrica) {
     if (typeof module === 'object' && module.exports) module.exports = fabrica(null);

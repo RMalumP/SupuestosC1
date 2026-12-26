@@ -2,6 +2,7 @@
 """Pruebas del puente del editor web (Py/puente_web.py, puente_menu.py y puente_herramientas.py), sin navegador.
 Se ejecutan con:  python3 tests/test_puente.py"""
 import ast
+import copy
 import importlib
 import json
 import shutil
@@ -1367,16 +1368,85 @@ class LoDelEditorNuevo(unittest.TestCase):
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
         dias, suyos, en_vigor, letras = json.loads(r.stdout)
-        self.assertEqual(letras, [ph._letras(t) for t in textos])
+        self.assertEqual(letras, [sys.modules["respuestas_datos"].letras(t) for t in textos])
         self.assertEqual(dias, [ph._al_dia(a, date(2027, 3, 1)) for a in ambitos])
         self.assertEqual(suyos, [nd.cambiados(citas, f, nd.por_articulo(robot)) for f in fechas])
         self.assertEqual([len(x) for x in suyos], [2, 1, 1, 0])
         self.assertEqual([(x["bloque"], x["fecha"]) for x in en_vigor], [("a5", "20261001")])
 
+    def _con_citas(self, *leyes, q="¿Qué dice la LGSS?"):
+        d = copy.deepcopy(puente.abrir("supuestos/supuesto_1.html")["datos"])
+        d["preguntas"] = [dict(copy.deepcopy(d["preguntas"][0]), tag="", q=q, law=x, tip="") for x in leyes]
+        return d
+
+    def _citas(self, d):
+        return [(x["cita"]["grupo"], x["cita"]["entorno"][1], [b for b, _s in x["cita"]["leyes"]]) for x in puente.comprobar(d)["hallazgos"] if "cita" in x]
+
+    def test_las_citas_sin_ley_por_grupos(self):
+        LGSS, LPAC = "BOE-A-2015-11724", "BOE-A-2015-10565"
+        self.assertEqual(self._citas(self._con_citas(
+            "art. 166 LGSS. El art. 13) no vale.", "Los arts. 11 a 13 y 41.1, letra a), y el art. 205.1.a) dicen otra cosa.", "art. 4 TFUE", "art. 21 LPAC y art. 5 LGSS. El art. 7 también.",
+            "art. 5 de la Ley Inventada", "art. 2 RD 9999/2012, y el art. 9.")), [
+            ("una", "art. 13", [LGSS]), ("una", "arts. 11 a 13 y 41.1", [LGSS]), ("una", "art. 205.1.a)", [LGSS]), ("ue", "art. 4", []), ("otra", "art. 7", [LPAC, LGSS]),
+            ("fuera", "art. 5", []), ("fuera", "art. 2", []), ("otra", "art. 9", [LGSS])])
+
+    def test_enlazar_una_cita_no_cambia_el_texto(self):
+        ph = sys.modules["puente_herramientas"]
+        d = self._con_citas("art. 166 LGSS «x». El <b>art. 13</b>) y el art. 14.\nart. 3 LGSS", "El art. 7.")
+        l = [x["cita"] for x in puente.comprobar(d)["hallazgos"] if "cita" in x]
+        r = puente.operar(d, "enlazar_citas", cuales=[[c["n"], c["en"], "BOE-A-2015-11724"] for c in l] + [[1, 0, "BOE-A-2015-11724"], [0, 9999, "BOE-A-2015-11724"]])
+        leyes = [p["law"] for p in r["datos"]["preguntas"]]
+        self.assertEqual(leyes, ['art. 166 LGSS «x». El <b><span class="ley-BOE-A-2015-11724">art. 13</span></b>) y el <span class="ley-BOE-A-2015-11724">art. 14</span>.\nart. 3 LGSS',
+                                 'El <span class="ley-BOE-A-2015-11724">art. 7</span>.'])
+        self.assertEqual(self._citas(r["datos"]), [])
+        self.assertEqual([c["cita"] for c in ph._citados(leyes[0], puente._normas())], ["art. 166 LGSS", "art. 13 LGSS", "art. 14 LGSS", "art. 3 LGSS"])
+        self.assertEqual(puente.limpiar(leyes[0]), leyes[0])                      # la marca se conserva al escribir
+        puente.guardar(r["datos"], "supuestos/supuesto_marcas.html")
+        self.assertEqual([p["law"] for p in puente.abrir("supuestos/supuesto_marcas.html")["datos"]["preguntas"]], leyes)
+
+    def test_un_aviso_dado_por_bueno_no_vuelve(self):
+        d = self._con_citas("art. 4 TFUE", "art. 4 TFUE y art. 5 TFUE", q="¿Una?")
+        r = puente.comprobar(d)
+        claves = {x["clave"] for x in r["hallazgos"] if "cita" in x}
+        self.assertEqual(len(claves), 2)                                          # las del mismo grupo en una pregunta, juntas
+        self.assertTrue(all(c.startswith("aviso:") and len(c) <= 80 for c in claves))
+        otra = puente.comprobar(d, buenas=sorted(claves))
+        self.assertEqual((self._citas(d), [x for x in otra["hallazgos"] if "cita" in x], set(otra["callados"])), ([("ue", "art. 4", []), ("ue", "art. 4", []), ("ue", "art. 5", [])], [], claves))
+        self.assertNotIn("0", puente.lista_preguntas(d, buenas=[x["clave"] for x in r["hallazgos"] if x.get("clave")])["problemas"])
+        d["preguntas"][0]["law"] += " y art. 6 TFUE"                              # otra cita: hay que volver a mirarlo
+        self.assertEqual(len([x for x in puente.comprobar(d, buenas=sorted(claves))["hallazgos"] if "cita" in x]), 2)
+        d["preguntas"][0]["q"] = d["preguntas"][0]["law"] = ""                    # un error no se puede dar por bueno
+        self.assertTrue(all("clave" not in x for x in puente.comprobar(d)["hallazgos"] if x["nivel"] == "error"))
+
+    def test_las_parecidas_dicen_cual_es_la_otra(self):
+        d = self._con_citas("art. 1 LGSS", "art. 1 LGSS")
+        x = next(x for x in puente.comprobar(d)["hallazgos"] if "otra" in x)
+        self.assertEqual({x["pregunta"], x["otra"]}, {0, 1})
+
+    def test_fecha_de_la_legislacion_en_varios(self):
+        ph = sys.modules["puente_herramientas"]
+        for antes, luego in (("Cuestionario oficial · Acceso libre · 26/10/2025", "Cuestionario oficial · Acceso libre · Legislación a 26 de octubre de 2025"), ("", "Legislación a 26 de octubre de 2025"),
+                             ("LGSS (Ley 42/1994)", "LGSS (Ley 42/1994) · Legislación a 26 de octubre de 2025"), ("Legislación a 5 de septiembre · Varios", "Legislación a 26 de octubre de 2025 · Varios")):
+            self.assertEqual((ph._con_fecha(antes, "2025-10-26"), ph._al_dia(luego)), (luego, "20251026"))
+        rutas = ["supuestos/supuesto_marcas1.html", "supuestos/supuesto_marcas2.html"]
+        for r in rutas:
+            d = self._con_citas("art. 166 LGSS")
+            d["config"].update(titulo="Examen del 26 de octubre de 2025", ambito="Varios")
+            puente.guardar(d, r)
+        self.assertEqual([ph.pendientes()[r]["sinFecha"] for r in rutas], [[{"n": None, "propuesta": "2025-10-26"}]] * 2)
+        with self.assertRaises(ValueError):
+            ph.fechas_poner({rutas[0]: "2025-10-26", rutas[1]: "ayer"})
+        self.assertEqual(ph._leer(COPIA / rutas[0])["config"]["ambito"], "Varios")      # o todos o ninguno
+        self.assertEqual(set(ph.fechas_poner(dict.fromkeys(rutas, "2025-10-26"))["cambios"]), set(rutas))
+        self.assertEqual([(ph._leer(COPIA / r)["config"]["ambito"], ph.pendientes()[r]["sinFecha"]) for r in rutas], [("Varios · Legislación a 26 de octubre de 2025", [])] * 2)
+
     def test_las_citas_de_la_web_son_las_mismas(self):
         """«Por artículo» busca con js/practica-datos.js: tiene que encontrar lo mismo que el editor."""
-        ph = sys.modules["puente_herramientas"]
+        ph, hd = sys.modules["puente_herramientas"], sys.modules["herramientas_datos"]
         normas = puente._normas()
+        for _f, d in ph._todos():                                                  # también en las enlazadas desde «Avisos»
+            hd.enlazar_citas(d, [[c["n"], c["en"], c["leyes"][0][0]] for c in hd.citas_por_enlazar(d, normas) if c["grupo"] == "una"], normas)
+        self.addCleanup(ph._leidos.clear)
         textos = [" ; ".join([p.get("law") or "", p.get("tip") or "", p.get("q") or ""] + p["a"]) for _f, d in ph._todos() for p in d["preguntas"]]
         aqui = [[[c["norma"], c["n"]] for c in ph._citados(t, normas)] for t in textos]
         guion = ("const {buscador}=require(process.argv[1]);let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{const {normas,textos}=JSON.parse(s),b=buscador(normas);"

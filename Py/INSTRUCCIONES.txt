@@ -1269,7 +1269,17 @@
        «Dejarlo para revisar» (va a una rama y la web no cambia hasta que la pases tú, en
        «Editores») o ponerle hora. Recién publicado, «Volver atrás» deja la web como estaba, sin perder lo que has cambiado. No hace falta
        git ni la carpeta PARA_SUBIR.
-     · Pulsar un aviso lleva a su pregunta.
+     · Al publicar dice «Saliendo en la web» y, en cuanto la web da la versión nueva (un minuto más
+       o menos), «Ya se ve en la web», con un enlace para verlo. Si tarda más de cinco minutos, avisa.
+     · «Avisos» junta los que se arreglan igual. Los demás van de uno en uno: pulsarlo lleva a su
+       pregunta, y «Recorrer» las pasa todas con «Siguiente», sin volver a la ventana. «Está bien así»
+       lo quita para todos los editores mientras no cambie la pregunta; al final de la ventana se
+       pueden volver a enseñar. De dos preguntas parecidas enseña las dos, una al lado de la otra.
+     · Las citas sin enlace al BOE salen por grupos: las que no dicen su ley («art. 13)») pero su
+       pregunta solo nombra una se enlazan todas a la vez, después de verlas; las de leyes que no están
+       en Normas, para añadirlas; las europeas; y las que pueden ser de varias, que se eligen en su
+       pregunta («Es de: LGSS · RGR · Otra…»). Enlazarlas no cambia el texto: la ley va en una marca
+       que no se ve en la web y que en el editor es una raya de puntos bajo la cita.
      · El bloque, el enunciado, los hechos y la etiqueta de una pregunta están en una línea,
        encima; «Cambiar» los abre. «Leer» enseña el enunciado ahí mismo.
      · «Pregunta · Respuestas · Motivación · Consejo», debajo del título, lleva a cada parte.
@@ -1353,7 +1363,8 @@
        «Revisada, sigue bien», quien estudia ve al corregir que ese artículo ha cambiado. La marca es la
        misma que «Mirado: siguen bien» y sale en la web al publicar. No se pierde por corregir después
        una coma, una tilde o una mayúscula de la pregunta; si cambian sus palabras, se vuelve a preguntar. Los supuestos que no dicen su
-       fecha en «Ámbito» («Legislación a 5 de septiembre de 2026») salen una vez, para ponerla.
+       fecha en «Ámbito» («Legislación a 5 de septiembre de 2026») salen ahí mismo juntos, con una casilla
+       para ponérsela a varios de una vez sin abrirlos; a los exámenes les propone la suya. Se puede deshacer.
      · «Novedades legislativas» (menú y portada): lo que sale en novedades.html. Lo busca en el BOE un
        trabajo de GitHub (Actions → «Novedades legislativas») una vez al día: mira las leyes de «Normas»
        y las que citan las preguntas con su número. La página abre con lo publicado desde junio de
