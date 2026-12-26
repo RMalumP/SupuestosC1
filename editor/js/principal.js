@@ -1,5 +1,5 @@
 /* EDITOR DE SUPUESTOS EN LA WEB · arranque, cabecera, apartados y atajos */
-import { h, boton, menu, estado, vaciar, prefs, sinGritar, avisar as avisarVentana } from './ui.js';
+import { h, boton, menu, estado, noticia, vaciar, prefs, sinGritar, avisar as avisarVentana } from './ui.js';
 import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
@@ -19,6 +19,7 @@ import { comprobar } from './comprobar.js';
 import { otraLey } from './citas.js';
 import * as normas from './normas.js';
 import * as util from './herramientas.js';
+import { buscar } from './buscar.js';
 import { bajarCompleto, importarCompleto } from './ida-y-vuelta.js';
 import { estadisticas, falladas } from './estadisticas.js';
 import { versiones } from './versiones.js';
@@ -43,6 +44,8 @@ import { supuestoNuevo } from './nuevo.js';
 import { simulacro } from './simulacro.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
+import * as aparatos from './aparatos.js';
+import { antesDeAbrir } from './seguir.js';
 
 const app = document.getElementById('app'), MOVIL = matchMedia('(max-width: 859px)');
 const APARTADOS = [['examen', 'Examen', examen], ['enunciados', 'Enunciados', enunciados], ['preguntas', 'Preguntas', preguntas], ['ajustes', 'Ajustes', ajustes]];
@@ -69,7 +72,7 @@ async function cargar(quitar) {
         if (soltarTurno) soltarTurno();
         portada(h('p.error', { role: 'alert' }, e.message), h('div.fila', boton('Reintentar', () => location.reload(), { clase: 'principal' }), boton('Cerrar sesión', salir))); return;
     }
-    montar();
+    montar(); archivo.alIrAAbrir(antesDeAbrir);
     if (almacen.soloMemoria) avisarVentana('Este navegador no deja guardar', 'Parece una ventana privada: lo que guardes aquí se pierde al cerrarla. Publica antes de salir.');
     /* #supuesto, o #supuesto:5 para abrirlo por esa pregunta (el botón «Editar» de la web) */
     const pedido = /^([A-Za-z0-9_-]+)(?::(\d+))?$/.exec(decodeURIComponent(location.hash.slice(1)));
@@ -86,15 +89,23 @@ async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.s
    trae solo; si lo hay, se avisa y se decide cuándo. */
 let miradoEn = Date.now(), mirando = false, aviso = null;
 function vigilar() {
-    setInterval(mirar, 60000); addEventListener('focus', () => mirar(60000)); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirar(60000); });
+    setInterval(mirar, 60000); addEventListener('focus', () => mirar(60000)); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirar(60000); else archivo.guardarSolo().then(() => aparatos.dejar(true)); });      // al irse, lo de aquí queda listo para seguir en otro
+    aparatos.empezar(seguidoEnOtro);
 }
 async function mirar(cada) {
     if (!cuerpo || mirando || document.hidden || !api.haySesion() || Date.now() - miradoEn < (typeof cada === 'number' ? cada : 300000) || document.querySelector('dialog[open], .ocupado')) return;
     mirando = true; miradoEn = Date.now();
     try {
         const e = await api.estado(), r = e.ramas.find(x => x.nombre === proyecto.p.rama), ahora = r ? r.commit : e.commit;
+        const habia = aparatos.firma(); await aparatos.mirar();
         if (ahora && ahora !== proyecto.p.commit) { if (!doc.datos) await archivo.traer(); else if (!aviso.childNodes.length) avisoCambio(); }
+        if (!doc.datos && aparatos.firma() !== habia) avisar('todo');
     } catch (e) { /* sin conexión: ya se mirará */ } finally { mirando = false; }
+}
+/* Lo que se dejó aquí se ha seguido en otro aparato: se suelta. Lo que está abierto a medio escribir se queda */
+async function seguidoEnOtro(rutas, donde, soltarlas) {
+    const abierto = doc.datos && rutas.includes(doc.ruta); if (abierto && doc.sucio) return false; const titulo = abierto && doc.datos.config.titulo; if (abierto) archivo.salirDelSupuesto(); await soltarlas();
+    if (cuerpo && rutas.length) { avisar(doc.datos ? 'estado' : 'todo'); noticia((abierto ? '«' + sinGritar(titulo) + '»' : 'Lo que tenías aquí sin publicar') + ' lo has seguido en ' + donde + '.', []); }
 }
 function avisoCambio() {
     const cerrar = () => { vaciar(aviso); aviso.hidden = true; };
@@ -113,7 +124,7 @@ function rapido(si) { document.body.classList.toggle('rapido', si); if (!si) { h
 function filasMenu() {
     const hay = !!doc.datos, nada = !hay || !doc.datos.preguntas.length, ayudas = document.body.classList.contains('con-tecnicas'), oscuro = document.documentElement.dataset.tema === 'oscuro', completo = { texto: 'Importar supuesto completo…', al: () => importarCompleto() };
     return [
-        { texto: BUSCAR_ORDEN, tecla: 'Ctrl+K', al: () => buscarOrden(ordenes()) }, hay ? { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) } : { texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }, '-',
+        { texto: BUSCAR_ORDEN, tecla: 'Ctrl+K', al: () => buscarOrden(ordenes()) }, { texto: hay ? 'Buscar y cambiar…' : 'Buscar y cambiar en todos los supuestos…', tecla: 'Ctrl+F', al: () => buscar(irAOtro) }, '-',
         hay && { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => supuestoNuevo() }, !hay && completo, hay && { texto: 'Oculto en la web', marcada: !!doc.oculto, apagado: doc.oculto === null, al: () => archivo.ocultarAbierto(!doc.oculto) }, deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, '-',
         hay && { grupo: 'Este supuesto', filas: [
             { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, { texto: 'Hacerlo como un alumno…', apagado: nada, al: () => vista.comoAlumno(irAPregunta) }, { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones },
@@ -125,7 +136,7 @@ function filasMenu() {
         { grupo: 'Preferencias', filas: [
             { texto: 'Tema oscuro', marcada: oscuro, al: () => ponerTema(oscuro ? 'claro' : 'oscuro') }, { texto: 'Letra y espacio…', al: () => aspecto.ventanaAspecto(ponerTema) }, hay && !MOVIL.matches && { texto: 'Solo la ficha', tecla: 'Alt+C', marcada: aspecto.concentrado(), al: () => soloLaFicha(!aspecto.concentrado()) }, hay && { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
             hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }] }, '-',
-        { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
+        !MOVIL.matches && { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
 }
 /* Lo del menú, los botones de arriba y lo que en la portada es de toda la web (sin repetir lo que ya está en el menú) */
 const BUSCAR_ORDEN = 'Buscar una orden…', paraIr = { pregunta: n => irAPregunta(n), sitio: (r, s) => irAOtro(r, s), lista: () => aPreguntas() };
@@ -257,7 +268,7 @@ document.addEventListener('keydown', e => {
     if (c && k === 'k' && !aspecto.rapido()) return hacer(() => buscarOrden(ordenes()));
     if (alt && e.code === 'KeyN') return hacer(() => supuestoNuevo());
     if (e.key === '?' && !escribiendo) return hacer(util.atajos);
-    if (c && k === 'f') return hacer(() => doc.datos ? util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) : util.buscarEnTodos(irAOtro));
+    if (c && k === 'f') return hacer(() => buscar(irAOtro));
     if (!doc.datos || ventanaAbierta) return;
     if (e.key === 'F6') return hacer(vista.ver);
     if (alt && e.code === 'KeyC' && !MOVIL.matches) return hacer(() => soloLaFicha(!aspecto.concentrado()));

@@ -85,6 +85,13 @@ export const plantillas = () => pedir('/plantillas');
 export const plantilla = id => pedir('/plantillas' + q({ id }));
 export const ponerPlantilla = datos => pedir('/plantillas', { metodo: 'POST', cuerpo: datos });
 export const quitarPlantilla = id => pedir('/plantillas/quitar', { metodo: 'POST', cuerpo: { id } });
+/* Seguir en otro aparato: lo guardado sin publicar en cada navegador (aparatos.js) */
+export const aparatos = equipo => pedir('/aparatos' + q({ equipo }));
+export const dejarArchivo = (equipo, bytes) => pedir('/aparatos/archivo' + q({ equipo }), { metodo: 'POST', crudo: bytes });
+export const archivoDeAparato = (equipo, sha) => pedir('/aparatos/archivo' + q({ equipo, sha }), { bytes: true });
+export const dejarDeAparato = datos => pedir('/aparatos', { metodo: 'POST', cuerpo: datos });
+export const llevarDeAparato = datos => pedir('/aparatos/llevar', { metodo: 'POST', cuerpo: datos });
+export const yaSuelto = equipo => pedir('/aparatos/suelto', { metodo: 'POST', cuerpo: { equipo } });
 /* Direcciones de prueba de la web (solo la maestra) */
 export const pruebas = () => pedir('/pruebas');
 export const ponerPrueba = datos => pedir('/pruebas', { metodo: 'POST', cuerpo: datos });

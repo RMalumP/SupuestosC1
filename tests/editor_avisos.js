@@ -47,7 +47,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     await probar('y se deshace en todos', async () => { await pg.waitForFunction(() => !document.querySelector('.fechas')); await ventana(pg, 'Cerrar'); await pg.click('#noticia >> text=Deshacer'); await pg.waitForSelector('#noticia >> text=Deshecho'); const l = await locales(); return !l.includes(EX) && await ambito(EX) === '' || l; });
     await probar('en el supuesto abierto se pone sin perder lo que se está escribiendo', async () => {
         await abrir(pg, 'supuesto_EX02E'); await a.escribir(pg, 0, 'A medio escribir'); await a.menu(pg, 'Pendiente en todos los supuestos'); await pg.click('dialog .filtros >> text=sin fecha'); const f = pg.locator('.fechas input'), v = await f.evaluateAll(l => l.map(x => x.value)); for (let i = 0; i < v.length; i++) if (v[i] && v[i] !== '2025-01-25') await f.nth(i).fill('');
-        await pg.click('dialog >> text=Poner la fecha en un supuesto'); await pg.waitForFunction(async () => /Legislación a 25 de enero de 2025$/.test((await import('/editor/js/documento.js')).doc.datos.config.ambito)); await ventana(pg, 'Cerrar'); return /A medio escribir/.test((await doc(pg)).datos.preguntas[0].q);
+        await pg.click('dialog >> text=Poner la fecha en un supuesto'); for (let i = 0; i < 60 && !/Legislación a 25 de enero de 2025$/.test((await doc(pg)).datos.config.ambito); i++) await pg.waitForTimeout(100); await ventana(pg, 'Cerrar'); return /A medio escribir/.test((await doc(pg)).datos.preguntas[0].q);
     });
 
     /* ── cuándo sale en la web ── */

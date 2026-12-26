@@ -1,6 +1,6 @@
 /* BANCO DE PREGUNTAS · las de todos los supuestos en una lista, sin repetidas (Py/piezas.py). Las marcadas se
    añaden al supuesto abierto o empiezan uno nuevo; las de un caso práctico se traen su enunciado. */
-import { h, ventana, vaciar, boton, entrada, desplegable, casilla, avisar, ocupado, resumen } from './ui.js';
+import { h, ventana, vaciar, boton, entrada, desplegable, casilla, avisar, ocupado, resumen, sinGritar } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import { terminar } from './texto.js';
@@ -25,7 +25,7 @@ export async function banco(irAPreguntas) {
         const marca = h('input', { type: 'checkbox', checked: marcadas.has(x), 'aria-label': 'Marcar: ' + resumen(x.texto, 80), onchange: e => { if (e.target.checked) marcadas.add(x); else marcadas.delete(x); contar(); } });
         const mas = h('ol.banco-respuestas', { type: 'A', hidden: !abiertas.has(x) }, x.opciones.map((o, k) => h('li', { clase: x.bien.includes(k) ? 'buena' : '' }, resumen(o, 600), x.bien.includes(k) && h('span.menudo', '  ✔ correcta'))));
         const ver = boton(abiertas.has(x) ? 'Ocultar' : 'Respuestas', () => { const si = !abiertas.delete(x); if (si) abiertas.add(x); mas.hidden = !si; ver.textContent = si ? 'Ocultar' : 'Respuestas'; ver.setAttribute('aria-expanded', String(si)); }, { clase: 'enlace', 'aria-expanded': String(abiertas.has(x)) });
-        return h('div.fila-lista', { onclick: e => { if (!e.target.closest('button, input, ol')) marca.click(); } }, marca, h('span.dos-renglones', h('span', resumen(x.texto, 320)), h('small', x.titulo + '  ·  pregunta ' + (x.n + 1) + (x.caso ? '  ·  ' + resumen(x.caso, 70) : '') + (x.veces.length > 1 ? '  ·  también en ' + [...new Set(x.veces.slice(1).map(v => nombreDe(v.ruta)))].join(', ') : '')), mas), ver);
+        return h('div.fila-lista', { onclick: e => { if (!e.target.closest('button, input, ol')) marca.click(); } }, marca, h('span.dos-renglones', h('span', resumen(x.texto, 320)), h('small', sinGritar(x.titulo) + '  ·  pregunta ' + (x.n + 1) + (x.caso ? '  ·  ' + resumen(x.caso, 70) : '') + (x.veces.length > 1 ? '  ·  también en ' + [...new Set(x.veces.slice(1).map(v => nombreDe(v.ruta)))].join(', ') : '')), mas), ver);
     }
     function pintar() {
         const v = vale(); contar(); nota.textContent = v.length + (v.length === 1 ? ' pregunta' : ' preguntas') + (v.length < l.length ? ' de ' + l.length : '') + '.';
@@ -38,7 +38,7 @@ export async function banco(irAPreguntas) {
         try { const n = marcadas.size, d = await py.llamar('banco_nuevo', { elegidas: elegidas(), con_caso: con() }); if (await nuevo(false, d, 'Supuesto nuevo con ' + n + (n === 1 ? ' pregunta' : ' preguntas') + '. Ponle título en «Examen» y guárdalo.')) v.cerrar(true); } catch (e) { falla(e.message); }
     }, { clase: doc.datos ? '' : 'principal' });
     const v = ventana({ titulo: 'Banco de preguntas', ancho: 'ancha', cuerpo: [
-        h('div.fila', entrada('', t => { q = t; tope = TANDA; pintar(); }, { type: 'search', clase: 'crece', placeholder: 'Buscar en la pregunta, las respuestas o la motivación…', 'aria-label': 'Buscar en el banco' }), desplegable([[null, 'Todos los supuestos']].concat(titulos.map(([r, t]) => [r, resumen(t, 70)])), null, x => { de = x; tope = TANDA; pintar(); }, { clase: 'medio', 'aria-label': 'De qué supuesto' })),
+        h('div.fila', entrada('', t => { q = t; tope = TANDA; pintar(); }, { type: 'search', clase: 'crece', placeholder: 'Buscar en las preguntas…', 'aria-label': 'Buscar en el banco' }), desplegable([[null, 'Todos los supuestos']].concat(titulos.map(([r, t]) => [r, resumen(t, 70)])), null, x => { de = x; tope = TANDA; pintar(); }, { clase: 'medio', 'aria-label': 'De qué supuesto' })),
         chips, nota, sitio, conCaso, mal], botones: [{ texto: 'Cerrar', valor: null }, bNuevo, bAqui] });
     pintar();
 }

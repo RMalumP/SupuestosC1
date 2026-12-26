@@ -230,6 +230,8 @@ faltan solo estas cosas:
 - **Direcciones de prueba** (justo aquí encima): sin esto, `/prueba1` no se abre. Con un servidor anterior se abren, pero los temas salen
   en ellas como en la web.
 - **Contestar impugnaciones desde el editor**: sin esto se contestan en la hoja de Google, como antes.
+- **Seguir en otro aparato**: lo que dejas guardado sin publicar en el ordenador se ofrece en el móvil, y al revés. Sin
+  esto, cada navegador tiene solo lo suyo. Va al almacén, y cada cuenta ve solo lo que ha dejado ella.
 - **Qué ha tocado cada uno**: sin esto salen los cambios, pero no de quién es cada uno ni qué cambió.
 - **Plantillas propias**: los enunciados, bloques y preguntas que guardas para otra vez. Van al almacén.
 - **Pendiente**: las notas que han puesto los demás en todos los supuestos (sin esto salen solo las de ese

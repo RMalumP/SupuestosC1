@@ -1,6 +1,6 @@
-/* HERRAMIENTAS · buscar y reemplazar (en este supuesto o en todos), importar y exportar preguntas, plantillas, copiar de otro supuesto,
+/* HERRAMIENTAS · importar y exportar preguntas, plantillas, copiar de otro supuesto,
    repetidas, estadísticas, poner todo al día y ayuda. Quien decide es Py/puente_herramientas.py */
-import { h, ventana, confirmar, avisar, ocupado, estado, entrada, casilla, campo, boton, opciones, desplegable, vaciar, resumen, descargar } from './ui.js';
+import { h, ventana, confirmar, avisar, ocupado, estado, casilla, campo, boton, opciones, desplegable, vaciar, resumen, descargar } from './ui.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import { terminar } from './texto.js';
@@ -13,47 +13,6 @@ const linea = () => { const p = h('p.error', { role: 'alert', hidden: true }); r
 const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 export const elegirArchivo = (acepta, al) => { const e = h('input', { type: 'file', accept: acepta, hidden: true, onchange: () => { const f = e.files[0]; e.value = ''; if (f) al(f); } }); return e; };
 
-/* ───────── buscar y reemplazar ───────── */
-const busca = { texto: '', nuevo: '', sensible: false };
-export async function buscar(irASitio, enTodos) {
-    await terminar(); let filas = [], marcadas = new Set(), espera, turno = 0;
-    const sitio = h('div.lista.resultados', { 'aria-label': 'Coincidencias' }), nota = h('p.menudo', { role: 'status' }), clave = x => JSON.stringify(x.ruta);
-    const bMarcados = boton('Reemplazar en los marcados', () => cambiar(filas.filter(x => marcadas.has(clave(x))).map(x => x.ruta))), bTodo = boton('Reemplazar todo', () => cambiar(null), { clase: 'principal' });
-    const eBusca = entrada(busca.texto, v => { busca.texto = v; clearTimeout(espera); espera = setTimeout(mirar, 250); }, { autofocus: true }), eNuevo = entrada(busca.nuevo, v => { busca.nuevo = v; });
-    const pintarPie = () => { bMarcados.disabled = !marcadas.size; bTodo.disabled = !filas.length; };
-    async function mirar(dicho) {
-        clearTimeout(espera); const yo = ++turno;
-        try { const r = busca.texto ? await py.llamar('buscar', { datos: doc.datos, texto: busca.texto, sensible: busca.sensible }) : []; if (yo !== turno) return; filas = r; } catch (e) { nota.textContent = e.message; return; }
-        const vivas = new Set(filas.map(clave)); marcadas = new Set([...marcadas].filter(k => vivas.has(k)));
-        vaciar(sitio, filas.length ? filas.map(x => h('div.fila-lista', { ondblclick: () => ir(x) }, h('input', { type: 'checkbox', checked: marcadas.has(clave(x)), 'aria-label': 'Marcar ' + x.donde, onchange: e => { if (e.target.checked) marcadas.add(clave(x)); else marcadas.delete(clave(x)); pintarPie(); } }), h('span.dos-renglones', h('small', x.donde), h('span', x.frag)), boton('Ir', () => ir(x), { clase: 'enlace' }))) : h('p.vacio', busca.texto ? 'No está en ningún sitio.' : 'Escribe qué quieres buscar.'));
-        nota.textContent = (dicho ? dicho + ' ' : '') + (busca.texto ? plural(filas.length, 'sitio con coincidencias.', 'sitios con coincidencias.') : ''); pintarPie();
-    }
-    const ir = x => { v.cerrar(null); irASitio(x.ruta); };
-    async function cambiar(solo) {
-        const donde = solo ? 'en ' + plural(solo.length, 'sitio marcado', 'sitios marcados') : 'en TODO el supuesto';
-        if (!await confirmar('Reemplazar', '¿Cambiar «' + busca.texto + '» por «' + busca.nuevo + '» ' + donde + '?\n\nSe puede deshacer.', 'Reemplazar')) return;
-        const r = await operar('reemplazar', { texto: busca.texto, nuevo: busca.nuevo, sensible: busca.sensible, solo }, t => { nota.textContent = t; }); if (r) mirar(r.mensaje);
-    }
-    eBusca.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mirar(); } });
-    const v = ventana({ titulo: 'Buscar y reemplazar', ancho: 'ancha', cuerpo: [h('div.rejilla', campo({ titulo: 'Buscar', control: eBusca }), campo({ titulo: 'Reemplazar por', control: eNuevo })), casilla('Distinguir mayúsculas', busca.sensible, x => { busca.sensible = x; mirar(); }), sitio, nota,
-        h('p.menudo', 'Busca en preguntas, opciones, motivaciones, enunciados, hechos, hitos y títulos. La negrita y demás formato no estorban.')], botones: [{ texto: 'Cerrar', valor: null }, { texto: 'En todos los supuestos…', al: w => { w.cerrar(null); enTodos(busca.texto); } }, bMarcados, bTodo] });
-    eBusca.select(); mirar();
-}
-
-/* En todos los supuestos guardados. irASitio(ruta del supuesto, sitio) */
-export async function buscarEnTodos(irASitio, texto) {
-    if (texto !== undefined) busca.texto = texto; let espera, turno = 0; const sitio = h('div.lista.resultados.en-todos', { 'aria-label': 'Coincidencias' }), nota = h('p.menudo', { role: 'status' });
-    const e = entrada(busca.texto, v_ => { busca.texto = v_; clearTimeout(espera); espera = setTimeout(mirar, 350); }, { type: 'search', autofocus: true, 'aria-label': 'Buscar en todos los supuestos', placeholder: 'Un artículo, una ley, un nombre…' });
-    async function mirar() {
-        clearTimeout(espera); const yo = ++turno, t = busca.texto.trim(); if (t.length < 2) { vaciar(sitio, h('p.vacio', 'Escribe al menos dos letras.')); nota.textContent = ''; return; } nota.textContent = 'Buscando…'; let l;
-        try { l = await py.llamar('buscar_en_todos', { texto: t, sensible: busca.sensible }); } catch (x) { nota.textContent = x.message; return; } if (yo !== turno) return;
-        const total = l.reduce((n, x) => n + x.total, 0); nota.textContent = total ? plural(total, 'sitio', 'sitios') + ' en ' + plural(l.length, 'supuesto.', 'supuestos.') : 'No está en ningún supuesto.';
-        vaciar(sitio, l.map(x => [h('p.grupo-lista', h('span', x.titulo), h('span.menudo', '  ·  ' + x.total)), x.trozos.map(y => h('div.fila-lista', { onclick: () => { v.cerrar(null); irASitio(x.ruta, y.ruta); } }, h('span.dos-renglones', h('small', y.donde), h('span', y.frag)), boton('Ir', () => {}, { clase: 'enlace' }))), x.total > x.trozos.length && h('p.menudo.resto', 'y ' + (x.total - x.trozos.length) + ' más')]));
-    }
-    e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); mirar(); } });
-    const v = ventana({ titulo: 'Buscar en todos los supuestos', ancho: 'ancha', cuerpo: [e, casilla('Distinguir mayúsculas', busca.sensible, x => { busca.sensible = x; mirar(); }), nota, sitio, h('p.menudo', 'Busca en lo guardado: preguntas, respuestas, motivaciones, enunciados, hechos y títulos.')], botones: [{ texto: 'Cerrar', valor: null }] }); mirar();
-}
-
 /* ───────── importar ───────── */
 const leerTexto = bytes => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { return new TextDecoder('windows-1252').decode(bytes); } };      // Excel guarda los CSV a la antigua
 const WORD = '/proyecto/nuevas/importar.docx';
@@ -61,7 +20,7 @@ const WORD = '/proyecto/nuevas/importar.docx';
 export function cajaDePreguntas(filas, foco) {
     let csv = false, word = false, negrita = true, leido = ''; const mal = linea();
     const caja = h('textarea.codigo', { rows: filas, 'aria-label': 'Preguntas', autofocus: foco, spellcheck: 'false', placeholder: '1) Texto de la pregunta\na) opción\nb) *opción correcta (con * delante)\nc) opción\nd) opción\nMotivación: texto opcional\nConsejo: texto opcional\n\n2) La siguiente, después de una línea en blanco…' });
-    const formato = desplegable([[false, 'Texto'], [true, 'CSV (tabla)']], csv, x => { csv = x; }, { 'aria-label': 'Formato', clase: 'medio' }), cNegrita = casilla('En el Word, la opción entera en negrita o resaltada es la correcta', negrita, async x => {
+    const formato = desplegable([[false, 'Texto'], [true, 'CSV (tabla)']], csv, x => { csv = x; }, { 'aria-label': 'Formato', clase: 'medio corto' }), cNegrita = casilla('En el Word, la opción entera en negrita o resaltada es la correcta', negrita, async x => {
         if (caja.value !== leido && !await confirmar('Volver a leer el Word', 'Se pierde lo que hayas cambiado en la caja.', 'Volver a leerlo')) { cNegrita.firstChild.checked = negrita; return; } negrita = x; leerWord();
     }); cNegrita.hidden = true;
     const poner = (t, esCsv) => { caja.value = leido = t; csv = esCsv; formato.selectedIndex = esCsv ? 1 : 0; mal.decir(''); };
@@ -145,7 +104,7 @@ export async function ayuda(seccion) {
         ventana({ titulo: 'Ayuda', ancho: 'grande', cuerpo: [campo({ titulo: 'Apartado', control: desplegable(r.secciones.map((s, i) => [i, resumen(s.titulo, 90)]), r.i, poner) }), h('p.menudo', 'La guía es la del editor de escritorio, que tiene los mismos campos repartidos en pestañas: la 1 y la 2 son aquí «Examen»; la 3, «Enunciados»; la 4, «Preguntas»; la 5, «Ajustes»; la 6, el botón de avisos de arriba, y la 7, «Normas», en la página de los supuestos. Lo que es propio de la web está en «El mismo editor, en la web».'), texto], botones: [{ texto: 'Atajos de teclado', al: w => { w.cerrar(null); atajos(); } }, { texto: 'Cerrar', valor: null, clase: 'principal' }] });
     } catch (e) { avisar('Ayuda', e.message); }
 }
-const ATAJOS = [['Moverse', [['Ctrl+Intro', 'Pregunta siguiente'], ['Ctrl+Mayús+Intro', 'Pregunta anterior'], ['Alt+AvPág / Alt+RePág', 'Lo mismo'], ['Tab', 'Campo siguiente'], ['Ctrl+O', 'Abrir otro supuesto'], ['Ctrl+F', 'Buscar y reemplazar'], ['Ctrl+K', 'Buscar una orden del menú']]],
+const ATAJOS = [['Moverse', [['Ctrl+Intro', 'Pregunta siguiente'], ['Ctrl+Mayús+Intro', 'Pregunta anterior'], ['Alt+AvPág / Alt+RePág', 'Lo mismo'], ['Tab', 'Campo siguiente'], ['Ctrl+O', 'Abrir otro supuesto'], ['Ctrl+F', 'Buscar y cambiar, aquí o en todos'], ['Ctrl+K', 'Buscar una orden del menú']]],
     ['Escribir', [['Alt+P', 'Pregunta nueva'], ['Alt+1 … Alt+7', 'Marcar la correcta (A … G)'], ['Alt+N', 'Supuesto nuevo'], ['Alt+↑ / Alt+↓', 'Subir o bajar lo elegido, con el cursor en la lista'], ['Supr', 'Borrar lo marcado, con el cursor en la lista'], ['Ctrl+V', 'Pegar también imágenes, o una pregunta entera en una vacía']]],
     ['Formato', [['Ctrl+B, Ctrl+I, Ctrl+U', 'Negrita, cursiva, subrayado'], ['Ctrl+Mayús+X', 'Tachado'], ['Ctrl+Mayús+H', 'Resaltar'], ['Ctrl+L / Ctrl+J', 'Párrafo a la izquierda o justificado'], ['Ctrl+Mayús+M', 'Ver las marcas de formato'], ['Ctrl+Mayús+E', 'Escribir a lo grande']]],
     ['Guardar y ver', [['Ctrl+S', 'Guardar ya'], ['Ctrl+Z / Ctrl+Y', 'Deshacer y rehacer'], ['F6', 'Vista previa'], ['Alt+C', 'Solo la ficha, sin la lista ni «Así se ve»'], ['F1', 'Ayuda'], ['?', 'Esta lista']]]];

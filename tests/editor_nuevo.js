@@ -57,7 +57,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('nota de revisión: se guarda en el servidor, la ve otro y se quita', async () => {
         const accion = async t => { await pg.click('.derecha .cab-ficha >> text=Opciones'); await pg.click('.menu >> text=' + t); }; await accion('Poner nota'); await pg.fill('dialog[open] input', 'Mirar el plazo'); await ventana(pg, 'Guardar nota'); await pg.waitForSelector('.problemas.nota >> text=Mirar el plazo'); await pg.waitForSelector('.izquierda [data-n="1"] .s-nota');
-        const m = await montar(navegador, BASE, { gh, env }), p2 = await pagina(m.ctx, BASE, '#supuesto_1'); await entrar(p2); const enOtro = await p2.waitForSelector('.izquierda .s-nota').then(() => true, () => false); await m.ctx.close();
+        const m = await montar(navegador, BASE, { gh, env }), p2 = await pagina(m.ctx, BASE, '#supuesto_1'); await entrar(p2); await ventana(p2, 'Abrir lo publicado'); const enOtro = await p2.waitForSelector('.izquierda .s-nota').then(() => true, () => false); await m.ctx.close();
         await pg.click('.problemas.nota >> text=Quitar'); await pg.waitForFunction(() => !document.querySelector('.s-nota')); return enOtro;
     });
     await probar('las impugnaciones pendientes se ven en su pregunta', async () => {
@@ -99,7 +99,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await abre('zzz'); if (await pg.locator('.ordenes .vacio').count() !== 1) return 'no dice que no hay'; await pg.keyboard.press('Enter'); await pg.keyboard.press('Escape'); await sinVentanas();
     });
     await probar('buscar en todos los supuestos y saltar al sitio', async () => {
-        await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'LGSS'); await ventana(pg, 'En todos los supuestos…'); await pg.waitForFunction(() => document.querySelectorAll('.en-todos .grupo-lista').length > 2, null, { timeout: 20000 }); const otro = pg.locator('.en-todos .fila-lista', { hasText: /^P\d+ · / }).last(), donde = await otro.textContent(); await otro.click(); await sinVentanas(); await pg.waitForFunction(() => location.hash !== '#supuesto_1'); await enPregunta(+/^P(\d+)/.exec(donde)[1]);
+        await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'LGSS'); await pg.click('dialog >> text=/^En todos$/'); await pg.waitForFunction(() => document.querySelectorAll('.en-todos .grupo-lista').length > 2, null, { timeout: 20000 }); const otro = pg.locator('.en-todos .fila-lista', { hasText: /^P\d+ · / }).last(), donde = await otro.textContent(); await otro.click(); await sinVentanas(); await pg.waitForFunction(() => location.hash !== '#supuesto_1'); await enPregunta(+/^P(\d+)/.exec(donde)[1]);
     });
     await probar('estadísticas dibujadas, y más falladas con salto a la pregunta', async () => {
         await abrir(pg, 'supuesto_1'); const t = csv((await doc(pg)).datos.config.titulo); gh.hoja = 'Marca temporal,Nombre supuesto,Pregunta 1,Pregunta 2\n1/1/2026,' + t + ',Correcta,Incorrecta: la c\n2/1/2026,' + t + ',Correcta,Incorrecta: la c\n';

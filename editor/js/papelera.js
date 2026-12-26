@@ -1,6 +1,7 @@
 /* PAPELERA · las preguntas y los supuestos que se borran se quedan un tiempo en este navegador (almacen.js) */
 import { h, ventana, vaciar, boton, confirmar, estado, resumen } from './ui.js';
 import * as almacen from './almacen.js';
+import * as py from './py.js';
 import * as proyecto from './proyecto.js';
 import * as fotos from './imagenes.js';
 import { doc, operar } from './documento.js';
@@ -20,6 +21,8 @@ async function meter(l) {
 const titulo = () => doc.datos.config.titulo || nombreDe(doc.ruta) || 'Supuesto nuevo';
 export const tirarPreguntas = l => meter(l.map(({ n, q }) => Object.assign({ que: 'pregunta', ruta: doc.ruta, titulo: titulo(), n }, conLoSuyo(q))));
 export const tirarSupuesto = () => meter([Object.assign({ que: 'supuesto', ruta: doc.ruta, titulo: titulo() }, conLoSuyo(structuredClone(doc.datos)))]);
+/* Uno guardado sin publicar que se va a cambiar por el de otro aparato */
+export async function tirarGuardado(ruta) { const { datos } = await py.llamar('abrir', { ruta }); await meter([Object.assign({ que: 'supuesto', ruta, titulo: datos.config.titulo || nombreDe(ruta) }, conLoSuyo(datos))]); }
 
 const deHace = t => { const n = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DIA); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; };
 export async function papelera(irAPregunta) {

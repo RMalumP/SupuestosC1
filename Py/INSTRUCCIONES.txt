@@ -1262,8 +1262,8 @@
        de inicio, impugnaciones, simulacro y editores están en la portada, porque son de toda
        la web. Lo demás está en un solo «Menú»: lo de cada día arriba y el resto en tres
        grupos que se abren ahí mismo (Herramientas, Este supuesto y Preferencias).
-     · Se guarda solo en ese navegador a los pocos segundos de parar de escribir; la web no
-       cambia hasta pulsar «Publicar». «Guardar» solo sale cuando hay algo que decidir: un
+     · Se guarda solo a los pocos segundos de parar de escribir; la web no cambia hasta pulsar
+       «Publicar». «Guardar» solo sale cuando hay algo que decidir: un
        supuesto nuevo, sin nombre todavía, o uno que hay que poner al día.
      · «Publicar» lo pone en la web de un toque. La flecha de al lado deja elegir archivos,
        «Dejarlo para revisar» (va a una rama y la web no cambia hasta que la pases tú, en
@@ -1307,8 +1307,16 @@
        cambia de enunciado.
      · Cambiar el bloque, el enunciado o la etiqueta de varias preguntas a la vez: «Marcar», o
        Ctrl o Mayús y un clic.
-     · Buscar en todos los supuestos: en el buscador de la portada (dice en cuántos sitios sale
-       esa palabra, e Intro los enseña), o en Ctrl+F «En todos los supuestos…».
+     · «Buscar y cambiar» (Ctrl+F), en el supuesto abierto o en todos: enseña cada sitio con el texto
+       de alrededor, el antes tachado y el después al lado. Se quita la marca de lo que no se quiera
+       cambiar, se cambia todo de una vez y se puede deshacer. «Solo palabras enteras» no toca las que
+       llevan la palabra dentro (con «LGSS» no cambia «TRLGSS»), y «Ir de uno en uno» lleva a cada
+       sitio para mirarlo. También se llega desde el buscador de la portada: dice en cuántos sitios
+       sale esa palabra, e Intro los enseña.
+     · Seguir en otro aparato: lo guardado sin publicar se queda también en el servidor del editor, solo
+       para tu cuenta. Al entrar en otro ordenador o en el móvil, la portada dice en qué supuestos hay
+       algo a medias y «Seguir aquí» lo trae, sin publicarlo. Si el mismo supuesto está cambiado en los
+       dos, pregunta con cuál te quedas y el otro va a la papelera. Al publicar o descartar, se quita.
      · Notas de revisión en una pregunta («Opciones» → «Poner nota de revisión…»): las ven los demás
        editores y en la web no salen.
      · Las impugnaciones pendientes, marcadas con ⚑ en su pregunta. Se contestan ahí mismo: la
@@ -1432,7 +1440,7 @@
   ATAJOS
      Ctrl+Intro pregunta siguiente · Ctrl+Mayús+Intro la anterior · Alt+P pregunta nueva
      Alt+1 … Alt+7 marcar la correcta · Alt+N supuesto nuevo · Alt+↑ / Alt+↓ mover, con el
-     cursor en la lista · Ctrl+S guardar ya · Ctrl+O abrir otro · Ctrl+F buscar y reemplazar
+     cursor en la lista · Ctrl+S guardar ya · Ctrl+O abrir otro · Ctrl+F buscar y cambiar
      Ctrl+Z / Ctrl+Y deshacer y rehacer · F6 vista previa · F1 ayuda · ? todos los atajos
 
 ────────────────────────────────────────────────────────────────────────────────

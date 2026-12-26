@@ -101,29 +101,34 @@ def _bloque(datos, i):
 
 # ── buscar y reemplazar ─────────────────────────────────────────────
 @publica
-def buscar(datos, texto, sensible=False):
-    return [{"ruta": list(ruta), "donde": donde, "frag": frag}
-            for _n, ruta, donde, frag in herr.buscar(datos, texto, sensible)]
-
-
-MAX_TROZOS = 6       # coincidencias que se enseñan de cada supuesto al buscar en todos
+def buscar(texto, sensible=False, entera=False, abierto=None, todos=True):
+    """Dónde sale un texto, en todos los supuestos guardados o solo en el abierto: [{ruta, titulo, sitios: [{ruta, donde, veces, partes}]}].
+    abierto: {ruta, datos} del que se está editando, que puede llevar cosas sin guardar (y no tener aún ruta)."""
+    def ver(ruta, titulo, datos):
+        hay = herr.encontrar(datos, texto, sensible, entera)
+        return [{"ruta": ruta, "titulo": titulo, "sitios": [{"ruta": list(r), "donde": donde, "veces": veces, "partes": partes} for r, donde, veces, partes in hay]}] if hay else []
+    if not todos:
+        return ver(abierto["ruta"], str(abierto["datos"]["config"].get("titulo") or ""), abierto["datos"])
+    return [x for f, d in _todos() for x in ver(_rel(f), _titulo(f, d), abierto["datos"] if abierto and abierto["ruta"] == _rel(f) else d)]
 
 
 @publica
-def buscar_en_todos(texto, sensible=False):
-    """La misma búsqueda en todos los supuestos guardados: [{ruta, titulo, total, trozos: [{ruta, donde, frag}]}]."""
-    res = []
-    for f, d in _todos():
-        hay = herr.buscar(d, texto, sensible)
-        if hay:
-            res.append({"ruta": _rel(f), "titulo": _titulo(f, d), "total": len(hay),
-                        "trozos": [{"ruta": list(r), "donde": donde, "frag": frag} for _n, r, donde, frag in hay[:MAX_TROZOS]]})
-    return res
+def operar_en_varios(operacion, de):
+    """Una operación en supuestos guardados, sin abrirlos: {ruta: sus argumentos}. Si no se puede en uno, no se toca ninguno.
+    → {hechos: {ruta: lo que devuelve la operación}, cambios}"""
+    antes, leidos, hechos = foto(), [], {}
+    for ruta, args in de.items():
+        d = dh.leer_html(_en_proyecto(ruta))[0]
+        hechos[ruta] = estructura.OPERACIONES[operacion](d, **args)
+        leidos.append((ruta, d))
+    for ruta, d in leidos:
+        _reescribir(ruta, d)
+    return _con_cambios(antes, {"hechos": hechos})
 
 
 @operacion
-def reemplazar(datos, texto, nuevo, sensible=False, solo=None):
-    n = herr.reemplazar(datos, texto, nuevo, sensible, solo=None if solo is None else {tuple(r) for r in solo})
+def reemplazar(datos, texto, nuevo, sensible=False, solo=None, entera=False):
+    n = herr.reemplazar(datos, texto, nuevo, sensible, solo=None if solo is None else {tuple(r) for r in solo}, entera=entera)
     if not n:
         raise estructura.NoSePuede("No hay nada que reemplazar.")
     return {"cuantas": n, "mensaje": "%d %s. Se puede deshacer." % (
@@ -1055,19 +1060,6 @@ def poner_fecha(datos, fecha):
     """A qué fecha está la legislación del supuesto abierto."""
     datos["config"]["ambito"] = _con_fecha(datos["config"].get("ambito"), fecha)
     return {}
-
-
-@publica
-def fechas_poner(fechas):
-    """Lo mismo en supuestos guardados: {ruta: AAAA-MM-DD}. Si alguna fecha no vale, no se toca ninguno."""
-    antes, leidos = foto(), []
-    for ruta, fecha in fechas.items():
-        d = dh.leer_html(_en_proyecto(ruta))[0]
-        poner_fecha(d, fecha)
-        leidos.append((ruta, d))
-    for ruta, d in leidos:
-        _reescribir(ruta, d)
-    return _con_cambios(antes, {})
 
 
 def _por_la_ley(f, d, normas, cambios, a_mano, abierta):

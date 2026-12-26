@@ -52,7 +52,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const g = await pg.$$eval('.utiles h2', l => l.map(x => x.textContent)); if (g.join() !== 'Cada día,La web,De vez en cuando') return g; await pg.mouse.move(400, 500); await pg.mouse.wheel(0, 700); await pg.waitForTimeout(300); const y = (await pg.locator('.utiles').boundingBox()).y; await pg.evaluate(() => scrollTo(0, 0)); await pg.locator('.tarjeta').first().scrollIntoViewIfNeeded(); return y >= 0 && y < 200 || y;
     });
     await probar('un solo buscador: por título en la lista, y dentro de todos con Intro', async () => {
-        await pg.fill('.inicio .buscador', 'viudedad'); await pg.waitForSelector('.en-textos >> text=/^Ver «viudedad» dentro de los supuestos: \\d+ sitios en \\d+$/', { timeout: 15000 }); await pg.keyboard.press('Enter'); await pg.waitForSelector('dialog[open] input >> nth=0'); const v = await pg.$$eval('dialog[open] input', l => l.map(x => x.value)); await pg.click('dialog[open] [aria-label=Cerrar]');
+        await pg.fill('.inicio .buscador', 'viudedad'); await pg.waitForSelector('.en-textos >> text=/^Ver «viudedad» dentro de los supuestos: \\d+ veces en \\d+$/', { timeout: 15000 }); await pg.keyboard.press('Enter'); await pg.waitForSelector('dialog[open] input >> nth=0'); const v = await pg.$$eval('dialog[open] input', l => l.map(x => x.value)); await pg.click('dialog[open] [aria-label=Cerrar]');
         await pg.fill('.inicio .buscador', 'qwxz'); await pg.waitForSelector('.en-textos:disabled >> text=no sale «qwxz»', { timeout: 15000 }); await pg.fill('.inicio .buscador', ''); return v.includes('viudedad') && !await pg.isVisible('.en-textos') || v;
     });
     await abrir(pg, 'supuesto_1');
