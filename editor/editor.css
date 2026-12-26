@@ -299,6 +299,9 @@ label.fila-lista .crece { white-space: normal; } select.medio { width: auto; } t
 
 /* ── buscar en todos, estadísticas y atajos ── */
 .en-todos { max-height: 50vh; } .en-todos .grupo-lista { padding: 10px 10px 4px; position: sticky; top: 0; background: var(--campo); } .en-todos .resto { padding: 4px 10px 8px; }
+.busca-todos { display: grid; gap: 10px; } .busca-todos > .fila { gap: 8px 18px; } .busca-todos .fila > select { width: auto; max-width: 100%; } .busca-todos mark { font-weight: 700; color: inherit; background: var(--ambar-fondo); border-radius: 3px; padding: 0 2px; }
+.busca-todos del, .busca-todos ins { text-decoration: none; border-radius: 3px; padding: 0 2px; } .busca-todos del { background: var(--antes); text-decoration: line-through; } .busca-todos ins { background: var(--ahora); font-weight: 600; } .busca-todos ins:empty { display: none; }
+.cambiando .fila-lista { cursor: default; height: auto; } .cambiando .fila-lista input { flex: none; margin-top: 2px; } .cambiando .grupo-lista { cursor: pointer; }
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; } .cifra { display: grid; gap: 1px; } .cifra b { font: 700 1.6rem/1.15 'Public Sans', sans-serif; } .cifra span { font-size: .84rem; color: var(--suave); }
 .v-cuerpo section { display: grid; gap: 8px; } .v-cuerpo .supuestos section { gap: 0; } .grafico { display: grid; gap: 2px; }
 .g-fila { display: grid; grid-template-columns: 3.2em minmax(60px, 1fr) minmax(8em, max-content); gap: 10px; align-items: center; padding: 4px 6px; min-height: 28px; border: 0; border-radius: 6px; background: none; font: 400 .88rem/1.3 'Public Sans', sans-serif; text-align: left; width: 100%; } .g-fila:hover { background: var(--toque); }

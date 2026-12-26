@@ -76,8 +76,9 @@ class Historial:
 
 
 # ── buscar y reemplazar ──────────────────────────────────────────────
-def _patron(texto, sensible):
-    return re.compile(re.escape(texto), 0 if sensible else re.IGNORECASE)
+def _patron(texto, sensible, entera=False):
+    """entera: solo palabras enteras («ET» no sale en «SETA»)."""
+    return re.compile((r"(?<![\wÀ-ÿ])%s(?![\wÀ-ÿ])" if entera else "%s") % re.escape(texto), 0 if sensible else re.IGNORECASE)
 
 
 LETRAS_OPCION = "ABCDEFG"
@@ -89,8 +90,9 @@ def sitios(datos):
     """Todos los textos del supuesto que se pueden buscar: (ruta, dónde, valor).
     ruta: tupla de claves para llegar al texto, p. ej. ("preguntas", 3, "a", 1)."""
     cfg = datos.get("config") or {}
-    if isinstance(cfg.get("titulo"), str):
-        yield ("config", "titulo"), "Título del supuesto", cfg["titulo"]
+    for campo, nombre in (("titulo", "Título del supuesto"), ("referencia", "Referencia del supuesto"), ("ambito", "Ámbito del supuesto")):
+        if isinstance(cfg.get(campo), str):
+            yield ("config", campo), nombre, cfg[campo]
     for k, b in enumerate(datos.get("bloques") or []):
         if isinstance(b.get("titulo"), str):
             yield ("bloques", k, "titulo"), "Bloque %s · título" % b.get("id", k + 1), b["titulo"]
@@ -146,23 +148,38 @@ def _coincidencias(texto, pat):
     return [(pos[m.start()], pos[m.end() - 1] + 1) for m in pat.finditer(vis) if m.end() > m.start()]
 
 
-def buscar(datos, texto, sensible=False):
-    """Lista de (n.º de pregunta desde 0 o None, ruta, dónde, fragmento) en TODO el supuesto
-    (preguntas, enunciados, hechos, hitos y títulos). Las marcas de formato no estorban."""
+def _con_lo_de_alrededor(texto, trozos, margen):
+    """[texto, encontrado, texto, encontrado, …, texto], con «…» donde se salta algo."""
+    partes, fin = [], 0
+    for k, (a, b) in enumerate(trozos + [(len(texto), None)]):
+        hueco, cabe = texto[fin:a], margen * (1 if k == 0 or b is None else 2)
+        if len(hueco) > cabe + 12:       # se corta entre palabras
+            hueco = ((hueco[:margen].rsplit(" ", 1)[0] + " ") if k else "") + "…" + ((" " + hueco[-margen:].split(" ", 1)[-1]) if b is not None else "")
+        partes.append(hueco)
+        if b is not None:
+            partes.append(texto[a:b])
+            fin = b
+    return partes
+
+
+def encontrar(datos, texto, sensible=False, entera=False, margen=60):
+    """[(ruta, dónde, cuántas veces, partes)] de cada texto de TODO el supuesto en que sale (preguntas, enunciados, hechos, hitos
+    y títulos). Las marcas de formato no estorban. partes: ver _con_lo_de_alrededor."""
     if not texto:
         return []
-    pat = _patron(texto, sensible)
-    salida = []
+    pat, salida = _patron(texto, sensible, entera), []
     for ruta, donde, valor in sitios(datos):
-        trozos = _coincidencias(valor or "", pat)
+        vis = _visible(valor or "")[0]
+        trozos = [m.span() for m in pat.finditer(vis)]
         if trozos:
-            vis = _visible(valor)[0]
-            m = pat.search(vis)
-            a = max(0, m.start() - 25)
-            frag = vis[a:m.end() + 25].replace("\n", " ")
-            n = ruta[1] if ruta[0] == "preguntas" else None
-            salida.append((n, ruta, donde + (" (×%d)" % len(trozos) if len(trozos) > 1 else ""), frag))
+            salida.append((ruta, donde, len(trozos), _con_lo_de_alrededor(vis.replace("\n", " "), trozos, margen)))
     return salida
+
+
+def buscar(datos, texto, sensible=False, entera=False):
+    """Lo mismo, en una línea: (n.º de pregunta desde 0 o None, ruta, dónde, fragmento)."""
+    return [(ruta[1] if ruta[0] == "preguntas" else None, ruta, donde + (" (×%d)" % veces if veces > 1 else ""), "".join(partes[:3]))
+            for ruta, donde, veces, partes in encontrar(datos, texto, sensible, entera, 25)]
 
 
 def _reemplazar_en(texto, pat, nuevo):
@@ -180,11 +197,11 @@ def _reemplazar_en(texto, pat, nuevo):
     return texto, len(trozos)
 
 
-def reemplazar(datos, texto, nuevo, sensible=False, solo=None):
+def reemplazar(datos, texto, nuevo, sensible=False, solo=None, entera=False):
     """Cambia en todo el supuesto (o solo en las rutas de `solo`). Devuelve cuántas sustituciones hizo."""
     if not texto:
         return 0
-    pat = _patron(texto, sensible)
+    pat = _patron(texto, sensible, entera)
     total = 0
     for ruta, _donde, valor in list(sitios(datos)):
         if solo is not None and ruta not in solo:

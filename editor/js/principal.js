@@ -19,6 +19,7 @@ import { comprobar } from './comprobar.js';
 import { otraLey } from './citas.js';
 import * as normas from './normas.js';
 import * as util from './herramientas.js';
+import { buscar } from './buscar.js';
 import { bajarCompleto, importarCompleto } from './ida-y-vuelta.js';
 import { estadisticas, falladas } from './estadisticas.js';
 import { versiones } from './versiones.js';
@@ -113,7 +114,7 @@ function rapido(si) { document.body.classList.toggle('rapido', si); if (!si) { h
 function filasMenu() {
     const hay = !!doc.datos, nada = !hay || !doc.datos.preguntas.length, ayudas = document.body.classList.contains('con-tecnicas'), oscuro = document.documentElement.dataset.tema === 'oscuro', completo = { texto: 'Importar supuesto completo…', al: () => importarCompleto() };
     return [
-        { texto: BUSCAR_ORDEN, tecla: 'Ctrl+K', al: () => buscarOrden(ordenes()) }, hay ? { texto: 'Buscar y reemplazar…', tecla: 'Ctrl+F', al: () => util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) } : { texto: 'Buscar en todos los supuestos…', tecla: 'Ctrl+F', al: () => util.buscarEnTodos(irAOtro) }, '-',
+        { texto: BUSCAR_ORDEN, tecla: 'Ctrl+K', al: () => buscarOrden(ordenes()) }, { texto: hay ? 'Buscar y cambiar…' : 'Buscar y cambiar en todos los supuestos…', tecla: 'Ctrl+F', al: () => buscar(irAOtro) }, '-',
         hay && { texto: 'Abrir otro…', tecla: 'Ctrl+O', al: archivo.ventanaAbrir }, { texto: 'Supuesto nuevo', tecla: 'Alt+N', al: () => supuestoNuevo() }, !hay && completo, hay && { texto: 'Oculto en la web', marcada: !!doc.oculto, apagado: doc.oculto === null, al: () => archivo.ocultarAbierto(!doc.oculto) }, deUnToque() && { texto: 'Publicar de otra forma…', al: elegirYPublicar }, '-',
         hay && { grupo: 'Este supuesto', filas: [
             { texto: 'Leer entero o imprimir…', apagado: nada, al: () => leer(irASitio) }, { texto: 'Hacerlo como un alumno…', apagado: nada, al: () => vista.comoAlumno(irAPregunta) }, { texto: 'Guardar como…', tecla: 'Ctrl+Mayús+S', al: () => archivo.guardar({ como: true }) }, { texto: 'Duplicar como supuesto nuevo…', al: archivo.duplicar }, { texto: 'Versiones anteriores…', apagado: !doc.ruta, al: versiones },
@@ -257,7 +258,7 @@ document.addEventListener('keydown', e => {
     if (c && k === 'k' && !aspecto.rapido()) return hacer(() => buscarOrden(ordenes()));
     if (alt && e.code === 'KeyN') return hacer(() => supuestoNuevo());
     if (e.key === '?' && !escribiendo) return hacer(util.atajos);
-    if (c && k === 'f') return hacer(() => doc.datos ? util.buscar(irASitio, t => util.buscarEnTodos(irAOtro, t)) : util.buscarEnTodos(irAOtro));
+    if (c && k === 'f') return hacer(() => buscar(irAOtro));
     if (!doc.datos || ventanaAbierta) return;
     if (e.key === 'F6') return hacer(vista.ver);
     if (alt && e.code === 'KeyC' && !MOVIL.matches) return hacer(() => soloLaFicha(!aspecto.concentrado()));

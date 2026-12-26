@@ -686,9 +686,9 @@ class Herramientas(unittest.TestCase):
 
     def test_buscar_y_reemplazar(self):
         self.d["preguntas"][2]["q"] = "Dispone de diez <b>días</b> y otros diez días"
-        r = llamar("buscar", datos=self.d, texto="DIEZ DÍAS")
+        r = llamar("buscar", texto="DIEZ DÍAS", abierto={"ruta": None, "datos": self.d}, todos=False)[0]["sitios"]
         mia = [x for x in r if x["ruta"] == ["preguntas", 2, "q"]]
-        self.assertIn("(×2)", mia[0]["donde"])
+        self.assertEqual((mia[0]["veces"], mia[0]["partes"]), (2, ["Dispone de ", "diez días", " y otros ", "diez días", ""]))
         d, ir = operar(self.d, "reemplazar", texto="diez días", nuevo="un mes", solo=[["preguntas", 2, "q"]])
         self.assertEqual((d["preguntas"][2]["q"], ir["cuantas"]), ("Dispone de un mes y otros un mes", 2))
         self.assertIn("nada que reemplazar", fallo("operar", datos=self.d, operacion="reemplazar", texto="xyzxyz", nuevo=""))
@@ -1070,10 +1070,27 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertIn("a mano", fallo("guardar_solo", datos=self.d))
 
     def test_buscar_en_todos(self):
-        r = llamar("buscar_en_todos", texto="seguridad social")
+        r = llamar("buscar", texto="seguridad social")
         self.assertGreater(len(r), 3)
-        self.assertTrue(all(x["total"] >= len(x["trozos"]) > 0 for x in r))
-        self.assertEqual(llamar("buscar_en_todos", texto="esto no está en ningún sitio"), [])
+        for y in [y for x in r for y in x["sitios"]]:                # cada vez que sale, entre lo que tiene alrededor
+            self.assertEqual({p.lower() for p in y["partes"][1::2]}, {"seguridad social"})
+            self.assertEqual((len(y["partes"]), len(y["partes"][1::2])), (2 * y["veces"] + 1, y["veces"]))
+        self.assertEqual(llamar("buscar", texto="esto no está en ningún sitio"), [])
+        total = lambda **q: sum(y["veces"] for x in llamar("buscar", sensible=True, **q) for y in x["sitios"])
+        self.assertGreater(total(texto="ET"), total(texto="ET", entera=True))          # «RETA» no es el ET
+        # el abierto cuenta con lo que lleve sin guardar
+        d = copy.deepcopy(self.d); d["config"]["ambito"] = "Ámbito inventado"
+        self.assertEqual([x["sitios"][0]["donde"] for x in llamar("buscar", texto="ámbito inventado", abierto={"ruta": "supuestos/supuesto_1.html", "datos": d})], ["Ámbito del supuesto"])
+
+    def test_cambiar_en_varios(self):
+        r = llamar("buscar", texto="LGSS", entera=True)[:3]
+        de = {x["ruta"]: {"texto": "LGSS", "nuevo": "TRLGSS", "entera": True, "solo": [x["sitios"][0]["ruta"]]} for x in r}
+        x = llamar("operar_en_varios", operacion="reemplazar", de=de)
+        self.assertEqual({k: v["cuantas"] for k, v in x["hechos"].items()}, {y["ruta"]: y["sitios"][0]["veces"] for y in r})
+        self.assertEqual(set(x["cambios"]) - {"datos/supuestos-datos.js"}, set(de))
+        quedan = {y["ruta"]: sum(z["veces"] for z in y["sitios"]) for y in llamar("buscar", texto="LGSS", entera=True)}
+        for y in r:
+            self.assertEqual(quedan.get(y["ruta"], 0), sum(z["veces"] for z in y["sitios"][1:]))
 
     def test_estadisticas_en_numeros(self):
         r = llamar("estadisticas_numeros", datos=self.d)
@@ -1435,9 +1452,9 @@ class LoDelEditorNuevo(unittest.TestCase):
             puente.guardar(d, r)
         self.assertEqual([ph.pendientes()[r]["sinFecha"] for r in rutas], [[{"n": None, "propuesta": "2025-10-26"}]] * 2)
         with self.assertRaises(ValueError):
-            ph.fechas_poner({rutas[0]: "2025-10-26", rutas[1]: "ayer"})
+            ph.operar_en_varios("poner_fecha", {rutas[0]: {"fecha": "2025-10-26"}, rutas[1]: {"fecha": "ayer"}})
         self.assertEqual(ph._leer(COPIA / rutas[0])["config"]["ambito"], "Varios")      # o todos o ninguno
-        self.assertEqual(set(ph.fechas_poner(dict.fromkeys(rutas, "2025-10-26"))["cambios"]), set(rutas))
+        self.assertEqual(set(ph.operar_en_varios("poner_fecha", dict.fromkeys(rutas, {"fecha": "2025-10-26"}))["cambios"]), set(rutas))
         self.assertEqual([(ph._leer(COPIA / r)["config"]["ambito"], ph.pendientes()[r]["sinFecha"]) for r in rutas], [("Varios · Legislación a 26 de octubre de 2025", [])] * 2)
 
     def test_las_citas_de_la_web_son_las_mismas(self):

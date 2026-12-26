@@ -6,6 +6,7 @@ import * as archivo from './archivo.js';
 import { temasDePreguntas } from './temas.js';
 import * as normas from './normas.js';
 import * as util from './herramientas.js';
+import { buscar, veces } from './buscar.js';
 import { importarCompleto } from './ida-y-vuelta.js';
 import { menuInicio } from './menu-inicio.js';
 import * as py from './py.js';
@@ -44,8 +45,8 @@ export const deLaWeb = ir => [
     ['Temas de las preguntas', 'Ponerlos, y encender lo que va por temas', temasDePreguntas, AVECES], ['Papelera', 'Preguntas y supuestos borrados', () => papelera(ir.pregunta), AVECES]].filter(Boolean);
 export async function inicio(cuerpo, ir, sigue) {
     /* lo que se busca, también dentro de las preguntas, las motivaciones y los hechos de todos: cuántas veces sale, y verlas */
-    let q = '', espera; const enTodos = boton('', () => util.buscarEnTodos(ir.sitio, q || undefined), { clase: 'enlace en-textos', hidden: true, title: 'En las preguntas, las motivaciones y los hechos de todos  ·  Intro' });
-    const contar = async t => { const r = await py.llamar('buscar_en_todos', { texto: t, sensible: false }).catch(() => null); if (!r || t !== q) return; const n = r.reduce((s, x) => s + x.total, 0); enTodos.textContent = !n ? 'Dentro de los supuestos no sale «' + t + '».' : 'Ver «' + t + '» dentro de los supuestos: ' + (n === 1 ? 'un sitio' : n + ' sitios en ' + (r.length === 1 ? 'uno' : r.length)); enTodos.disabled = !n; };
+    let q = '', espera; const enTodos = boton('', () => buscar(ir.sitio, { todos: true, texto: q || undefined }), { clase: 'enlace en-textos', hidden: true, title: 'En las preguntas, las motivaciones y los hechos de todos  ·  Intro' });
+    const contar = async t => { const r = await py.llamar('buscar', { texto: t }).catch(() => null); if (!r || t !== q) return; const n = veces(r); enTodos.textContent = !n ? 'Dentro de los supuestos no sale «' + t + '».' : 'Ver «' + t + '» dentro de los supuestos: ' + (n === 1 ? 'una vez' : n + ' veces en ' + (r.length === 1 ? 'uno' : r.length)); enTodos.disabled = !n; };
     const l = await archivo.lista((r, b) => { if (r) archivo.abrir(r); else archivo.recuperar(b); }, t => { q = t.trim(); clearTimeout(espera); enTodos.hidden = q.length < 2; enTodos.disabled = false; enTodos.textContent = 'Buscar «' + q + '» dentro de los supuestos'; if (q.length > 1) espera = setTimeout(contar, 350, q); }, enTodos).catch(e => h('p.error', e.message));
     if (!sigue()) return;                                            // mientras llegaba la lista ya se ha abierto uno
     const grupos = new Map(), cifras = {}; deLaWeb(ir).forEach(([texto, que, al, g]) => { if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(boton([h('b', texto), cifras[texto] = h('span.cifra-util', { hidden: true })], al, { clase: 'util', title: que })); });

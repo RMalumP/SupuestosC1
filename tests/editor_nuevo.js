@@ -99,7 +99,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await abre('zzz'); if (await pg.locator('.ordenes .vacio').count() !== 1) return 'no dice que no hay'; await pg.keyboard.press('Enter'); await pg.keyboard.press('Escape'); await sinVentanas();
     });
     await probar('buscar en todos los supuestos y saltar al sitio', async () => {
-        await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'LGSS'); await ventana(pg, 'En todos los supuestos…'); await pg.waitForFunction(() => document.querySelectorAll('.en-todos .grupo-lista').length > 2, null, { timeout: 20000 }); const otro = pg.locator('.en-todos .fila-lista', { hasText: /^P\d+ · / }).last(), donde = await otro.textContent(); await otro.click(); await sinVentanas(); await pg.waitForFunction(() => location.hash !== '#supuesto_1'); await enPregunta(+/^P(\d+)/.exec(donde)[1]);
+        await pg.keyboard.press('Control+F'); await pg.fill('dialog input >> nth=0', 'LGSS'); await pg.click('dialog >> text=/^En todos$/'); await pg.waitForFunction(() => document.querySelectorAll('.en-todos .grupo-lista').length > 2, null, { timeout: 20000 }); const otro = pg.locator('.en-todos .fila-lista', { hasText: /^P\d+ · / }).last(), donde = await otro.textContent(); await otro.click(); await sinVentanas(); await pg.waitForFunction(() => location.hash !== '#supuesto_1'); await enPregunta(+/^P(\d+)/.exec(donde)[1]);
     });
     await probar('estadísticas dibujadas, y más falladas con salto a la pregunta', async () => {
         await abrir(pg, 'supuesto_1'); const t = csv((await doc(pg)).datos.config.titulo); gh.hoja = 'Marca temporal,Nombre supuesto,Pregunta 1,Pregunta 2\n1/1/2026,' + t + ',Correcta,Incorrecta: la c\n2/1/2026,' + t + ',Correcta,Incorrecta: la c\n';
