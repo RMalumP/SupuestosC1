@@ -136,7 +136,7 @@ function filasMenu() {
         { grupo: 'Preferencias', filas: [
             { texto: 'Tema oscuro', marcada: oscuro, al: () => ponerTema(oscuro ? 'claro' : 'oscuro') }, { texto: 'Letra y espacio…', al: () => aspecto.ventanaAspecto(ponerTema) }, hay && !MOVIL.matches && { texto: 'Solo la ficha', tecla: 'Alt+C', marcada: aspecto.concentrado(), al: () => soloLaFicha(!aspecto.concentrado()) }, hay && { texto: 'Ver todas las ayudas', marcada: ayudas, al: () => { document.body.classList.toggle('con-tecnicas', !ayudas); prefs.poner('ayudas', !ayudas); } },
             hay && { texto: 'Marcas de formato a la vista', tecla: 'Ctrl+Mayús+M', marcada: texto.marcasVisibles(), al: () => texto.ponerMarcas(!texto.marcasVisibles()) }] }, '-',
-        { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
+        !MOVIL.matches && { texto: 'Atajos de teclado', tecla: '?', al: util.atajos }, { texto: 'Ayuda', tecla: 'F1', al: ayuda }, { texto: 'Cerrar sesión' + (api.quien().nombre ? ' (' + api.quien().nombre + ')' : ''), al: salir }];
 }
 /* Lo del menú, los botones de arriba y lo que en la portada es de toda la web (sin repetir lo que ya está en el menú) */
 const BUSCAR_ORDEN = 'Buscar una orden…', paraIr = { pregunta: n => irAPregunta(n), sitio: (r, s) => irAOtro(r, s), lista: () => aPreguntas() };

@@ -1,6 +1,6 @@
 /* MENÚ DE INICIO · orden, títulos, secciones y qué se ve en la portada de la web
    Los cambios los hace Python (Py/puente_menu.py) sobre una copia; no se guarda nada hasta pulsar «Guardar». */
-import { h, ventana, boton, entrada, casilla, campo, opciones, pedir, confirmar, vaciar, estado, ocupado } from './ui.js';
+import { h, ventana, boton, entrada, casilla, campo, opciones, pedir, confirmar, vaciar, estado, ocupado, sinGritar } from './ui.js';
 import { lista } from './lista.js';
 import * as py from './py.js';
 import * as proyecto from './proyecto.js';
@@ -18,7 +18,7 @@ export async function menuInicio() {
     function pintar() {
         const foco = acciones.contains(document.activeElement) ? document.activeElement.textContent : null, con = sitio.contains(document.activeElement), arriba = sitio.firstChild ? sitio.firstChild.scrollTop : 0, q = filtro.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const ver = v.filas.filter(f => !q.length || f.nivel === 2 && q.every(p => [f.titulo, f.ref, f.sel, f.desc].join(' ').toLowerCase().includes(p))), k = ver.findIndex(f => f.sel === sel);
-        const l = lista({ etiqueta: 'Menú de inicio', elegida: k, vacio: 'Ninguno coincide.', alElegir: (j, conTeclas) => { const doble = !conTeclas && sel === ver[j].sel && Date.now() - ultimoClic < 450; ultimoClic = doble ? 0 : Date.now(); sel = ver[j].sel; pintar(); if (doble) abrirElegido(); }, filas: ver.map(f => ({ clase: 'nivel-' + f.nivel + (f.oculto ? ' oculto' : ''), hijos: f.nivel === 2 ? [h('span.circulo', f.letra), h('span.crece', f.titulo), f.oculto && h('span.chip', 'oculto'), h('span.donde', f.ref)] : [h('span.crece', f.titulo)] })) });
+        const l = lista({ etiqueta: 'Menú de inicio', elegida: k, vacio: 'Ninguno coincide.', alElegir: (j, conTeclas) => { const doble = !conTeclas && sel === ver[j].sel && Date.now() - ultimoClic < 450; ultimoClic = doble ? 0 : Date.now(); sel = ver[j].sel; pintar(); if (doble) abrirElegido(); }, filas: ver.map(f => ({ clase: 'nivel-' + f.nivel + (f.oculto ? ' oculto' : ''), hijos: f.nivel === 2 ? [h('span.circulo', f.letra), h('span.crece', sinGritar(f.titulo)), f.oculto && h('span.chip', 'oculto'), h('span.donde', f.ref)] : [h('span.crece', f.titulo)] })) });
         vaciar(sitio, l); l.scrollTop = arriba; const e = l.querySelector('.elegida'); if (e && (e.offsetTop < l.scrollTop || e.offsetTop + e.offsetHeight > l.scrollTop + l.clientHeight)) l.scrollTop = e.offsetTop - l.clientHeight / 3; if (con) l.focus({ preventScroll: true });
         const t = tipo(), i = t === 'i', c = 'sg'.includes(t), b = (texto, al, apagado, clase) => boton(texto, al, { disabled: !!apagado, clase: clase || '' });
         vaciar(acciones, sel ? h('p.menudo', 'Elegido: ' + fila().titulo) : h('p.menudo', 'Elige algo de la lista.'),

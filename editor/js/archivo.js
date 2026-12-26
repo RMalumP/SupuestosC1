@@ -86,7 +86,7 @@ export async function lista(alElegir, alBuscar, dentro) {
             }))), !grupos.size && h('p.vacio', 'Ninguno coincide.'));
     };
     pintar('');
-    return Object.assign(h('div.lista-supuestos', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: dentro ? 'Buscar un supuesto, o una palabra dentro de todos…' : 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador', onkeydown: e => { if (e.key === 'Enter' && dentro && e.target.value.trim()) { e.preventDefault(); dentro.click(); } } }), dentro, filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
+    return Object.assign(h('div.lista-supuestos', entrada('', q => { pintar(q); if (alBuscar) alBuscar(q); }, { type: 'search', placeholder: dentro ? 'Buscar un supuesto o una palabra…' : 'Buscar supuesto…', 'aria-label': 'Buscar supuesto', autofocus: !alBuscar, clase: 'buscador', onkeydown: e => { if (e.key === 'Enter' && dentro && e.target.value.trim()) { e.preventDefault(); dentro.click(); } } }), dentro, filtros, sitio), { repintar: () => pintar(ultima), rutas: todos.map(x => x.ruta) });
 }
 export async function ventanaAbrir() {
     if (!await soltar()) return;

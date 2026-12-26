@@ -20,7 +20,7 @@ const WORD = '/proyecto/nuevas/importar.docx';
 export function cajaDePreguntas(filas, foco) {
     let csv = false, word = false, negrita = true, leido = ''; const mal = linea();
     const caja = h('textarea.codigo', { rows: filas, 'aria-label': 'Preguntas', autofocus: foco, spellcheck: 'false', placeholder: '1) Texto de la pregunta\na) opción\nb) *opción correcta (con * delante)\nc) opción\nd) opción\nMotivación: texto opcional\nConsejo: texto opcional\n\n2) La siguiente, después de una línea en blanco…' });
-    const formato = desplegable([[false, 'Texto'], [true, 'CSV (tabla)']], csv, x => { csv = x; }, { 'aria-label': 'Formato', clase: 'medio' }), cNegrita = casilla('En el Word, la opción entera en negrita o resaltada es la correcta', negrita, async x => {
+    const formato = desplegable([[false, 'Texto'], [true, 'CSV (tabla)']], csv, x => { csv = x; }, { 'aria-label': 'Formato', clase: 'medio corto' }), cNegrita = casilla('En el Word, la opción entera en negrita o resaltada es la correcta', negrita, async x => {
         if (caja.value !== leido && !await confirmar('Volver a leer el Word', 'Se pierde lo que hayas cambiado en la caja.', 'Volver a leerlo')) { cNegrita.firstChild.checked = negrita; return; } negrita = x; leerWord();
     }); cNegrita.hidden = true;
     const poner = (t, esCsv) => { caja.value = leido = t; csv = esCsv; formato.selectedIndex = esCsv ? 1 : 0; mal.decir(''); };

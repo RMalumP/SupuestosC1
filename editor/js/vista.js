@@ -68,7 +68,7 @@ function marcoCon(html, alPintar, alDecirCual) {
 /* Móvil u ordenador: los dos botones y el hueco que cambian */
 function conAncho(marco) {
     const hueco = h('div.hueco', marco), ancho = movil => { hueco.classList.toggle('movil', movil); bMovil.setAttribute('aria-pressed', String(movil)); bAncho.setAttribute('aria-pressed', String(!movil)); prefs.poner('vistaMovil', movil); };
-    const bAncho = boton('Ordenador', () => ancho(false)), bMovil = boton('Móvil', () => ancho(true)); ancho(prefs.leer('vistaMovil', matchMedia('(max-width: 859px)').matches)); return { hueco, botones: h('span.par', bAncho, bMovil, botonSol()) };
+    const bAncho = boton('Ordenador', () => ancho(false), { clase: 'solo-ancho' }), bMovil = boton('Móvil', () => ancho(true), { clase: 'solo-ancho' }); const enMovil = matchMedia('(max-width: 859px)').matches; ancho(enMovil || prefs.leer('vistaMovil', false)); return { hueco, botones: h('span.par', bAncho, bMovil, botonSol()) };
 }
 /* Hacer el examen de principio a fin, como en la web, y apuntar los fallos sin salir: van a la nota de su pregunta */
 export async function comoAlumno(irAPregunta) {
