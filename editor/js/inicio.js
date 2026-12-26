@@ -23,6 +23,7 @@ import { banco } from './banco.js';
 import { calendario, avisoProgramadas, proxima } from './calendario.js';
 import { pruebas } from './pruebas.js';
 import * as pendiente from './pendiente.js';
+import { avisoAparatos } from './seguir.js';
 
 /* Los editores que no suben a GitHub han mandado cambios: se ve nada más entrar */
 function avisoEnvios(ir) {
@@ -52,10 +53,10 @@ export async function inicio(cuerpo, ir, sigue) {
     const grupos = new Map(), cifras = {}; deLaWeb(ir).forEach(([texto, que, al, g]) => { if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(boton([h('b', texto), cifras[texto] = h('span.cifra-util', { hidden: true })], al, { clase: 'util', title: que })); });
     const decir = (cual, n) => { cifras[cual].textContent = n; cifras[cual].hidden = !n; }, bPendiente = cifras.Pendiente, bCalendario = cifras.Calendario, rotular = () => decir('Pendiente', pendiente.total()); rotular();
     pendiente.alMirar(() => { if (!bPendiente.isConnected) return; rotular(); l.repintar(); }); if (l.rutas) pendiente.mirar(l.rutas);
-    const viejas = h('div'), hueco = h('div'), alProgramar = () => { vaciar(hueco, avisoProgramadas(alProgramar)); decir('Calendario', proyecto.esperan().length); bCalendario.parentNode.title = proxima() || 'Lo publicado y lo que saldrá solo'; l.repintar && l.repintar(); };
+    const otros = h('div'), viejas = h('div'), hueco = h('div'), alProgramar = () => { vaciar(hueco, avisoProgramadas(alProgramar)); decir('Calendario', proyecto.esperan().length); bCalendario.parentNode.title = proxima() || 'Lo publicado y lo que saldrá solo'; l.repintar && l.repintar(); };
     if (proyecto.p.programadas) alProgramar(); proyecto.mirarProgramadas().then(() => { if (bCalendario.isConnected) alProgramar(); }).catch(() => { /* sin conexión: se verá la próxima vez */ });
     const mas = boton('⋯', () => menu(mas, [{ texto: 'Importar…', al: () => importarCompleto() }, { texto: 'Simulacro…', al: simulacro }]), { clase: 'solo-movil', 'aria-label': 'Otras formas de empezar', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });      // en el móvil no caben los tres botones
     vaciar(cuerpo, h('div.inicio-partes',
-        h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), h('div.fila', boton('Importar…', () => importarCompleto(), { clase: 'solo-ancho', title: 'Un supuesto completo que has cambiado en tu ordenador' }), boton('Simulacro…', simulacro, { clase: 'solo-ancho', title: 'Un examen nuevo con preguntas al azar' }), boton('＋ Nuevo supuesto', () => supuestoNuevo(), { clase: 'principal', title: 'Alt+N' }), mas)), avisoEnvios(ir), hueco, viejas, l),
-        h('aside.utiles', { 'aria-label': 'De toda la web' }, [...grupos].map(([g, l]) => [h('h2', g), l])))); avisoAtrasadas(viejas);
+        h('section', h('div.fila.inicio-cab', h('h1', 'Supuestos'), h('div.fila', boton('Importar…', () => importarCompleto(), { clase: 'solo-ancho', title: 'Un supuesto completo que has cambiado en tu ordenador' }), boton('Simulacro…', simulacro, { clase: 'solo-ancho', title: 'Un examen nuevo con preguntas al azar' }), boton('＋ Nuevo supuesto', () => supuestoNuevo(), { clase: 'principal', title: 'Alt+N' }), mas)), avisoEnvios(ir), otros, hueco, viejas, l),
+        h('aside.utiles', { 'aria-label': 'De toda la web' }, [...grupos].map(([g, l]) => [h('h2', g), l])))); avisoAtrasadas(viejas); avisoAparatos().then(l => vaciar(otros, l));
 }

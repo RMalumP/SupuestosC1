@@ -99,8 +99,9 @@ export function salirDelSupuesto() { fotos.olvidar(); cerrar(); enDireccion(); }
 
 /* ───────── abrir ───────── */
 const enDireccion = () => { try { history.replaceState(null, '', doc.ruta ? '#' + nombreDe(doc.ruta) : location.pathname); } catch (e) { /* da igual */ } };
+let antesDeAbrir = async () => true; export const alIrAAbrir = fn => { antesDeAbrir = fn; };      // fn(ruta) → false: no se abre
 export async function abrir(ruta, yaSoltado) {
-    if (!yaSoltado && !await soltar()) return false;
+    if (!yaSoltado && !await soltar() || !await antesDeAbrir(ruta)) return false;
     try {
         if (proyecto.chocaAlAbrir(ruta)) {
             const r = await elegir('Ha cambiado en los dos sitios', '«' + nombreDe(ruta) + '» tiene cambios guardados en este navegador y, mientras tanto, también ha cambiado lo publicado.\n\n¿Con cuál te quedas?', [{ texto: 'Con lo publicado', valor: 'alli' }, { texto: 'Con lo de este navegador', valor: 'aqui', clase: 'principal' }]);

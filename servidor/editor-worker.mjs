@@ -25,7 +25,7 @@
      REPO           (texto)   usuario/repositorio
      ORIGENES       (texto)   webs desde las que se puede usar, separadas por comas
      GOOGLE_CLIENT_ID (texto, opcional) solo si cambia el «clientId» de config/sync-config.js
-     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar, lo programado, las plantillas propias, las direcciones de prueba y los intentos fallidos. Sin él solo entra la maestra
+     ALMACEN        (KV) las cuentas de los otros editores, lo que mandan a revisar, lo programado, lo que se tiene a medias en cada aparato, las plantillas propias, las direcciones de prueba y los intentos fallidos. Sin él solo entra la maestra
    Pasos completos en servidor/LEEME-EDITOR.md.
 
    Rutas (todas menos «/», «/editor» y «/entrar» piden la cabecera Authorization: Bearer SESIÓN):
@@ -72,6 +72,12 @@
      POST /programar/archivo?id=…&sha=…  {content, encoding}  → {sha}
      POST /programar         {id, cuando, mensaje, version, cambios: [{ruta, sha, base}]}  → la ficha
      POST /programar/hora    {id, cuando}            POST /programar/quitar  {id}
+   Seguir en otro aparato: lo guardado y sin publicar en cada navegador («equipo»). Cada uno ve solo lo suyo:
+     GET  /aparatos?equipo=…           → {aparatos: [{equipo, nombre, fecha, archivos: {ruta: {sha, base}}}], llevado: {ruta: {sha, nombre}}}     los demás, y lo de este que se ha seguido en otro
+     POST /aparatos/archivo?equipo=…   (los bytes, tal cual)  → {sha}        GET /aparatos/archivo?equipo=…&sha=…  → uno de ellos
+     POST /aparatos          {equipo, nombre, archivos, recien: [sha]}  → {faltan: [sha], llevado}     lo que hay ahora en este, entero
+     POST /aparatos/llevar   {de, nombre, archivos: {ruta: sha}}        se sigue aquí («nombre») con lo de otro
+     POST /aparatos/suelto   {equipo}     este ya ha soltado lo llevado
    Plantillas propias (un enunciado, un bloque o una pregunta guardados para otra vez). Las ven todos los que tienen cuenta:
      GET  /plantillas                  → {plantillas: [{id, que, titulo, detalle, nombre, mia, fecha}]}      GET /plantillas?id=…  → su contenido
      POST /plantillas        {id, que, titulo, detalle, datos}      POST /plantillas/quitar  {id}
@@ -225,7 +231,7 @@ async function cambiarCuenta(env, b) {
 }
 async function borrarCuenta(env, b) {
     conAlmacen(env); const correo = correoLimpio(b.correo);
-    await Promise.all(['c:', 'k:', 'u:'].map(x => env.ALMACEN.delete(x + correo)));          // lo que hubiera mandado a revisar se queda hasta que la maestra decida
+    await Promise.all(['c:', 'k:', 'u:'].map(x => env.ALMACEN.delete(x + correo)).concat(['m:', 'w:', 'l:'].map(x => limpiar(env, x + correo + ':', new Set()))));          // lo que hubiera mandado a revisar se queda hasta que la maestra decida
     return { borrada: correo };
 }
 
@@ -364,14 +370,14 @@ async function ramaValida(env, persona, rama, escribir) {
 }
 
 /* Lo que este servidor hace y uno de antes no: el editor no lo ofrece si falta */
-const SABE = ['respuestas', 'actividad', 'temas'];
+const SABE = ['respuestas', 'actividad', 'temas'], CON_ALMACEN = ['aparatos'];
 async function estado(env, persona) {
     const rama = await principal(env);
     const [commit, refs] = await Promise.all([cabeza(env, rama), githubJson(env, '/git/matching-refs/heads/editor-')]);
     const fecha = r => r.nombre.slice(-10) + r.nombre;
     const ramas = refs.map(r => ({ nombre: r.ref.replace('refs/heads/', ''), commit: r.object.sha }))
         .filter(r => esSuya(persona, r.nombre)).sort((a, b) => fecha(a) < fecha(b) ? 1 : -1).slice(0, persona.maestra ? 30 : 10);
-    const res = { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona, sabe: SABE };
+    const res = { repo: env.REPO.trim(), principal: rama, commit, ramas, quien: persona, sabe: env.ALMACEN ? SABE.concat(CON_ALMACEN) : SABE };
     if (persona.propone) res.envio = await env.ALMACEN.get('e:' + persona.correo, 'json');
     if (persona.maestra && env.ALMACEN) res.envios = (await env.ALMACEN.list({ prefix: 'e:' })).keys.map(k => k.metadata).filter(Boolean);
     return res;
@@ -526,6 +532,54 @@ async function ponerNotas(env, persona, b) {
     return { notas };
 }
 
+/* ───────── seguir en otro aparato ─────────
+   Lo que cada uno tiene guardado y sin publicar en cada navegador (EQUIPO), para seguir con ello en otro. Solo lo ve su cuenta.
+     m:CORREO:EQUIPO         {nombre, fecha, archivos: {ruta: {sha, base}}}
+     w:CORREO:EQUIPO:HUELLA  cada uno de esos archivos
+     l:CORREO:EQUIPO         lo que se ha seguido en otro aparato y ese aún no sabe: {ruta: {sha, nombre}}. Cuando se entera, lo suelta */
+const MAX_APARATOS = 8;
+const deAparato = (env, persona, equipo) => { conAlmacen(env); if (!ID.test(equipo || '')) throw new Fallo(400, 'aparato', 'No se sabe de qué aparato se trata.'); return persona.correo + ':' + equipo; };
+async function aparatos(env, persona, equipo) {
+    const mio = deAparato(env, persona, equipo), prefijo = 'm:' + persona.correo + ':', [l, llevado] = await Promise.all([env.ALMACEN.list({ prefix: prefijo }), env.ALMACEN.get('l:' + mio, 'json')]);
+    const otros = await Promise.all(l.keys.filter(k => k.name !== 'm:' + mio).map(async k => Object.assign({ equipo: k.name.slice(prefijo.length) }, await env.ALMACEN.get(k.name, 'json'))));
+    return { aparatos: otros.filter(x => x.archivos).sort((a, b) => b.fecha - a.fecha), llevado: llevado || {} };
+}
+async function guardarDeAparato(req, env, persona, equipo) {
+    const mio = deAparato(env, persona, equipo), bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > MAX_IMAGEN) throw new Fallo(413, 'grande', 'El archivo pesa demasiado (máximo 8 MB).');
+    const sha = await huellaGit(bytes); await env.ALMACEN.put('w:' + mio + ':' + sha, bytes); return { sha };
+}
+async function archivoDeAparato(env, persona, equipo, sha) {
+    const bytes = HUELLA.test(sha || '') && await env.ALMACEN.get('w:' + deAparato(env, persona, equipo) + ':' + sha, 'arrayBuffer');
+    if (!bytes) throw new Fallo(404, 'no_existe', 'Todavía no ha llegado todo lo de ese aparato. Prueba otra vez en un minuto.'); return { body: bytes };
+}
+/* Lo que tiene ahora ese aparato, entero. «recien»: los archivos que acaba de mandar. Pasa a menudo mientras se escribe, así que se
+   mira la ficha de antes en vez de pedir la lista del almacén, que en el plan gratis se puede pedir mil veces al día.
+   → {faltan: los que no se han mandado nunca, llevado}. Lo que ya se ha seguido en otro no se vuelve a apuntar */
+async function dejarDeAparato(env, persona, b) {
+    const mio = deAparato(env, persona, b.equipo), rutas = Object.keys(b.archivos || {}), recien = Array.isArray(b.recien) ? b.recien : [], [antes, l_] = await Promise.all(['m:', 'l:'].map(k => env.ALMACEN.get(k + mio, 'json'))), llevado = l_ || {}, archivos = {};
+    if (rutas.length > MAX_CAMBIOS) throw new Fallo(413, 'grande', 'Hay demasiados archivos sin publicar.');
+    for (const r of rutas) {
+        const { sha, base } = b.archivos[r] || {}; if (!permitida(r) || r === 'config/version.js') throw new Fallo(400, 'ruta', 'Ese archivo no se puede guardar desde el editor: ' + r.slice(0, 100));
+        if (![sha, base].every(h => h === null || HUELLA.test(h || ''))) throw new Fallo(400, 'huella', 'Falta la huella del archivo.'); if (!llevado[r] || llevado[r].sha !== sha) archivos[r] = { sha, base };
+    }
+    const huellasDe = x => new Set(Object.values(x).map(f => f.sha).filter(Boolean)), shas = huellasDe(archivos), habia = huellasDe(antes ? antes.archivos : {});
+    if (!Object.keys(archivos).length) { if (antes) await olvidarAparato(env, mio); return { faltan: [], llevado }; }
+    await env.ALMACEN.put('m:' + mio, JSON.stringify({ nombre: recortar(b.nombre, 60) || 'otro aparato', fecha: Date.now(), archivos })); await Promise.all([...habia].filter(s => !shas.has(s)).map(s => env.ALMACEN.delete('w:' + mio + ':' + s)));
+    const l = antes ? [] : (await env.ALMACEN.list({ prefix: 'm:' + persona.correo + ':' })).keys;
+    if (l.length > MAX_APARATOS) { const viejos = (await Promise.all(l.map(async k => [k.name.slice(2), ((await env.ALMACEN.get(k.name, 'json')) || {}).fecha || 0]))).sort((x, y) => y[1] - x[1]).slice(MAX_APARATOS); for (const [k] of viejos) await olvidarAparato(env, k); }
+    return { faltan: [...shas].filter(s => !habia.has(s) && !recien.includes(s)), llevado };
+}
+const olvidarAparato = async (env, k) => { await env.ALMACEN.delete('m:' + k); await limpiar(env, 'w:' + k + ':', new Set()); };
+/* Lo de un aparato se ha seguido en otro («nombre»): deja de estar pendiente de allí y se le apunta para cuando vuelva */
+async function llevarDeAparato(env, persona, b) {
+    const suyo = deAparato(env, persona, b.de), x = await env.ALMACEN.get('m:' + suyo, 'json'), llevado = await env.ALMACEN.get('l:' + suyo, 'json') || {}; if (!x) return { quedan: 0 };
+    for (const [r, sha] of Object.entries(b.archivos || {})) if (x.archivos[r] && x.archivos[r].sha === sha) { delete x.archivos[r]; llevado[r] = { sha, nombre: recortar(b.nombre, 60) }; }
+    await env.ALMACEN.put('l:' + suyo, JSON.stringify(llevado)); const quedan = Object.keys(x.archivos).length;
+    if (quedan) { await env.ALMACEN.put('m:' + suyo, JSON.stringify(x)); await limpiar(env, 'w:' + suyo + ':', new Set(Object.values(x.archivos).map(f => f.sha))); } else await olvidarAparato(env, suyo); return { quedan };
+}
+async function yaSuelto(env, persona, b) { await env.ALMACEN.delete('l:' + deAparato(env, persona, b.equipo)); return { suelto: true }; }
+
 /* ───────── lo que mandan a revisar los editores que no suben a GitHub ─────────
      e:CORREO         su envío abierto. Es uno solo: lo que manda después se añade a él
      a:CORREO:HUELLA  cada archivo. La huella es la de git, así se sabe si ya es igual que en la web */
@@ -541,13 +595,13 @@ async function enviarArchivo(req, env, persona) {
     if (bytes.length < 20) throw new Fallo(400, 'vacio', 'Ese archivo está vacío: no se envía.');
     const sha = await huellaGit(bytes); await env.ALMACEN.put('a:' + persona.correo + ':' + sha, bytes, { metadata: { tam: bytes.length } }); return { sha };
 }
-async function quitarArchivos(env, correo, menos) {           // los que ya no son de ningún envío
-    const prefijo = 'a:' + correo + ':';
+async function limpiar(env, prefijo, menos) {                 // quita lo que empiece así, menos lo que se diga
     for (let cursor; ;) {
         const l = await env.ALMACEN.list({ prefix: prefijo, cursor }); await Promise.all(l.keys.filter(k => !menos.has(k.name.slice(prefijo.length))).map(k => env.ALMACEN.delete(k.name)));
         if (l.list_complete || !l.cursor) return; cursor = l.cursor;
     }
 }
+const quitarArchivos = (env, correo, menos) => limpiar(env, 'a:' + correo + ':', menos);           // los que ya no son de ningún envío
 async function enviar(env, persona, b) {
     soloPropone(persona); const clave = 'e:' + persona.correo, mensaje = String(b.mensaje || '').trim().slice(0, 300), l = b.cambios;
     if (!Array.isArray(l) || !l.length || l.length > MAX_CAMBIOS) throw new Fallo(400, 'cambios', 'No hay cambios que enviar, o son demasiados de una vez.');
@@ -901,6 +955,13 @@ async function atender(req, env, url, cors) {
     if (metodo === 'POST' && ruta === '/programar/archivo') return json(await programarArchivo(req, env, persona, q), 200, cors);
     const que = metodo === 'POST' && { '/programar': programar, '/programar/hora': cambiarHora, '/programar/quitar': quitarProgramada, '/plantillas': ponerPlantilla, '/plantillas/quitar': quitarPlantilla }[ruta];
     if (que) return json(await que(env, persona, await leerJson(req, MAX_PLANTILLA)), 200, cors);
+    if (ruta.startsWith('/aparatos')) {
+        if (metodo === 'GET' && ruta === '/aparatos') return json(await aparatos(env, persona, q.get('equipo')), 200, cors);
+        if (metodo === 'GET' && ruta === '/aparatos/archivo') return bytes(await archivoDeAparato(env, persona, q.get('equipo'), q.get('sha')), cors);
+        if (metodo === 'POST' && ruta === '/aparatos/archivo') return json(await guardarDeAparato(req, env, persona, q.get('equipo')), 200, cors);
+        const hace = metodo === 'POST' && { '/aparatos': dejarDeAparato, '/aparatos/llevar': llevarDeAparato, '/aparatos/suelto': yaSuelto }[ruta];
+        if (hace) return json(await hace(env, persona, await leerJson(req, 131072)), 200, cors);
+    }
     if (metodo === 'GET' && ruta === '/plantillas') return json(q.has('id') ? await unaPlantilla(env, q.get('id')) : await listarPlantillas(env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/subir') return json(await subir(req, env, persona), 200, cors);
     if (metodo === 'POST' && ruta === '/blob') return json(await subirImagen(req, env), 200, cors);

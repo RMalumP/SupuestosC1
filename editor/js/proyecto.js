@@ -65,11 +65,12 @@ async function juntarLocal(x, alli, rama) {
 
 /* Vuelve a mirar GitHub. Lo guardado aquí se respeta; lo que ya es igual que allí deja de contar como cambio.
    Devuelve lo que se ha tenido que juntar: [{ruta, choques}] */
+let sueltaLoLlevado = () => {}; export const antesDeJuntar = fn => { sueltaLoLlevado = fn; };      // lo que se ha seguido en otro aparato no se junta: ya va con lo de allí
 export async function actualizar(rama, avance) {
     const e = await api.estado(), juntados = []; p.repo = e.repo; p.principal = e.principal; p.ramas = e.ramas; p.quien = e.quien; p.envio = e.envio || null; p.envios = e.envios || []; p.sabe = e.sabe || [];
     const quiero = rama || p.rama || e.principal, existe = quiero === e.principal || e.ramas.some(r => r.nombre === quiero);
     p.rama = existe ? quiero : e.principal;
-    const a = await api.arbol(p.rama); p.commit = a.commit; p.arbol = a.archivos; await recuperarEnvio();
+    const a = await api.arbol(p.rama); p.commit = a.commit; p.arbol = a.archivos; await recuperarEnvio(); await sueltaLoLlevado();
     for (const x of [...p.locales.values()]) {
         const alli = huellaGitHub(x.ruta), j = await juntarLocal(x, alli, p.rama);
         if (j) { Object.assign(x, { bytes: j.bytes, sha: j.sha, base: alli }); await almacen.poner('locales', x); juntados.push({ ruta: x.ruta, choques: j.choques }); }
@@ -232,6 +233,20 @@ export async function programar({ destino, rutas, mensaje, subirVersion, cuando,
     await mirarProgramadas(); return f;
 }
 export async function quitarProgramadas(l) { for (const f of l) await api.quitarProgramada(f.id); return mirarProgramadas(); }
+
+/* ───────── seguir en otro aparato (aparatos.js) ───────── */
+export const aMedias = () => [...p.locales.values()].filter(x => x.ruta !== VERSION && estadoDe(x.ruta) === 'pendiente');
+/* Lo guardado sin publicar en otro aparato pasa a estar guardado aquí. El menú y las normas se juntan con lo que hubiera */
+export async function tomarDeAparato(l) {
+    for (const f of l) {
+        const mio = p.locales.get(f.ruta); let x = { ruta: f.ruta, sha: f.sha, base: f.base, bytes: f.bytes, subido: {}, t: Date.now() };
+        if (mio && mio.sha !== f.sha && JUNTABLES.includes(f.ruta) && mio.sha && f.sha && f.base) { try { const j = await juntar(f.ruta, await bajar(f.base), mio.bytes, f.bytes); x = Object.assign({}, mio, { bytes: j.bytes, sha: j.sha, t: Date.now() }); } catch (e) { /* se queda lo que se trae */ } }
+        p.locales.set(f.ruta, x); await almacen.poner('locales', x);
+    }
+    await llevar(l.map(f => f.ruta)); return actualizar();
+}
+/* Ya se ha seguido con esto en otro: aquí vuelve a verse lo publicado */
+export async function soltar(rutas) { for (const r of rutas) await olvidar(r); await llevar(rutas); }
 
 /* ───────── direcciones de prueba ───────── lo guardado aquí sin publicar, tal como está ahora: {id, archivos} para el servidor */
 export const sinPublicar = () => [...p.locales.values()].filter(x => x.sha !== huellaGitHub(x.ruta) && x.ruta !== VERSION);

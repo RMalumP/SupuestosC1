@@ -283,7 +283,7 @@ textarea { resize: vertical; display: block; } details > .menudo { margin-top: 8
 .pruebas .cuenta .botones { flex-wrap: wrap; justify-content: flex-end; align-items: center; } .pruebas a.boton { padding: 7px 10px; } .pruebas-ocultos { display: grid; gap: 2px; margin: 4px 0 0 27px; }
 .sin-corte { flex-wrap: nowrap; } .sin-corte button { flex: none; }
 
-.aviso-envios { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 10px 14px; margin: 0 0 14px; border-radius: var(--radio); background: var(--azul-claro); border: 1px solid var(--azul); }
+.aviso-aparato > p { flex: 1 1 320px; } .aviso-envios { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 10px 14px; margin: 0 0 14px; border-radius: var(--radio); background: var(--azul-claro); border: 1px solid var(--azul); }
 .archivo { flex-wrap: wrap; } .archivo > .casilla { flex: 1; min-width: 0; } .archivo details { flex-basis: 100%; margin: 0 0 4px 27px; } .archivo summary { cursor: pointer; font-size: .86rem; color: var(--suave); }
 .que-cambia { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: .9rem; overflow-wrap: anywhere; } .que-cambia del, .que-cambia ins { display: block; padding: 3px 8px; margin-top: 3px; border-radius: 5px; text-decoration: none; }
 .que-cambia del { background: var(--antes); } .que-cambia ins { background: var(--ahora); } .que-cambia del::before { content: 'Antes: '; font-weight: 600; } .que-cambia ins::before { content: 'Ahora: '; font-weight: 600; }

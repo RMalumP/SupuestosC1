@@ -1,5 +1,5 @@
 /* EDITOR DE SUPUESTOS EN LA WEB · arranque, cabecera, apartados y atajos */
-import { h, boton, menu, estado, vaciar, prefs, sinGritar, avisar as avisarVentana } from './ui.js';
+import { h, boton, menu, estado, noticia, vaciar, prefs, sinGritar, avisar as avisarVentana } from './ui.js';
 import * as api from './api.js';
 import * as almacen from './almacen.js';
 import * as py from './py.js';
@@ -44,6 +44,8 @@ import { supuestoNuevo } from './nuevo.js';
 import { simulacro } from './simulacro.js';
 import { formularioEntrada, portada, pedirTurno, soltarTurno, siSePierde } from './entrar.js';
 import * as google from './google.js';
+import * as aparatos from './aparatos.js';
+import { antesDeAbrir } from './seguir.js';
 
 const app = document.getElementById('app'), MOVIL = matchMedia('(max-width: 859px)');
 const APARTADOS = [['examen', 'Examen', examen], ['enunciados', 'Enunciados', enunciados], ['preguntas', 'Preguntas', preguntas], ['ajustes', 'Ajustes', ajustes]];
@@ -70,7 +72,7 @@ async function cargar(quitar) {
         if (soltarTurno) soltarTurno();
         portada(h('p.error', { role: 'alert' }, e.message), h('div.fila', boton('Reintentar', () => location.reload(), { clase: 'principal' }), boton('Cerrar sesión', salir))); return;
     }
-    montar();
+    montar(); archivo.alIrAAbrir(antesDeAbrir);
     if (almacen.soloMemoria) avisarVentana('Este navegador no deja guardar', 'Parece una ventana privada: lo que guardes aquí se pierde al cerrarla. Publica antes de salir.');
     /* #supuesto, o #supuesto:5 para abrirlo por esa pregunta (el botón «Editar» de la web) */
     const pedido = /^([A-Za-z0-9_-]+)(?::(\d+))?$/.exec(decodeURIComponent(location.hash.slice(1)));
@@ -87,15 +89,23 @@ async function salir() { if (doc.datos && !await archivo.soltar()) return; doc.s
    trae solo; si lo hay, se avisa y se decide cuándo. */
 let miradoEn = Date.now(), mirando = false, aviso = null;
 function vigilar() {
-    setInterval(mirar, 60000); addEventListener('focus', () => mirar(60000)); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirar(60000); });
+    setInterval(mirar, 60000); addEventListener('focus', () => mirar(60000)); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirar(60000); else archivo.guardarSolo().then(() => aparatos.dejar(true)); });      // al irse, lo de aquí queda listo para seguir en otro
+    aparatos.empezar(seguidoEnOtro);
 }
 async function mirar(cada) {
     if (!cuerpo || mirando || document.hidden || !api.haySesion() || Date.now() - miradoEn < (typeof cada === 'number' ? cada : 300000) || document.querySelector('dialog[open], .ocupado')) return;
     mirando = true; miradoEn = Date.now();
     try {
         const e = await api.estado(), r = e.ramas.find(x => x.nombre === proyecto.p.rama), ahora = r ? r.commit : e.commit;
+        const habia = aparatos.firma(); await aparatos.mirar();
         if (ahora && ahora !== proyecto.p.commit) { if (!doc.datos) await archivo.traer(); else if (!aviso.childNodes.length) avisoCambio(); }
+        if (!doc.datos && aparatos.firma() !== habia) avisar('todo');
     } catch (e) { /* sin conexión: ya se mirará */ } finally { mirando = false; }
+}
+/* Lo que se dejó aquí se ha seguido en otro aparato: se suelta. Lo que está abierto a medio escribir se queda */
+async function seguidoEnOtro(rutas, donde, soltarlas) {
+    const abierto = doc.datos && rutas.includes(doc.ruta); if (abierto && doc.sucio) return false; const titulo = abierto && doc.datos.config.titulo; if (abierto) archivo.salirDelSupuesto(); await soltarlas();
+    if (cuerpo && rutas.length) { avisar(doc.datos ? 'estado' : 'todo'); noticia((abierto ? '«' + sinGritar(titulo) + '»' : 'Lo que tenías aquí sin publicar') + ' lo has seguido en ' + donde + '.', []); }
 }
 function avisoCambio() {
     const cerrar = () => { vaciar(aviso); aviso.hidden = true; };

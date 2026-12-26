@@ -133,13 +133,33 @@ test('no deja salir de los archivos y ramas del editor', async () => {
 });
 
 test('qué ha tocado cada uno: quién firma cada cambio y qué archivos toca', async () => {
-    const s = await conAna(), otra = 'datos/impugnaciones-datos.js', nuevo = 'supuestos/supuesto_9.html'; assert.deepEqual((await s.pedir('GET', '/estado')).j.sabe, ['respuestas', 'actividad', 'temas']);
+    const s = await conAna(), otra = 'datos/impugnaciones-datos.js', nuevo = 'supuestos/supuesto_9.html'; assert.deepEqual((await s.pedir('GET', '/estado')).j.sabe, ['respuestas', 'actividad', 'temas', 'aparatos']);
     assert.equal((await s.pedir('POST', '/cuentas/cambiar', { correo: 'ana@correo.test', directo: true })).estado, 200); await s.comoAna();
     const r = await s.pedir('POST', '/subir', { rama: PRINCIPAL, padre: cabeza(s), mensaje: 'Contesto', cambios: [{ ruta: otra, texto: 'self.SUPC1_RESPUESTAS = {\n};\n' }, { ruta: nuevo, texto: HTML }, { ruta: 'supuestos/supuesto_1.html', borrar: true }] }); assert.equal(r.estado, 200, JSON.stringify(r.j)); s.poner(s.maestra);
     for (const ruta of ['supuestos', 'datos']) { const h = (await s.pedir('GET', '/historial?ruta=' + ruta + '&ref=' + PRINCIPAL)).j[0]; assert.deepEqual([h.commit, h.mensaje, h.editor, h.padre === s.gh.commits.get(h.commit).padres[0]], [r.j.commit, 'Contesto', 'Ana Pérez', true]); }
     s.gh.cambiar(PRINCIPAL, { 'secreto.txt': 'y', [nuevo]: HTML + '2' }); assert.equal((await s.pedir('GET', '/historial?ruta=supuestos&ref=' + PRINCIPAL)).j[0].editor, null);
     assert.deepEqual((await s.pedir('GET', '/cambio?commit=' + r.j.commit)).j.archivos.sort((a, b) => a.ruta < b.ruta ? -1 : 1), [{ ruta: otra, tipo: 'nuevo' }, { ruta: 'supuestos/supuesto_1.html', tipo: 'borrado' }, { ruta: nuevo, tipo: 'nuevo' }]);
     assert.deepEqual((await s.pedir('GET', '/cambio?commit=' + cabeza(s))).j.archivos, [{ ruta: nuevo, tipo: 'modificado' }]); assert.equal((await s.pedir('GET', '/cambio?commit=HEAD')).estado, 400); s.poner(''); assert.equal((await s.pedir('GET', '/cambio?commit=' + cabeza(s))).estado, 401);
+});
+
+test('seguir en otro aparato: cada uno deja lo suyo, y lo que se lleva otro se apunta para cuando vuelva', async () => {
+    const s = await conAna(), PC = 'ordenador001', MOVIL = 'movil00000001', A = 'supuestos/supuesto_1.html', B = 'datos/normas-datos.js', claves = () => [...s.env.ALMACEN.m.keys()].filter(k => /^[mwl]:/.test(k)).sort();
+    const mandar = async (equipo, t) => { const r = await servidor.fetch(new Request('https://editor.test/aparatos/archivo?equipo=' + equipo, { method: 'POST', headers: { Origin: ORIGEN, Authorization: 'Bearer ' + s.sesion(), 'CF-Connecting-IP': '10.7.7.7' }, body: Buffer.from(t) }), s.env); return (await r.json()).sha; };
+    const dejar = (equipo, archivos, recien) => s.pedir('POST', '/aparatos', { equipo, nombre: 'el ' + equipo, archivos, recien }), ver = async equipo => (await s.pedir('GET', '/aparatos?equipo=' + equipo)).j, base = 'b'.repeat(40);
+    const a1 = await mandar(PC, 'uno'), b1 = await mandar(PC, 'normas'); assert.deepEqual((await dejar(PC, { [A]: { sha: a1, base }, [B]: { sha: b1, base }, 'supuestos/nuevo.html': { sha: 'c'.repeat(40), base: null } }, [a1, b1])).j, { faltan: ['c'.repeat(40)], llevado: {} });
+    assert.deepEqual((await dejar(PC, { [A]: { sha: a1, base }, [B]: { sha: b1, base } })).j.faltan, []); assert.deepEqual((await ver(PC)).aparatos, []);
+    const [x] = (await ver(MOVIL)).aparatos; assert.deepEqual([x.equipo, x.nombre, x.archivos[A]], [PC, 'el ' + PC, { sha: a1, base }]); assert.equal((await s.pedir('GET', '/aparatos/archivo?equipo=' + PC + '&sha=' + a1)).j, 'uno');
+    /* el móvil se lleva uno: el ordenador se entera, y si aún no lo sabe no lo vuelve a apuntar */
+    assert.deepEqual((await s.pedir('POST', '/aparatos/llevar', { de: PC, nombre: 'el móvil', archivos: { [A]: a1, [B]: 'd'.repeat(40) } })).j, { quedan: 1 }); assert.ok(!claves().some(k => k.endsWith(a1))); assert.deepEqual(Object.keys((await ver(MOVIL)).aparatos[0].archivos), [B]);
+    assert.deepEqual((await ver(PC)).llevado, { [A]: { sha: a1, nombre: 'el móvil' } }); assert.deepEqual((await dejar(PC, { [A]: { sha: a1, base }, [B]: { sha: b1, base } })).j.llevado[A].sha, a1); assert.deepEqual(Object.keys((await ver(MOVIL)).aparatos[0].archivos), [B]);
+    await s.pedir('POST', '/aparatos/suelto', { equipo: PC }); assert.deepEqual((await ver(PC)).llevado, {}); await dejar(PC, {}); assert.deepEqual(claves(), []);
+    /* nada raro, y cada cuenta lo suyo */
+    assert.equal((await dejar(PC, { 'index.html': { sha: a1, base } })).j.error, 'ruta'); assert.equal((await dejar(PC, { 'config/version.js': { sha: a1, base } })).j.error, 'ruta'); assert.equal((await dejar(PC, { [A]: { sha: 'x', base } })).j.error, 'huella'); assert.equal((await dejar('../x', {})).j.error, 'aparato');
+    await mandar(PC, 'uno'); await dejar(PC, { [A]: { sha: a1, base } }); await s.comoAna(); assert.deepEqual((await ver(MOVIL)).aparatos, []); assert.equal((await s.pedir('GET', '/aparatos/archivo?equipo=' + PC + '&sha=' + a1)).estado, 404);
+    /* al quitar la cuenta se va lo suyo, y no caben infinitos aparatos */
+    await mandar(MOVIL, 'de ana'); await dejar(MOVIL, { [A]: { sha: await mandar(MOVIL, 'de ana'), base } }); assert.equal(claves().length, 4); s.poner(s.maestra); await s.pedir('POST', '/cuentas/borrar', { correo: 'ana@correo.test' }); assert.equal(claves().length, 2);
+    for (let i = 0; i < 9; i++) await dejar('aparato0000' + i, { [A]: { sha: null, base } }); assert.equal((await ver(MOVIL)).aparatos.length, 8);
+    s.poner(''); assert.equal((await s.pedir('GET', '/aparatos?equipo=' + PC)).estado, 401);
 });
 
 test('lo que lee Cloudflare para publicarlo solo: no quita nada de lo puesto a mano', () => {
