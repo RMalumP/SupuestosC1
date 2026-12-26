@@ -57,7 +57,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('nota de revisión: se guarda en el servidor, la ve otro y se quita', async () => {
         const accion = async t => { await pg.click('.derecha .cab-ficha >> text=Opciones'); await pg.click('.menu >> text=' + t); }; await accion('Poner nota'); await pg.fill('dialog[open] input', 'Mirar el plazo'); await ventana(pg, 'Guardar nota'); await pg.waitForSelector('.problemas.nota >> text=Mirar el plazo'); await pg.waitForSelector('.izquierda [data-n="1"] .s-nota');
-        const m = await montar(navegador, BASE, { gh, env }), p2 = await pagina(m.ctx, BASE, '#supuesto_1'); await entrar(p2); const enOtro = await p2.waitForSelector('.izquierda .s-nota').then(() => true, () => false); await m.ctx.close();
+        const m = await montar(navegador, BASE, { gh, env }), p2 = await pagina(m.ctx, BASE, '#supuesto_1'); await entrar(p2); await ventana(p2, 'Abrir lo publicado'); const enOtro = await p2.waitForSelector('.izquierda .s-nota').then(() => true, () => false); await m.ctx.close();
         await pg.click('.problemas.nota >> text=Quitar'); await pg.waitForFunction(() => !document.querySelector('.s-nota')); return enOtro;
     });
     await probar('las impugnaciones pendientes se ven en su pregunta', async () => {
