@@ -16,12 +16,12 @@ export const veces = l => l.reduce((n, x) => n + x.sitios.reduce((m, y) => m + y
 /* irASitio(ruta del supuesto, sitio) · todos: en todos, o solo en el abierto · texto: lo que se busca de entrada */
 export async function buscar(irASitio, { todos = !doc.datos, texto } = {}) {
     await terminar(); if (texto !== undefined) busca.texto = texto;
-    let cambiando = !todos || !!busca.nuevo && texto === undefined, espera, turno = 0, hallado = [], quitados = new Set(), abiertos = new Set(), alDia = false;      // alDia: lo que se ve es de lo que pone ahora en «Buscar»
+    let cambiando = !todos || !!busca.nuevo && texto === undefined, espera, turno = 0, hallado = [], quitados = new Set(), abiertos = new Set(), alDia = false;      // alDia: lo que se ve es de lo que pone ahora en «Buscar» · turno: al escribir o buscar otra vez, lo que venga de camino ya no vale
     const hay = !!doc.datos, sitio = h('div.lista.resultados.en-todos', { 'aria-label': 'Coincidencias' }), nota = h('span.menudo', { role: 'status' });
     const buscado = () => ({ texto: busca.texto.trim(), sensible: busca.sensible, entera: busca.entera });
     const ver = () => { const vale = DONDE.find(x => x[0] === busca.donde)[2]; return hallado.map(x => Object.assign({}, x, { sitios: x.sitios.filter(y => vale(y.ruta)) })).filter(x => x.sitios.length); };
     const marcados = () => ver().map(x => Object.assign(x, { sitios: x.sitios.filter(y => !quitados.has(clave(x, y))) })).filter(x => x.sitios.length);
-    const eBusca = entrada(busca.texto, t => { busca.texto = t; alDia = false; pie(); clearTimeout(espera); espera = setTimeout(mirar, todos ? 350 : 200); }, { type: 'search', autofocus: true, placeholder: 'Un artículo, una ley, un nombre…' });
+    const eBusca = entrada(busca.texto, t => { busca.texto = t; alDia = false; turno++; pie(); clearTimeout(espera); espera = setTimeout(mirar, todos ? 350 : 200); }, { type: 'search', autofocus: true, placeholder: 'Un artículo, una ley, un nombre…' });
     const eNuevo = entrada(busca.nuevo, t => { busca.nuevo = t; sitio.querySelectorAll('ins').forEach(x => { x.textContent = t; }); pie(); }, { placeholder: 'Si se deja vacío, se quita' }), cNuevo = campo({ titulo: 'Cambiar por', control: eNuevo });
     const ambito = hay && h('span.seg', [[false, 'En este supuesto'], [true, 'En todos']].map(([v_, t]) => boton(t, () => { todos = v_; cambiando = !todos || !!busca.nuevo; mirar(); }, { dataset: { todos: String(v_) } })));
     const textos = desplegable(DONDE.map(x => [x[0], x[1]]), busca.donde, x => { busca.donde = x; pintar(); }, { 'aria-label': 'En qué textos' }), opcion = (que, dice) => casilla(dice, busca[que], x => { busca[que] = x; mirar(); });
