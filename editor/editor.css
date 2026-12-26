@@ -48,7 +48,7 @@ button.peligro:hover:not(:disabled) { background: #6f1414; }
 button.puesto, button.puesto:hover:not(:disabled) { background: var(--fuerte); color: #fff; }
 button.b-icono { padding: 6px 9px; }
 button.enlace { background: none; border: 0; padding: 4px; min-height: 0; color: var(--enlace); text-decoration: underline; }
-input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=datetime-local], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=date], input[type=datetime-local], select, textarea {
     font: inherit; color: inherit; background: var(--campo); border: 1px solid var(--linea2); border-radius: 6px; padding: 7px 10px; width: 100%; min-height: 38px;
 }
 select { padding-right: 6px; }
@@ -87,6 +87,7 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; 
 .pasos { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .pasos .hecho::before { content: '✔ '; color: var(--verde); font-weight: 700; }
 .arranque { padding: 40px; text-align: center; }
+.rueda-mini { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--linea2); border-top-color: var(--enlace); border-radius: 50%; animation: gira 1s linear infinite; } .sale.mal { color: var(--rojo); }
 .rueda { width: 34px; height: 34px; border: 4px solid var(--linea); border-top-color: var(--rojo); border-radius: 50%; animation: gira 1s linear infinite; margin: 0 0 12px; }
 @keyframes gira { to { transform: rotate(1turn); } }
 
@@ -315,6 +316,11 @@ label.fila-lista .crece { white-space: normal; } select.medio { width: auto; } t
 .veredicto { font-weight: 700; font-size: 1.05rem; margin-bottom: 12px; } .veredicto.bien { color: var(--verde); } .veredicto.mal { color: var(--rojo); }
 .hallazgos { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .hallazgos li { border-left: 4px solid var(--rojo); padding: 4px 10px; } .hallazgos li.aviso { border-color: var(--ambar-linea); } .hallazgo { display: grid; gap: 2px; width: 100%; border: 0; background: none; padding: 4px 6px; text-align: left; font-weight: 400; font-size: inherit; line-height: 1.45; } .hallazgo b { color: var(--enlace); font-size: .88rem; }
+/* Avisos: los que se arreglan igual van juntos, con sus botones; los demás, en una línea con «Está bien así» a la derecha */
+.avisos .hallazgos li { display: flex; align-items: flex-start; gap: 4px 12px; } .avisos .hallazgos li > :first-child { flex: 1; min-width: 0; } .avisos .hallazgos li > .enlace { flex: none; margin-top: 2px; } .avisos .hallazgos li.de-grupo { display: grid; gap: 4px; } .de-grupo .fila { gap: 6px 14px; margin-top: 4px; } .callados { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.de-que-ley { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-left: 4px; vertical-align: middle; } .de-que-ley .filtro-chip { min-height: 26px; padding: 1px 10px; }
+.cita-enlazada, .escribir [class^="ley-BOE"] { text-decoration: underline dotted; text-decoration-color: var(--enlace); text-underline-offset: 3px; } .cita-enlazada { font-weight: 700; } button.fila-lista { width: 100%; border-width: 0 0 1px; border-radius: 0; background: none; color: var(--tinta); text-align: left; font-weight: 400; } button.fila-lista strong { flex: none; } button.fila-lista .crece { color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .citas .cab-parte { margin-bottom: 4px; } .citas .fila-lista > input { align-self: flex-start; margin-top: 4px; }
+.dos-preguntas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dos-preguntas .grupo { align-content: start; margin: 0; } .dos-preguntas ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; } .dos-preguntas .buena { color: var(--verde); font-weight: 600; } @media (max-width: 700px) { .dos-preguntas { grid-template-columns: minmax(0, 1fr); } }
 .informe { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .84rem/1.5 'JetBrains Mono', Consolas, monospace; }
 summary { cursor: pointer; font-weight: 700; }
 
@@ -376,6 +382,7 @@ summary { cursor: pointer; font-weight: 700; }
 }
 /* lo pendiente de todos los supuestos */
 div.pendiente { display: grid; gap: 16px; } .pendiente section { display: grid; gap: 4px; } .p-fila { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; padding: 8px 12px; line-height: 1.4; } .p-fila > span { display: grid; min-width: 0; } .p-fila small { color: var(--suave); } .p-icono { flex: none; width: 1.2em; text-align: center; } .p-errores, .p-impugnaciones { color: var(--rojo); } .p-dudosas, .p-leyes { color: var(--ambar); } .p-ley { display: grid; } .p-ley > .fila { gap: 0 14px; padding-left: 42px; } .p-notas { color: var(--enlace); }
+.resultados.fechas { max-height: none; } .fechas .fila-lista { height: auto; cursor: default; align-items: center; } .fechas .dos-renglones { flex: 1; } .fechas input { width: 150px; flex: none; } .fechas ~ .fila { margin-top: 6px; } @media (max-width: 480px) { .fechas .fila-lista { flex-wrap: wrap; } .fechas .dos-renglones { flex: 1 0 100%; } }
 /* aciertos de los exámenes hechos */
 .acierto { font-weight: 700; } .acierto.bien { color: var(--verde); } .acierto.regular { color: var(--ambar); } .acierto.mal { color: var(--rojo); } .fila-lista .acierto { font-size: .76rem; min-width: 2.9em; text-align: right; } .s-dudosa { color: var(--ambar); } .dudosa .enlace { justify-self: start; }
 

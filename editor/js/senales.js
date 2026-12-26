@@ -49,11 +49,12 @@ async function cargarNotas(mia) {
     } catch (e) { /* sin notas: no estorba para editar */ }
 }
 async function cargarImpugnaciones(mia) {
+    let hoja = null; try { hoja = await api.hojaImpugnaciones(); } catch (e) { /* no se puede leer: ya lo dice la ventana de impugnaciones */ } if (doc.ruta !== mia) return;
+    estados = (hoja && hoja.estados) || prefs.leer('impugnaciones', {}); if (avisosBuenos().length) avisar('buenos'); if (!hoja) return;
     try {
-        const hoja = await api.hojaImpugnaciones(); if (doc.ruta !== mia) return;
-        const l = await py.llamar('impugnaciones_de', { csv: hoja.csv, datos: doc.datos, ruta: mia }); if (doc.ruta !== mia) return; estados = hoja.estados || prefs.leer('impugnaciones', {});
+        const l = await py.llamar('impugnaciones_de', { csv: hoja.csv, datos: doc.datos, ruta: mia }); if (doc.ruta !== mia) return;
         l.filter(x => !x.resuelta && ((estados[x.clave] || {}).estado || 'pendiente') === 'pendiente').forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) impugnadas.set(q._k, (impugnadas.get(q._k) || []).concat(x)); }); if (impugnadas.size) avisar('señales');
-    } catch (e) { /* la hoja no se puede leer: ya lo dice la ventana de impugnaciones */ }
+    } catch (e) { /* no estorba para editar */ }
 }
 async function cargarExamenes(mia) {
     try {
@@ -61,10 +62,22 @@ async function cargarExamenes(mia) {
         r.filas.forEach(x => { const q = doc.datos.preguntas[x.n]; if (q) examenes.set(q._k, x); }); avisar('señales');
     } catch (e) { /* sin exámenes no hay tantos por ciento */ }
 }
+/* Se guarda para todos los editores, donde el estado de las impugnaciones; «rechazada» quiere decir que ya no hay que mirarlo */
+async function anotar(claves, como) {
+    const hoja = await api.hojaImpugnaciones().catch(() => null);
+    if (!hoja || !hoja.estados) { estados = Object.assign(prefs.leer('impugnaciones', {}), Object.fromEntries(claves.map(k => [k, { estado: como, nota: '' }]))); prefs.poner('impugnaciones', estados); return; }
+    for (let i = 0; i < claves.length; i += 50) hoja.estados = Object.assign({}, hoja.estados, (await api.marcarImpugnaciones({ claves: claves.slice(i, i + 50), estado: como })).estados); estados = hoja.estados;
+}
 /* «La he mirado: está bien» */
 export async function darPorBuena(q) {
     const x = examenes.get(q._k), clave = x && x.clave; if (!clave) return;
-    try { const hoja = await api.hojaImpugnaciones().catch(() => null); if (hoja && hoja.estados) { hoja.estados = Object.assign({}, hoja.estados, (await api.marcarImpugnaciones({ claves: [clave], estado: 'rechazada' })).estados); estados = hoja.estados; } else { estados = Object.assign(prefs.leer('impugnaciones', {}), { [clave]: { estado: 'rechazada', nota: '' } }); prefs.poner('impugnaciones', estados); } avisar('señales'); estado('Anotado: no se vuelve a avisar de esta pregunta.'); } catch (e) { estado('No se ha podido anotar: ' + e.message, 'mal'); }
+    try { await anotar([clave], 'rechazada'); avisar('señales'); estado('Anotado: no se vuelve a avisar de esta pregunta.'); } catch (e) { estado('No se ha podido anotar: ' + e.message, 'mal'); }
+}
+/* Los avisos que «Están bien así» (la clave la da Python: Py/puente_web.py, «_revisar») → true si se ha podido apuntar */
+export const avisosBuenos = () => Object.keys(estados).filter(k => k.startsWith('aviso:') && estados[k].estado === 'rechazada');
+export async function darAvisos(claves, bien = true) {
+    const l = [...new Set(claves)]; try { await anotar(l, bien ? 'rechazada' : 'pendiente'); } catch (e) { estado('No se ha podido anotar: ' + e.message, 'mal'); return false; }
+    avisar('buenos'); estado(bien ? 'Anotado: ' + (l.length === 1 ? 'ese aviso ya no sale.' : 'esos avisos ya no salen.') : 'Vuelven a salir.'); return true;
 }
 /* Se ha contestado una en la ventana de impugnaciones */
 export function impugnacionesCambiadas(ahora) { api.hojaImpugnaciones().then(hoja => { if (hoja.estados) hoja.estados = Object.assign({}, hoja.estados, ahora); }).catch(() => {}); if (doc.ruta && doc.ruta === ruta) { impugnadas = new Map(); cargarImpugnaciones(ruta).then(() => avisar('señales')); } }

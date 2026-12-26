@@ -15,16 +15,17 @@
      · leyes       el editor de la web: artículos del BOE junto a la motivación y qué ha cambiado
      · programar   el editor de la web: banco de preguntas, plantillas propias, publicar a una hora, calendario y dictado
      · direcciones  el editor de la web: páginas de prueba, con PIN y sin él, y lo que se ve en ellas
+     · avisos     el editor de la web: los avisos por grupos, la fecha de la legislación en varios supuestos y cuándo sale en la web
      · arreglos    el editor de la web: papelera, versiones de una pregunta, hacerlo como un alumno y arreglo rápido
      · repaso      el editor de la web: estilo, leer e imprimir, etiquetas propias, fechas, letra…
 
    Uso:   npm test                      (o: node tests/run.js)
           node tests/run.js --actualizar   guarda como «correcto» el estado actual
-          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|practica|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos|leyes|programar|direcciones)
+          node tests/run.js envios         solo un grupo (carga|envios|estilos|funciones|menu|practica|sync|servidor|editor|proyecto|herramientas|comodidad|uso|repaso|arreglos|leyes|programar|direcciones|avisos)
 
    Nada se envía a Google de verdad: las peticiones a docs.google.com se interceptan.
    Variables opcionales: PLAYWRIGHT_PATH (ruta al módulo playwright), CHROMIUM_PATH,
-   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad», «uso», «repaso», «arreglos», «leyes», «programar» y «direcciones»). */
+   PYODIDE_PATH (carpeta del paquete pyodide, para los grupos «editor», «proyecto», «herramientas», «comodidad», «uso», «repaso», «arreglos», «leyes», «programar», «direcciones» y «avisos»). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -210,6 +211,12 @@ async function funciones() {
         await pg.evaluate(() => { selectAnswer(0, 0); evaluateExam(true); }); await pg.waitForTimeout(1800);
         const p = await ls(pg, 'prog:' + id); await ctx.close();
         return (p && p.intentos === 1 && p.hist && p.hist.length === 1 && p.hist[0].seg >= 0) || 'prog = ' + JSON.stringify(p);
+    });
+    await caso('una cita que no dice su ley se enlaza si se le puso en el editor', async () => {
+        const ctx = await contexto(); const pg = await ctx.newPage(); await pg.route('**/' + T, async r => { const x = await r.fetch(), t = await x.text(); await r.fulfill({ response: x, body: t.replace(/("law": ")/, (_, a) => a + 'El <span class=\\"ley-BOE-A-2015-11430\\">art. 41.1)</span> y el art. 21 LPAC. El art. 7. ') }); });
+        await pg.goto(BASE + T); await pg.waitForFunction(() => typeof evaluateExam === 'function' && window.SupC1); await pg.evaluate(() => { selectAnswer(0, 0); evaluateExam(true); }); await pg.waitForSelector('.enlace-norma', { state: 'attached' });
+        const l = await pg.evaluate(() => [...document.querySelectorAll('#feed-0 .enlace-norma')].slice(0, 2).map(a => a.textContent + ' ' + a.href.split('id=')[1])); await ctx.close();
+        return l.join('|') === 'art. 41.1) BOE-A-2015-11430#a41|art. 21 LPAC BOE-A-2015-10565#a21' || l.join('|');
     });
     await caso('ofrece continuar un intento a medias y restaura respuestas y opciones', async () => {
         const ctx = await contexto(); const pg = await abrir(ctx, T);
@@ -1011,7 +1018,7 @@ async function servidorSesion() {
     const opts = { args: ['--no-sandbox'] }; if (process.env.CHROMIUM_PATH) opts.executablePath = process.env.CHROMIUM_PATH;
     else if (fs.existsSync('/opt/pw-browsers/chromium-1243/chrome-linux64/chrome') && !process.env.CI) opts.executablePath = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
     navegador = await pw.chromium.launch(opts);
-    const grupos = { carga, envios, estilos, funciones, menu, practica: () => require('./web_practica.js')({ contexto, abrir, registrar, BASE }), sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }), leyes: () => require('./editor_leyes.js')({ navegador, BASE, registrar }), programar: () => require('./editor_programar.js')({ navegador, BASE, registrar }), direcciones: () => require('./editor_direcciones.js')({ navegador, BASE, registrar }) };
+    const grupos = { carga, envios, estilos, funciones, menu, practica: () => require('./web_practica.js')({ contexto, abrir, registrar, BASE }), sync, servidor: servidorSesion, editor: () => require('./editor_pruebas.js')({ navegador, BASE, registrar }), proyecto: () => require('./editor_proyecto.js')({ navegador, BASE, registrar }), herramientas: () => require('./editor_herramientas.js')({ navegador, BASE, registrar }), comodidad: () => require('./editor_nuevo.js')({ navegador, BASE, registrar }), uso: () => require('./editor_uso.js')({ navegador, BASE, registrar }), repaso: () => require('./editor_repaso.js')({ navegador, BASE, registrar }), arreglos: () => require('./editor_arreglos.js')({ navegador, BASE, registrar }), leyes: () => require('./editor_leyes.js')({ navegador, BASE, registrar }), programar: () => require('./editor_programar.js')({ navegador, BASE, registrar }), direcciones: () => require('./editor_direcciones.js')({ navegador, BASE, registrar }), avisos: () => require('./editor_avisos.js')({ navegador, BASE, registrar }) };
     for (const [n, f] of Object.entries(grupos)) {
         if (SOLO.length && !SOLO.includes(n)) continue;
         console.log('\n▶ ' + n); await f();

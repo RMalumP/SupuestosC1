@@ -75,15 +75,17 @@
         while (w.nextNode()) { if (!w.currentNode.parentNode.closest('a, button')) nodos.push(w.currentNode); }
         nodos.forEach(function (nodo) {
             var t = nodo.nodeValue, hoy = nodo.parentNode.closest('[class^="lgss-"]'); reglas.re.lastIndex = 0;      // lgss-29: cita la LGSS de 1994 y el artículo de hoy es el 29 (Py/normas_enlaces.py)
-            var m, ult = 0, trozos = [];
+            var m, ult = 0, trozos = [], ley = nodo.parentNode.closest('[class^="ley-BOE-"]');      // ley-BOE-A-…: no dice de qué ley es y se ha enlazado desde «Avisos», en el editor
+            var enlace = function (boe, n, texto) {
+                var a = document.createElement('a');
+                a.href = 'https://www.boe.es/buscar/act.php?id=' + boe + '#a' + n;
+                a.target = '_blank'; a.rel = 'noopener'; a.className = 'enlace-norma';
+                a.title = 'Abrir el artículo ' + n + ' en el BOE' + (hoy ? ' (su número de hoy)' : ''); a.textContent = texto; return a;
+            };
+            if (ley) { m = /\d+/.exec(t); if (m) nodo.parentNode.replaceChild(enlace(ley.className.slice(4), m[0], t), nodo); return; }
             while ((m = reglas.re.exec(t))) {
                 var r = reglas.filter(function (x) { return x.sig === m[3]; })[0]; if (!r) continue;
-                trozos.push(document.createTextNode(t.slice(ult, m.index)));
-                var a = document.createElement('a'), n = hoy ? hoy.className.split('-')[1] : m[2];
-                a.href = 'https://www.boe.es/buscar/act.php?id=' + r.boe + '#a' + n;
-                a.target = '_blank'; a.rel = 'noopener'; a.className = 'enlace-norma';
-                a.title = 'Abrir el artículo ' + n + ' en el BOE' + (hoy ? ' (su número de hoy)' : ''); a.textContent = m[1];
-                trozos.push(a); ult = m.index + m[0].length;
+                trozos.push(document.createTextNode(t.slice(ult, m.index)), enlace(r.boe, hoy ? hoy.className.split('-')[1] : m[2], m[1])); ult = m.index + m[0].length;
             }
             if (!trozos.length) return;
             trozos.push(document.createTextNode(t.slice(ult)));

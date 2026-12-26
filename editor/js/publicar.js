@@ -8,6 +8,7 @@ import { doc, avisar as avisarDoc } from './documento.js';
 import * as api from './api.js';
 import { guardar, nombreDe, abrir, cuandoSale, ocultarAbierto } from './archivo.js';
 import { rapido } from './aspecto.js';
+import { esperarWeb, dejarDeMirar, avisarAlSalir, URL_WEB, TARDA } from './salida.js';
 
 const DE_SUPUESTO = /^supuestos\/[^/]+\.html$/, TIPOS = { nuevo: 'nuevo', modificado: 'cambiado', borrado: 'borrado' };
 export const nombre = r => r === 'datos/supuestos-datos.js' ? 'Menú de inicio y apartados' : r === 'datos/normas-datos.js' ? 'Normas' : r === proyecto.RESPUESTAS ? 'Respuestas a impugnaciones' : r === 'datos/temas-datos.js' ? 'Temas a la vista' : /^supuestos\/img\//.test(r) ? 'Imagen ' + r.split('/').slice(2).join('/') : /\.html$/.test(r) ? nombreDe(r) : r;
@@ -142,13 +143,16 @@ export async function elegirYPublicar() {
 }
 /* La web vuelve a quedar como estaba. No hace falta preguntar: lo cambiado sigue aquí y se puede publicar otra vez */
 async function atras(r) {
-    cerrarNoticia(); try { await ocupado('Volviendo a lo de antes…', () => proyecto.volverAtras(r)); avisarDoc('estado'); estado('La web vuelve a como estaba. Tus cambios siguen aquí, sin publicar.'); } catch (e) { avisar('No se ha podido volver atrás', e.message); }
+    cerrarNoticia(); dejarDeMirar(); try { const v = await ocupado('Volviendo a lo de antes…', () => proyecto.volverAtras(r)); avisarDoc('estado'); estado('La web vuelve a como estaba. Tus cambios siguen aquí, sin publicar.'); avisarAlSalir(v, 'La web ya está como antes.'); } catch (e) { avisar('No se ha podido volver atrás', e.message); }
 }
 function hecho(r, clave, rutas, cerrados = []) {
     if (clave === 'envio') return estado('Enviado. Lo verá quien lleva la web; si lo publica, aquí saldrá como publicado.');
     if (r.sinCambios) return estado('No había nada que publicar: ya estaba igual.');
     const n = r.version ? ' Versión ' + r.version.despues + '.' : ''; if (clave !== 'principal') return noticia('Guardado para revisar en la rama «' + r.rama + '».' + n + ' ' + luego(), [h('a', { href: r.enlace, target: '_blank', rel: 'noopener' }, 'Ver el cambio en GitHub')]);
-    const l = rutas.filter(x => DE_SUPUESTO.test(x)), que = l.length === 1 ? '«' + (l[0] === doc.ruta ? doc.datos.config.titulo || nombre(l[0]) : nombre(l[0])) + '»' : l.length ? l.length + ' supuestos' : nombre(rutas[0]), quedan = cuantos();
-    noticia([h('b', 'Publicado: ' + que + '.'), (l.length === 1 && l[0] === doc.ruta && doc.oculto ? ' Está oculto: no sale en el menú de la web, solo se abre con su enlace.' : ' Se ve en la web en uno o dos minutos.') + n + (cerrados.length ? ' Lo de ' + cerrados.join(' y ') + ' ya no sale en «Editores».' : '')], [boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
+    const l = rutas.filter(x => DE_SUPUESTO.test(x)), que = l.length === 1 ? '«' + (l[0] === doc.ruta ? (doc.datos.config.titulo || nombre(l[0])).replace(/\.$/, '') : nombre(l[0])) + '»' : l.length ? l.length + ' supuestos' : nombre(rutas[0]), quedan = cuantos();
+    /* Mientras no sale, se dice; al salir, el mismo aviso lo cuenta y deja verlo */
+    const sale = h('span.sale', r.version ? [h('i.rueda-mini'), 'Saliendo en la web, tarda un minuto más o menos.'] : 'Se ve en la web en uno o dos minutos.'), ver = h('a', { href: URL_WEB + (l.length === 1 && proyecto.huellaAqui(l[0]) ? l[0] : ''), target: '_blank', rel: 'noopener', hidden: true }, 'Verlo en la web');
+    if (r.version) esperarWeb(r.version.despues, como => { const sigue = sale.isConnected && !sale.closest('[hidden]'), bien = como === 'sale'; if (sigue) { vaciar(sale, bien ? '✔ Ya se ve en la web.' : TARDA); sale.classList.toggle('mal', !bien); ver.hidden = !bien; } else estado(bien ? '✔ Ya se ve en la web: ' + que + '.' : TARDA, bien ? '' : 'mal'); });
+    noticia([h('b', 'Publicado: ' + que + '. '), sale, (l.length === 1 && l[0] === doc.ruta && doc.oculto ? ' Está oculto: no sale en el menú, solo se abre con su enlace.' : '') + n + (cerrados.length ? ' Lo de ' + cerrados.join(' y ') + ' ya no sale en «Editores».' : '')], [ver, boton('Volver atrás', () => atras(r)), quedan > 0 && deUnToque() && boton('Publicar lo demás (' + quedan + ')', async () => { try { await aLaWeb(true); } catch (e) { avisar('No se ha podido publicar', e.message); } }),
         rapido() && boton('Cerrar y volver a la web', () => close(), { clase: 'principal' })]);      // venía de la web a arreglar una pregunta: se vuelve allí
 }

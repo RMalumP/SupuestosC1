@@ -29,6 +29,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         const antes = (await preguntas())[0].q; await pg.locator('.derecha .escribir').first().click(); await pg.keyboard.press('Control+End'); await pg.keyboard.type(' SOBRA'); await pg.keyboard.press('Control+Enter'); await enPregunta(2); await pg.keyboard.press('Control+Shift+Enter'); await enPregunta(1); await pg.keyboard.press('Control+Z'); await pg.waitForFunction(t => document.querySelector('.derecha .escribir').textContent === t, plano(antes)); return (await preguntas())[0].q === antes;
     });
     await probar('el contador de avisos cambia al escribir, sin pulsar «Revisar»', async () => {
+        await pg.waitForSelector('.izquierda [data-n="6"].error');      // la pregunta vacía de antes ya cuenta: si no, el número de partida aún va a cambiar
         await pg.locator('.derecha .escribir').first().click(); await pg.keyboard.press('Control+A'); const n = await pg.textContent('.b-avisos'); await pg.keyboard.press('Delete'); await pg.waitForSelector('.izquierda [data-n="0"].error'); const con = await pg.textContent('.b-avisos'); await pg.keyboard.press('Control+Z'); await pg.waitForFunction(t => document.querySelector('.b-avisos').textContent === t, n); return /✗/.test(con) && con !== n || [n, con];
     });
     await probar('recién entrada, la cuenta maestra publica como maestra', async () => { await pg.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 12000 }); await pg.click('.publicar'); await pg.waitForSelector('dialog[open]'); const t = await pg.textContent('dialog[open]'); await pg.click('dialog[open] [aria-label=Cerrar]'); await pg.click('.izquierda [data-n="6"]'); await enPregunta(7); return !/quien la lleva/.test(t) || t; });
@@ -116,7 +117,7 @@ module.exports = async function ({ navegador, BASE, registrar }) {
     });
     await probar('una cita sin norma se añade a Normas desde el aviso', async () => {
         await abrir(pg, 'supuesto_1'); await pestana(pg, 'preguntas'); await pg.evaluate(async () => { const { doc, tocar } = await import('/editor/js/documento.js'); doc.datos.preguntas[0].law = 'Art. 5 de la Ley Inventada.'; tocar(); });
-        await pg.click('.b-avisos'); await pg.waitForSelector('dialog .hallazgos'); await pg.click('dialog >> text=Añadir a Normas >> nth=0'); await pg.waitForSelector('.con-normas .problemas, .normas .problemas'); const t = await pg.textContent('.normas .problemas'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return /Pon con qué nombre sale la norma en «/.test(t) || t;
+        await pg.click('.b-avisos'); await pg.waitForSelector('dialog .hallazgos'); await pg.waitForSelector('dialog >> text=no está en Normas, dialog >> text=no están en Normas').catch(() => {}); await pg.click('dialog >> text=/^Verlas? una a una$|^Verla$/ >> nth=0'); await pg.click('.problemas >> text=Añadir su ley a Normas'); await pg.waitForSelector('.con-normas .problemas, .normas .problemas'); const t = await pg.textContent('.normas .problemas'); await pg.click('dialog[open] .v-pie >> text=Cerrar'); return /Pon con qué nombre sale la norma en «/.test(t) || t;
     });
     ver('sin errores de JavaScript en todo el recorrido', !pg.errores.filter(e => !/status of (4|501)|serviceWorker|from origin 'null'/.test(e)).length, pg.errores);
     await ctx.close();

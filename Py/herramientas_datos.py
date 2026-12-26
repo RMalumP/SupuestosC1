@@ -466,22 +466,114 @@ def estadisticas(datos):
     return "\n".join(lineas)
 
 
-_RE_CITA = re.compile(r"\b(?:art\.?|artículo|artículos|arts\.)\s*(\d+(?:\.\d+)?(?:\s*(?:bis|ter))?)(?P<cola>[^\n]{0,45})", re.IGNORECASE)
+_RE_CITA = re.compile(r"\b(?:art\.?|artículo|artículos|arts\.)\s*(\d+(?:\.\d+)?(?:\s*(?:bis|ter))?)(?=(?P<cola>[^\n]{0,45}))", re.IGNORECASE)
+
+
+def _sueltas(datos, normas):
+    """(n.º de pregunta desde 0, la cita, el texto de la motivación, el sitio de cada letra) de las que la página no enlazará."""
+    patron = _enlazador(normas)[0]
+    for i, p in enumerate(datos["preguntas"]):
+        texto, sitio = normas_enlaces.con_sitio(p.get("law"))
+        enlazadas = [m.span() for m in patron.finditer(texto)] if patron else ()       # «artículo 36 y artículo 65 del RD 84/1996» es un enlace solo
+        for m in _RE_CITA.finditer(texto):
+            if not any(a <= m.start() < b for a, b in enlazadas):
+                yield i, m, texto, sitio
 
 
 def citas_sin_norma(datos, normas):
     """Citas «art. N» en las motivaciones sin ninguna norma conocida a menos de 45 caracteres
     (la página no las enlazará). `normas` es la lista de normas_enlaces. [(n.º de pregunta, cita)]"""
-    siglas, patron = [s.lower() for n in normas for s in n.get("siglas", []) if s], _enlazador(normas)[0]
-    res = []
-    for i, p in enumerate(datos["preguntas"], 1):
-        texto = normas_enlaces.sin_marcas(p.get("law"))
-        enlazadas = {m.start() for m in patron.finditer(texto)} if patron else ()      # con un nombre largo, que no cabe en la cola
-        for m in _RE_CITA.finditer(texto):
-            cola = m.group("cola").lower()
-            if m.start() not in enlazadas and not any(s in cola for s in siglas):
-                res.append((i, m.group(0).strip()))
+    return [(i + 1, (m[0] + m["cola"]).strip()) for i, m, _texto, _sitio in _sueltas(datos, normas)]
+
+
+# De la Unión Europea: no están en el BOE con su código, y Normas no las admite
+_UE = re.compile(r"\b(?:TFUE|TUE|RGPD|Tratados?\b[^.;]{0,40}\b(?:Uni[oó]n|Funcionamiento)|Acta Única|Reglamento\s*\((?:UE|CE|CEE)|Directiva\b|Carta de los Derechos Fundamentales)")
+# «art. 13 de la Ley 33/1987», «arts. 23, 24 y 25 del Código Civil»: dice su ley, aunque no esté en Normas
+_SEGUIDA = re.compile(r"(?:[\s,.ªº]|\d+(?:\.\d+)*|[a-zñ]\)|\b(?:y|e|o|a|al|bis|ter|apartados?|párrafos?|letras?)\b)*")
+_DICE_OTRA = re.compile(r"del?\s+(?:la\s+|el\s+|citad[oa]\s+)*(?:Ley|LO|Real Decreto|RDL?|RDLeg|Código|Estatuto|Orden|Reglamento|Decreto|Convenio|Acta|Carta|Instrucción|Resolución|Circular)\b")
+# «Artículo 44. Caracteres…», copiado tal cual: la ley que nombre después es otra a la que remite, no la suya
+_COPIADO = re.compile(r"(?:^|[\n.»:]\s*|«)Artículo \d+(?:\.\d+)*(?:\s(?:bis|ter|qu[aá]ter|quinquies))?(?:\.\s*|\s+)(?=[A-ZÁÉÍÓÚ]|1\.)")
+_ESTE = re.compile(r"\b(?:est[ea]|presente)\s+(?:(ley)|orden|reglamento|real decreto)\b", re.I)
+_RESTO = r"(?:\.\d+)*(?:\s?(?:bis|ter|qu[aá]ter|quinquies))?(?:\.?\s?[a-zñ]\)|\.\d+\.?[ªº]|\.?[ªº]|\.[a-zñ](?![\wÀ-ÿ)]))*"
+_RE_RESTO, _RE_OTRO = re.compile(_RESTO), re.compile(r"(?:\s*,\s*|\s+(?:y|e|o|a|al)\s+)\d+(?![\d/%]|\s*(?:de\s|d[ií]as?\b|mes|años?\b|euros|€|%))" + _RESTO)
+
+
+def _leyes_de(texto, de):
+    """Los códigos de las leyes de Normas que nombra un texto, por orden."""
+    sitios = {}
+    for s, boe in de.items():
+        i = texto.find(s)
+        while i >= 0:
+            if not re.match(r"[\wÀ-ÿ]", texto[i - 1:i]) and not re.match(r"[\wÀ-ÿ]", texto[i + len(s):i + len(s) + 1]):
+                sitios[boe] = min(i, sitios.get(boe, i))
+                break
+            i = texto.find(s, i + 1)
+    return sorted(sitios, key=sitios.get)
+
+
+def _cuadra(texto, siglas):
+    """Si dice «esta ley» o «el presente Reglamento», que la que se propone lo sea."""
+    de_ley = not any(re.match(r"RD \d|Real Decreto \d|Decreto|Orden|Reglamento|Resolución", s) for s in siglas)
+    return all(bool(m[1]) == de_ley for m in _ESTE.finditer(texto))
+
+
+def _entorno(texto, a, b, cuanto=70):
+    antes, despues = texto[max(0, a - cuanto):a], texto[b:b + cuanto]
+    if a > cuanto:                                                       # sin palabras partidas
+        antes = "…" + re.sub(r"^\S*\s+(?=\S)", "", antes)
+    if len(texto) > b + cuanto:
+        despues = re.sub(r"(?<=\S)\s+\S*$", "", despues) + "…"
+    return [antes, texto[a:b], despues]
+
+
+def citas_por_enlazar(datos, normas):
+    """Las de citas_sin_norma, en el mismo orden y con lo que se puede hacer con cada una:
+    [{n: pregunta desde 0, cita, grupo, leyes: [[código, apodo]] que pueden ser la suya, en, hasta: su sitio en la motivación,
+      entorno: [lo de antes, la cita, lo de después], con «…» si sigue}]
+    grupo   «una»: la motivación (o, si no nombra ninguna, la pregunta) solo nombra una ley, y es la que se propone
+            «ue»: es de una norma europea        «fuera»: dice su ley, y no está en Normas
+            «otra»: nombra varias, o ninguna"""
+    de, nombre = normas_enlaces.apodos(normas)
+    siglas_de = {n["boe"]: n["siglas"] for n in normas if n.get("boe")}
+    sabidas, res = normas_enlaces.conocidas(normas), []
+    for i, m, texto, sitio in _sueltas(datos, normas):
+        fin = _RE_RESTO.match(texto, m.end(1)).end()
+        if re.match(r"(?i)art(?:ículos|s)", m[0]):                       # «arts. 11 a 13»; en «art. 41.1 y 2», el 2 es un apartado
+            while _RE_OTRO.match(texto, fin):
+                fin = _RE_OTRO.match(texto, fin).end()
+        en, hasta = sitio[m.start()], sitio[fin - 1]
+        marcable = en is not None and hasta is not None and hasta - en == fin - 1 - m.start()        # sin etiquetas por medio
+        p, cola = datos["preguntas"][i], re.split(r"[;:»]", texto[fin:fin + 60])[0]
+        leyes, ajena = _leyes_de(texto, de), lambda t: any(c not in sabidas for _e, c in normas_enlaces.numeradas(t))   # noqa: E731
+        suya = cola[_SEGUIDA.match(cola).end():]
+        pregunta = re.sub(r"<[^>]+>", "", " ".join([p.get("tag") or "", p.get("q") or ""]))
+        if _UE.search(cola) or not leyes and _UE.search(texto) or not leyes and _UE.search(pregunta):
+            grupo = "ue"
+        elif _DICE_OTRA.match(suya) or any(c not in sabidas and suya.startswith(e) for e, c in normas_enlaces.numeradas(suya)):
+            grupo = "fuera"
+        else:
+            copiado = _COPIADO.search(texto)
+            if not leyes or copiado and not _leyes_de(texto[:copiado.start()], de):
+                leyes = _leyes_de(pregunta, de) or leyes and leyes * 2       # si la pregunta no lo dice, no se propone
+            grupo = "una" if len(leyes) == 1 and marcable and not ajena(texto) and not _UE.search(texto) and _cuadra(texto, siglas_de[leyes[0]]) else "otra"
+            leyes = list(dict.fromkeys(leyes))
+        res.append({"n": i, "cita": (m[0] + m["cola"]).strip(), "grupo": grupo, "leyes": [[b, nombre[b]] for b in leyes] if marcable else [],
+                    "en": en, "hasta": hasta + 1 if marcable else None,
+                    "entorno": _entorno(texto, m.start(), fin)})
     return res
+
+
+def enlazar_citas(datos, cuales, normas):
+    """Enlaza las citas que se digan, [[pregunta desde 0, su sitio en la motivación, código de la ley]], sin tocar el texto. → cuántas"""
+    sitios = {(x["n"], x["en"]): x["hasta"] for x in citas_por_enlazar(datos, normas) if x["hasta"]}
+    codigos, hechas = {n.get("boe") for n in normas}, 0
+    for n, en, boe in sorted(cuales, key=lambda x: (x[0], -x[1])):       # de atrás adelante: los sitios de delante no se mueven
+        hasta = sitios.get((n, en))
+        if hasta and boe in codigos:
+            law = datos["preguntas"][n]["law"]
+            datos["preguntas"][n]["law"] = '%s<span class="ley-%s">%s</span>%s' % (law[:en], boe, law[en:hasta], law[hasta:])
+            hechas += 1
+    return hechas
 
 
 def citas_mal_escritas(datos, normas, citadas=None):
@@ -520,13 +612,13 @@ def pregunta_de_plantilla(nombre, bloque_id="B1", statement_id=None):
 # ── F4 · citas de la motivación que se enlazan al BOE ────────────────
 def _enlazador(normas):
     """(patrón de las citas que se enlazan, {sigla: código del BOE}); sin normas, (None, {})"""
-    reglas = [(s, n.get("boe")) for n in normas or [] for s in n.get("siglas", []) if s and n.get("boe")]
-    if not reglas:
+    de = normas_enlaces.apodos(normas)[0]
+    if not de:
         return None, {}
-    alt = "|".join(re.escape(s) for s, _b in sorted(reglas, key=lambda r: -len(r[0])))
+    alt = "|".join(re.escape(s) for s in sorted(de, key=len, reverse=True))
     # Sin pasar de una cita a otra: «art. 82), remite al artículo 607 de la LEC» no es el 82 de la LEC. Con una «y» sí:
     # «artículo 36 y artículo 65 del RD 84/1996». Igual que en js/app-uso.js
-    return re.compile(r"\b([Aa]rt(?:ículos?|s?\.?)?\.?\s*(\d+)(?:\by (?:(?:d|en )?el )?[Aa]rt|(?!\b[Aa]rt)[^;:]){0,45}?\b(" + alt + r")(?![\wÀ-ÿ]))"), dict(reglas)
+    return re.compile(r"\b([Aa]rt(?:ículos?|s?\.?)?\.?\s*(\d+)(?:\by (?:(?:d|en )?el )?[Aa]rt|(?!\b[Aa]rt)[^;:]){0,45}?\b(" + alt + r")(?![\wÀ-ÿ]))"), de
 
 
 def enlaces_boe(texto, normas):
@@ -535,10 +627,10 @@ def enlaces_boe(texto, normas):
     patron, boe_de = _enlazador(normas)
     if not patron:
         return []
-    plano = normas_enlaces.sin_marcas(texto)
+    plano, nombre = normas_enlaces.sin_marcas(texto), normas_enlaces.apodos(normas)[1]
     res, vistos = [], set()
     for m in patron.finditer(plano):
-        art, sig = m.group(2), m.group(3)
+        art, sig = m.group(2), nombre.get(m.group(3), m.group(3))
         url = "https://www.boe.es/buscar/act.php?id=%s#a%s" % (boe_de[sig], art)
         if url not in vistos:
             vistos.add(url)

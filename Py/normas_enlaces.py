@@ -133,15 +133,46 @@ def escribir(normas, cabecera=_CABECERA_POR_DEFECTO, ruta=ARCHIVO, novedades=Non
 # El examen oficial copia reglamentos que citan la LGSS de 1994. El texto se deja como está y el enlace va al artículo de hoy:
 # <span class="lgss-22-29">artículos 19.1.c) y 26.4 del texto refundido de la Ley General…</span>. Igual en js/app-uso.js y js/practica-datos.js
 _DE_HOY = re.compile(r'<span class="lgss-(\d+(?:-\d+)*)">.*?</span>', re.S)
+# Una cita que no dice de qué ley es («art. 13)») y se ha enlazado desde «Avisos»: el texto se queda como está y la ley va en la
+# marca, <span class="ley-BOE-A-2015-11724">art. 13</span>. Aquí se lee «art. 13 BOE-A-2015-11724»: el código vale como apodo. Igual en los dos .js
+_DE_LEY = re.compile(r'<span class="ley-(BOE-A-\d{4}-\d+)">(.*?)</span>', re.S)
+_MARCA = re.compile("%s|%s|<[^>]+>" % (_DE_HOY.pattern, _DE_LEY.pattern), re.S)
 DEROGADAS = ("BOE-A-1994-14960",)                # la LGSS de 1994: no se propone para «Normas»
 
 
+def con_sitio(html):
+    """El texto sin etiquetas y, de cada letra, en qué sitio del html está. En las citas marcadas pone la ley y los artículos
+    de hoy, «artículos 22 y 29 LGSS», y su sitio es None: ya están enlazadas."""
+    html, texto, sitio, i = html or "", [], [], 0
+    for m in _MARCA.finditer(html):
+        texto.append(html[i:m.start()])
+        sitio += range(i, m.start())
+        nueva = ""
+        if m[1]:
+            n = m[1].split("-")
+            nueva = "artículo%s %s LGSS" % ("s" if len(n) > 1 else "", " y ".join(n))
+        elif m[2]:
+            nueva = "%s %s" % (re.sub(r"<[^>]+>", "", m[3]), m[2])
+        texto.append(nueva)
+        sitio += [None] * len(nueva)
+        i = m.end()
+    return "".join(texto) + html[i:], sitio + list(range(i, len(html)))
+
+
 def sin_marcas(html):
-    """El texto sin etiquetas y, en esas citas, con los artículos de hoy: «artículos 22 y 29 LGSS»."""
-    def hoy(m):
-        n = m[1].split("-")
-        return "artículo%s %s LGSS" % ("s" if len(n) > 1 else "", " y ".join(n))
-    return re.sub(r"<[^>]+>", "", _DE_HOY.sub(hoy, html or ""))
+    return con_sitio(html)[0]
+
+
+def apodos(normas):
+    """({apodo: código del BOE}, {código: su primer apodo}). El código también vale como apodo: es lo que llevan las citas marcadas."""
+    de, nombre = {}, {}
+    for n in normas or []:
+        siglas = [s for s in n.get("siglas") or [] if s]
+        if siglas and n.get("boe"):
+            nombre.setdefault(n["boe"], siglas[0])
+            de.update({s: n["boe"] for s in siglas})
+            de[n["boe"]] = n["boe"]
+    return de, nombre
 
 
 # ── las que se citan por su número ──────────────────────────────────
