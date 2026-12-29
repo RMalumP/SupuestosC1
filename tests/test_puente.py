@@ -1310,6 +1310,7 @@ class LoDelEditorNuevo(unittest.TestCase):
         self.assertEqual((t["activo"], ids[0], len(ids)), (False, "S1", 36))
         self.assertEqual(llamar("definiciones")["temas"], t["temas"])
         guardado = {r: (COPIA / r).read_bytes() for r in ("supuestos/supuesto_T8IT.html", "datos/temas-datos.js")}
+        sin = [(x["ruta"], x["n"]) for x in t["preguntas"] if not x["tema"]]             # las publicadas que aún no tienen tema
         ya = [(x["ruta"], x["n"]) for x in t["preguntas"] if x["tema"] == "G13"]          # las que ya eran de ese tema
         try:
             r = llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="G13")
@@ -1317,7 +1318,8 @@ class LoDelEditorNuevo(unittest.TestCase):
             con = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if x["tema"] == "G13" and (x["ruta"], x["n"]) not in ya]
             self.assertEqual(con, [("supuestos/supuesto_T8IT.html", 0), ("supuestos/supuesto_T8IT.html", 3)])
             llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="")
-            self.assertEqual([x["n"] for x in llamar("temas_todos")["preguntas"] if not x["tema"]], [0, 3])
+            quedan = [(x["ruta"], x["n"]) for x in llamar("temas_todos")["preguntas"] if not x["tema"]]
+            self.assertEqual([x for x in quedan if x not in sin], [("supuestos/supuesto_T8IT.html", 0), ("supuestos/supuesto_T8IT.html", 3)])
             self.assertEqual({x["nivel"] for x in llamar("temas_todos")["preguntas"]}, {"inicial", "avanzado", ""})
             llamar("temas_poner", cuales={"supuestos/supuesto_T8IT.html": [0, 3]}, tema="S8")
             self.assertEqual((COPIA / "supuestos/supuesto_T8IT.html").read_bytes(), guardado["supuestos/supuesto_T8IT.html"])
@@ -1355,7 +1357,7 @@ class LoDelEditorNuevo(unittest.TestCase):
         q["law"] = "Art. 169 LGSS"
         self.assertIsNone(llamar("tema_propuesto", datos=self.d, i=0, ruta=self.RUTA))        # una cosa por la otra: no está claro
         l = llamar("temas_todos", abierto={"ruta": self.RUTA, "datos": self.d})["preguntas"]
-        self.assertEqual([(x["ruta"], x["n"], x["propuesto"]) for x in l if "propuesto" in x], [(self.RUTA, 0, None)])
+        self.assertEqual([(x["ruta"], x["n"], x["propuesto"]) for x in l if "propuesto" in x and x["ruta"] == self.RUTA], [(self.RUTA, 0, None)])
 
     def test_los_temas_propuestos_aciertan(self):
         """Con todas las clasificadas: se quita cada una y su supuesto, y se mira si propone el que lleva."""
