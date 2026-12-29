@@ -165,10 +165,11 @@ export class Caja {
         this.orden((l, s) => ({ lineas: M.formatear(l, s, ap), sel: s }));
     }
     parrafo(accion) {
-        if (!this.enCrudo) return this.orden((l, s) => ({ lineas: M.parrafos(l, s, accion), sel: s }));
+        if (!this.enCrudo) return this.orden((l, s) => M.ordenParrafo(l, s, accion));
         const t = this.crudo, v = t.value, a = v.lastIndexOf('\n', t.selectionStart - 1) + 1; let b = v.indexOf('\n', Math.max(a, t.selectionEnd - 1)); if (b < 0) b = v.length;
         const x = M.leer(v.slice(a, b)); if (x.raro) return estado('Esta línea lleva marcas que hay que tocar a mano.');
-        const nuevo = M.escribir(M.parrafos(x.lineas, { a: { l: 0, o: 0 }, b: { l: x.lineas.length - 1, o: 1e9 } }, accion));
+        const en = p => { const y = M.leer(v.slice(a, Math.max(a, p)).replace(/<[^<>\n]*$/, '')).lineas, u = y.length - 1; return { l: u, o: M.largo(y[u]) }; };      // el cursor, contado sin las marcas
+        const nuevo = M.escribir(M.ordenParrafo(x.lineas, { a: en(t.selectionStart), b: en(t.selectionEnd) }, accion).lineas);
         this.paso('orden'); t.setRangeText(nuevo, a, b, 'select'); this.crecer(); this.avisar(t.value);
     }
     quitarFormato() {

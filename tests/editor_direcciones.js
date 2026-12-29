@@ -8,7 +8,10 @@ const API = 'https://editor-api.supuestosc1.com';
 module.exports = async function ({ navegador, BASE, registrar }) {
     const a = ayudas('direcciones', registrar), { ver, probar, abrir, menu, ventana, titulo } = a, guardado = p => p.waitForFunction(() => !document.title.startsWith('●'), null, { timeout: 15000 });
     const RAIZ = path.resolve(__dirname, '..'), toda = Object.assign(archivosDelProyecto(RAIZ, ['supuestos', 'datos', 'config', 'js', 'css', 'fuentes', 'icons', 'resultados', 'impugnaciones']), Object.fromEntries(['index.html', 'mi-estudio.html', 'practicar.html'].map(f => [f, require('fs').readFileSync(path.join(RAIZ, f))])));
+    /* Dos supuestos ocultos, siempre los mismos: los que lo estén de verdad cambian al publicarlos */
+    const MENU = 'datos/supuestos-datos.js'; toda[MENU] = toda[MENU].toString().replace(/^.*"archivo": "supuesto_T8ITI{1,2}".*$/gm, l => l.replace(/, "publicado": "[^"]*"|, "oculto": true/g, '').replace(/\}(,?)\s*$/, ', "oculto": true}$1'));
     const gh = crearGitHub({ archivos: toda }), m = await montar(navegador, BASE, { gh, contexto: { viewport: { width: 1366, height: 800 } } }), pg = a.pg = await pagina(m.ctx, BASE); await entrar(pg);
+    await m.ctx.route(u => u.href.split('?')[0] === BASE + MENU, r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: toda[MENU] }));      // la web normal, con el mismo menú
     const fuera = []; m.ctx.on('request', r => { if (/docs\.google\.com\/forms/.test(r.url())) fuera.push(r.url()); });
     const alumno = async (ctx, ruta) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errores = []; p.on('pageerror', e => p.errores.push(e.message)); await p.goto(BASE + ruta); return p; }, tarjetas = p => p.locator('#menu-supuestos .supuesto-card').count();
     const fila = n => '.pruebas [data-prueba="' + n + '"]', ventana2 = t => pg.click('dialog:last-of-type .v-pie button:has-text("' + t + '")'); let normales = 0;

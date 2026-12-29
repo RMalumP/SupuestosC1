@@ -195,6 +195,32 @@ export function parrafos(lineas, sel, accion) {
     });
 }
 
+/* Un salto <br> (Mayús+Intro, o los supuestos hechos a mano) se ve como otro párrafo, pero está dentro de la misma línea.
+   Aquí se separa solo lo que toca la selección, para que la sangría no se ponga a todo. En una lista (cg) el salto es parte
+   de su viñeta y no se separa. */
+function separar(lineas, sel) {
+    const { a, b } = ordenar(sel), ultima = b.l > a.l && b.o === 0 ? b.l - 1 : b.l, res = [], en = {};
+    lineas.forEach((l, i) => {
+        const cortes = [];
+        if (i >= a.l && i <= ultima && !l.cls.includes('cg')) {
+            const ini = i === a.l ? a.o : 0, fin = i === b.l ? b.o : largo(l); let o = 0, antes = -1, detras = -1;
+            l.runs.forEach(r => { if (r.br) { if (o < ini) antes = o; else if (detras < 0 && o >= (vacia(sel) ? fin : Math.max(ini, fin - 1))) detras = o; } o += mide(r); });
+            if (antes >= 0) cortes.push(antes); if (detras >= 0) cortes.push(detras);
+        }
+        let desde = 0;
+        cortes.concat(largo(l)).forEach(c => {
+            [['a', a], ['b', b]].forEach(([k, p]) => { if (p.l === i && p.o >= desde && p.o <= c) en[k] = { l: res.length, o: p.o - desde }; });
+            res.push(cortes.length ? limpia({ cls: l.cls, runs: cortar(cortar(l.runs, desde)[1], c - desde)[0] }) : l); desde = c + 1;
+        });
+    });
+    return { lineas: res, sel: { a: en.a || a, b: en.b || b } };
+}
+/* La orden de la barra: solo los párrafos que se ven tocados. Si no cambia nada, el texto se queda como estaba */
+export function ordenParrafo(lineas, sel, accion) {
+    const x = separar(lineas, sel), nuevas = parrafos(x.lineas, x.sel, accion);
+    return nuevas.every((l, i) => iguales(l.cls, x.lineas[i].cls)) ? { lineas, sel } : { lineas: nuevas, sel: x.sel };
+}
+
 /* ───────── escribir, borrar, Intro ───────── */
 export function borrar(lineas, sel) {
     const { a, b } = ordenar(sel);
