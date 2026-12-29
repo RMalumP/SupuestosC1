@@ -92,7 +92,8 @@ window.NORMAS = [
     { siglas: ["Orden de 31 de julio de 1972"], boe: "BOE-A-1972-1210" },   // Orden de 31 de julio de 1972, desarrollo del Decreto 1646/1972
     { siglas: ["Decreto 1646/1972"], boe: "BOE-A-1972-944" },   // Decreto 1646/1972, prestaciones del Régimen General
     { siglas: ["Decreto 3158/1966"], boe: "BOE-A-1966-21116" },   // Decreto 3158/1966, cuantía de las prestaciones del Régimen General
-    { siglas: ["Orden de 25 de noviembre de 1966"], boe: "BOE-A-1966-21078" }
+    { siglas: ["Orden de 25 de noviembre de 1966"], boe: "BOE-A-1966-21078" },
+    { siglas: ["Orden TAS/1/2007"], boe: "BOE-A-2007-186" }
 ];
 
 /* Novedades legislativas: lo puesto a mano en el editor y las preguntas ya revisadas (Py/novedades_datos.py) */
