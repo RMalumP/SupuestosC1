@@ -34,6 +34,16 @@ module.exports = async function ({ navegador, BASE, registrar }) {
         await escribir(pg, 0, 'Hola '); await pg.keyboard.press('Control+B'); await pg.keyboard.type('fuerte'); await pg.keyboard.press('Control+B'); await pg.keyboard.type(' y sigue'); await pg.keyboard.press('Enter'); await pg.keyboard.type('dentro'); await pg.click('.derecha .barra:visible >> text=Más'); await pg.click('.menu >> text=/^Más sangría/');
         const q = (await doc(pg)).datos.preguntas[4].q; return q === 'Hola <b>fuerte</b> y sigue\n<span class="sg-1">dentro</span>' || q;
     });
+    await probar('la sangría se pone solo en el párrafo del cursor, también con saltos de Mayús+Intro', async () => {
+        const mal = [], sangrar = async cual => { await pg.click('.derecha .barra:visible >> text=Más'); await pg.click('.menu >> text=/^' + cual + ' sangría/'); return (await doc(pg)).datos.preguntas[4].q; };
+        await escribir(pg, 0, 'uno'); await sangrar('Menos');                        // la prueba anterior deja sangría
+        for (const salto of ['Enter', 'Shift+Enter']) {
+            await escribir(pg, 0, 'uno'); await pg.keyboard.press(salto); await pg.keyboard.type('dos'); await pg.keyboard.press(salto); await pg.keyboard.type('tres'); await pg.keyboard.press('ArrowUp');
+            const mas = await sangrar('Más'); if (mas !== 'uno\n<span class="sg-1">dos</span>\ntres') mal.push([salto, mas]);
+            const menos = await sangrar('Menos'); if (menos !== 'uno\ndos\ntres') mal.push([salto, menos]);
+        }
+        return !mal.length || mal;
+    });
     await probar('una lista pegada de Word se arregla y sigue sola con Intro', async () => {
         const z = pg.locator('.derecha .escribir').first(); await z.click(); await pg.keyboard.press('Control+A');
         await pg.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '1.\tuno\n2.\tdos'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
